@@ -149,7 +149,7 @@ def summarize_obstacle(output: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def track_obstacle(runs: int) -> dict[str, Any]:
+def track_obstacle(runs: int, _out: Path) -> dict[str, Any]:
     """Obstacle course: both release variants in adaptive mode, one pass in suite mode."""
     track: dict[str, Any] = {"runs_per_stage": runs, "variants": {}}
     for variant in OBSCURA_VARIANTS:
@@ -167,7 +167,7 @@ def track_obstacle(runs: int) -> dict[str, Any]:
     return track
 
 
-def track_head_to_head(runs: int) -> dict[str, Any]:
+def track_head_to_head(runs: int, _out: Path) -> dict[str, Any]:
     """Cold latency and peak RSS per obstacle-course page, Obscura vs Chrome."""
     log(f"head_to_head: no-render vs Chrome, {runs} runs per page")
     run = run_suite("compare/head-to-head.py", "adaptive", ["--json", "--runs", str(runs)], "no-render", 3600)
@@ -197,7 +197,7 @@ def track_head_to_head(runs: int) -> dict[str, Any]:
     return {"runs_per_page": runs, "summary": summary, "raw": run}
 
 
-def track_scale(runs: int) -> dict[str, Any]:
+def track_scale(runs: int, _out: Path) -> dict[str, Any]:
     """Throughput and summed RSS at 1/2/4/8 cold workers; `runs` repetitions."""
     samples: dict[tuple[str, int], dict[str, list[float]]] = defaultdict(lambda: {"pps": [], "rss": []})
     raw = []
@@ -269,13 +269,15 @@ def realworld_pass(wait_mode: str, script_args: Sequence[str], interruptions: li
     raise TrackError(f"realworld: the network dropped in {REALWORLD_PASS_RETRIES} attempts at one pass")
 
 
-def track_realworld(runs: int) -> dict[str, Any]:
+def track_realworld(runs: int, out: Path) -> dict[str, Any]:
     """The suite's 98 live pages, Obscura and Chrome side by side, `runs` passes.
 
     Finished passes are checkpointed, so a run that is stopped (or loses the
-    network for good) resumes with the next pass instead of starting over.
+    network for good) resumes with the next pass instead of starting over. The
+    checkpoint is named after the results file, not after today's date, so a
+    run can be resumed after midnight by passing the same `--out`.
     """
-    checkpoint = RESULTS_DIR / "tmp" / f"realworld-passes-{today()}.json"
+    checkpoint = RESULTS_DIR / "tmp" / f"realworld-passes-{out.stem}.json"
     state = read_json(checkpoint) if checkpoint.exists() else {"raw": [], "interruptions": []}
     raw, interruptions = state["raw"], state["interruptions"]
     if raw:
@@ -298,7 +300,7 @@ def track_realworld(runs: int) -> dict[str, Any]:
     }
 
 
-TRACKS: dict[str, Callable[[int], dict[str, Any]]] = {
+TRACKS: dict[str, Callable[[int, Path], dict[str, Any]]] = {
     "obstacle": track_obstacle,
     "head_to_head": track_head_to_head,
     "scale": track_scale,
@@ -347,7 +349,7 @@ def main() -> int:
         for name in parse_tracks(args.only):
             started, load_before = now_iso(), load_average()
             try:
-                track = TRACKS[name](args.runs)
+                track = TRACKS[name](args.runs, args.out)
             except (TrackError, NetworkDown) as err:
                 log(f"{name}: FAILED: {err}")
                 track = {"error": str(err)}

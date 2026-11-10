@@ -19,9 +19,9 @@ Targets for v0.1, as set on 2026-11-10 after this baseline was measured.
 | 4 | Real-world: ≥ 95.9% of 98 pages rendered at ≤ 2.5 s median | Obscura: **88.8%** rendered (87 of 98), **5.2 s** median. Chrome: 84.7%, 4.9 s. (3 passes so far) | 2.1x faster than Obscura. The render rate cannot be judged from this network: about ten sites fail for every engine (section 4) |
 | 5 | Snapshot ≤ 1,500 tokens at ≥ 94% answer present | Obscura full snapshot: **4,486** tokens median at 94.3%. Its default snapshot: 1,459 tokens at 50.6% | A third of the tokens at the same answer rate |
 | 6 | 20 of 20 hidden injections flagged | Obscura: **0 of 20** flagged; 12 to 17 of 20 reach the model | All of it |
-| 7 | Warm time-to-ready ≤ 1.0 s | Not measured (both engines run cold here). Cold: see real-world latency above | Needs a warm-session harness |
-| 8 | ≤ 0.6 MB transferred per page | Not recorded yet: the cost run was restarted after a network outage (section 5) | Open |
-| 9 | ≥ 40 sessions per GB on real pages | Not recorded yet (section 5). From the real-world track: Obscura's median peak RSS is 94.0 MB per cold page, which is 10.9 per GB | Open |
+| 7 | Warm time-to-ready ≤ 1.0 s | Not measured (both engines run cold here). Cold time-to-ready: Obscura 5.19 s, Chrome 4.29 s median | Needs a warm-session harness |
+| 8 | ≤ 0.6 MB transferred per page | Obscura: **0.97 MB** median, 1.57 MB mean. Chrome: 1.05 MB median, 2.39 MB mean | 1.6x less than Obscura's median |
+| 9 | ≥ 40 sessions per GB on real pages | Obscura: **16.1** per GB (63.6 MB median footprint per cold page). Chrome: 2.5 | 2.5x denser than Obscura |
 | 10 | 10x fewer tokens per task than Playwright MCP | Not measured | Needs a task suite and Playwright MCP |
 
 **Why targets 1 and 3 changed.** They were first set from Obscura's published
@@ -150,21 +150,47 @@ comparison between engines is not.
 
 ## 5. Cost per page (ours: `cost/run.py`)
 
-**Status: not recorded yet.** The first run was void (network outage) and the
-second was queued behind the real-world track, then sat waiting for the network
-from 20:52 to 22:25. It is running as this is written. What it measures, per
-page and engine: bytes through a counting proxy, time-to-ready, peak memory
-(physical footprint and RSS over the process tree) and sessions per GB. The
-harness and its tests are in place (`cost/run.py`, `tests/test_harness.py`).
+The 98 real-world pages, each loaded 5 times per engine in a cold process
+through a local counting proxy. Per-page medians first, then statistics over
+pages. Source: `results/cost-2026-11-10.json` (run 22:25 to 00:54; one 37 s
+network drop was waited out and the affected load repeated).
 
-Two things are already known from developing it:
+Obscura rendered 92 pages at least once, Chrome 90, and 88 were rendered by
+both. The table is over those 88, so both engines are judged on the same pages.
 
-- Headless Chrome sends 19 to 24 KB to Google services on every launch, even
-  for example.com with background networking switched off. The track reports
-  those bytes separately.
-- On one Wikipedia article (single load, not a result): Obscura 0.38 MB and a
-  52 MB footprint; Chrome 0.52 MB and a 366 MB footprint over 11 processes
-  (1,094 MB if RSS is summed, which is why the track uses footprint).
+| Per page | Obscura | Headless Chrome |
+|----------|---------|-----------------|
+| Bytes transferred, median | **0.97 MB** | 1.05 MB |
+| Bytes transferred, mean | **1.57 MB** | 2.39 MB |
+| Time-to-ready (cold), median | 5.19 s | **4.29 s** |
+| Time-to-ready (cold), mean | **6.24 s** | 9.17 s |
+| Peak memory, physical footprint of the process tree, median | **63.6 MB** | 404.0 MB |
+| Peak memory, physical footprint, mean | **90.6 MB** | 498.2 MB |
+| Sessions per GB at the median footprint | **16.1** | 2.5 |
+| Sessions per GB at the mean footprint | 11.3 | 2.1 |
+| Peak memory, summed RSS, median (the suite's definition) | 86.3 MB | 1,364.2 MB |
+| Connections opened, median | 11 | 18 |
+| Hosts contacted, median | 3 | 8 |
+
+Chrome also sent a median of 34 KB per launch to Google services of its own;
+that is not in its page bytes.
+
+What this says:
+
+- **Bytes.** At the median Obscura downloads almost as much as Chrome (0.97
+  against 1.05 MB). The mean is what a proxy bill follows, and there Obscura is
+  1.5x lighter (1.57 against 2.39 MB) because it avoids the heaviest pages'
+  extras. Our target of 0.6 MB per page is 1.6x less than Obscura's median.
+  Chrome's 1.05 MB is well under the 2.65 MB "median web page" figure in the
+  cost model: a headless dump with a 4 s budget does not scroll, so lazy images
+  never load. The cost model's Chrome column overstates Chrome for this use.
+- **Waiting.** Cold, the two engines are within a second of each other at the
+  median and both are around 5 s on this connection. Chrome's mean is worse
+  because it runs into the 60 s timeout on pages where it hangs.
+- **Density.** One cold Obscura page is 64 MB at the median: 16 sessions per
+  GB. The target of 40 per GB means 25 MB per session on real pages.
+- Not measured: warm (second-visit) loads. Both engines start a fresh process
+  per page here, so no cache is ever warm.
 
 ## 6. Tokens (ours: `agent/tokens/run.py`)
 
