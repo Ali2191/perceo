@@ -1,0 +1,1834 @@
+{
+  "schema": 1,
+  "generated_by": "bench/harness/baseline.py",
+  "date": "2026-11-10",
+  "machine": {
+    "os": "macOS 27.0 (26A5353q)",
+    "kernel": "27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "cores_total": 10,
+    "cores_performance": 4,
+    "cores_efficiency": 6,
+    "memory_gb": 16.0,
+    "python": "3.14.4",
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+    "obscura_tag": "v0.2.6",
+    "obscura_tag_commit": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "obscura_bench_commit": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "chrome_for_testing": "157.0.8103.50",
+    "obscura_no_render_version": "obscura 0.2.6",
+    "obscura_default_version": "obscura 0.2.6"
+  },
+  "pins": {
+    "OBSCURA_BENCH_REPO": "https://github.com/h4ckf0r0day/obscura-benchmark.git",
+    "OBSCURA_BENCH_COMMIT": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "OBSCURA_TAG": "v0.2.6",
+    "OBSCURA_TAG_COMMIT": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "OBSCURA_NO_RENDER_ASSET": "obscura-aarch64-macos-no-render.tar.gz",
+    "OBSCURA_NO_RENDER_SHA256": "743fb360e1a815020cd34bdd3c879cefe9221ae3169168d2f8bbb571d0f8baa5",
+    "OBSCURA_DEFAULT_ASSET": "obscura-aarch64-macos.tar.gz",
+    "OBSCURA_DEFAULT_SHA256": "19faa248ac762f466ddb822dbb03ed4f097312d10d1a4d5b2143e6040a9bebd0",
+    "CHROME_VERSION": "157.0.8103.50",
+    "CHROME_ASSET": "chrome-mac-arm64.zip",
+    "CHROME_SHA256": "aceb0578a1cc3631358b164dbbef04bf8936f96c690fb78c3ac25b7655e795e8"
+  },
+  "method": {
+    "suite": "Obscura's own benchmark scripts at the pinned commit, files unmodified.",
+    "peak_rss": "head_to_head and realworld read peak RSS from the suite's GNU `time -v` parser; on macOS the line is produced by bench/timev from wait4(2) rusage (largest single process in the tree, as with GNU time). scale sums RSS over the live process trees with psutil, as the suite does.",
+    "wait_mode_adaptive": "The suite passes `--wait N` to obscura. Since Obscura v0.2.6 an explicit --wait is a fixed delay, so in `adaptive` mode the flag is dropped and Obscura uses its default settle (returns at quiescence, 5 s cap). This is the favourable-to-Obscura reading and the headline.",
+    "wait_mode_suite": "`suite` mode keeps the flag exactly as the suite passes it (recorded once, for transparency).",
+    "chrome": "Chrome for Testing, cold process per page, flags exactly as the suite passes them."
+  },
+  "tracks": {
+    "obstacle": {
+      "runs_per_stage": 5,
+      "variants": {
+        "no-render": {
+          "summary": {
+            "stages": 33,
+            "passed": 33,
+            "failed_stages": [],
+            "median_stage_ms": 18.7,
+            "max_stage_ms": 127.2,
+            "slowest_stage": "observer-intersection"
+          },
+          "raw": {
+            "exit_status": 0,
+            "output": {
+              "stages": 33,
+              "passed": 33,
+              "results": [
+                {
+                  "name": "static",
+                  "category": "baseline",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 17.6,
+                  "median_ms": 18.6,
+                  "detail": "baseline: HTML parse + querySelectorAll"
+                },
+                {
+                  "name": "dom-build",
+                  "category": "perf",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 60.3,
+                  "median_ms": 61.2,
+                  "detail": "vanilla-JS DOM throughput (build 5000 rows)"
+                },
+                {
+                  "name": "react",
+                  "category": "frameworks",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 31.2,
+                  "median_ms": 33.9,
+                  "detail": "client-side React render (full client-side rendering, not just static HTML)"
+                },
+                {
+                  "name": "preact",
+                  "category": "frameworks",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 22.4,
+                  "median_ms": 22.6,
+                  "detail": "client-side Preact render via h()/render() (100-item list)"
+                },
+                {
+                  "name": "vue",
+                  "category": "frameworks",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 38.7,
+                  "median_ms": 39.0,
+                  "detail": "client-side Vue 3 render via createApp/mount (100-item list)"
+                },
+                {
+                  "name": "ssr-hydrate",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 20.5,
+                  "median_ms": 20.6,
+                  "detail": "SSR hydration: server-rendered <ul> of 10 <li> ships in the initial HTML, then Preact hydrate() (../vendor/preact.umd.js) attaches client-side over the existing DOM. The hydrated component runs on the client and computes a checksum (sum of indices 0..9 = 45) the static HTML never contained, and marks the status node 'client', proving the client took over the pre-rendered markup."
+                },
+                {
+                  "name": "es-modules",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 19.3,
+                  "median_ms": 19.6,
+                  "detail": "ES modules / code-splitting: <script type=module> statically imports ../modules/util.js (PREFIX + sum(range(5))=10) and does a runtime dynamic import() of ../modules/lazy.js, a code-split chunk that itself imports util.js (lazy.fib(10)=55, lazy.total([0..4])=10). Proves obscura runs module scripts, resolves nested static+dynamic module graphs, and settles on the async chunk load."
+                },
+                {
+                  "name": "observer-intersection",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 117.8,
+                  "median_ms": 127.2,
+                  "detail": "infinite-scroll/lazy-load: IntersectionObserver on a sentinel fires the callback, appends batches of 10 until 50 items are loaded, then disconnects and reports the total card count"
+                },
+                {
+                  "name": "observer-mutation",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 18.4,
+                  "median_ms": 18.6,
+                  "detail": "MutationObserver childList: observing a container, appending 3 children delivers 3 mutation records (3 added nodes total, 3 children), recorded in the MO callback"
+                },
+                {
+                  "name": "storage-roundtrip",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 17.8,
+                  "median_ms": 18.1,
+                  "detail": "Web Storage round-trip: setItem to localStorage and sessionStorage, read both back, and report values plus each store's length (1 each)"
+                },
+                {
+                  "name": "raf-update",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 54.8,
+                  "median_ms": 55.1,
+                  "detail": "requestAnimationFrame-driven DOM update: a 2-frame rAF chain advances a counter and writes the final value into the DOM after the frames run"
+                },
+                {
+                  "name": "modern-js-lang",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 17.8,
+                  "median_ms": 18.0,
+                  "detail": "modern ES language surface in one assert: optional chaining (?.) + nullish coalescing (??), array/object destructuring with defaults, array+object spread, template literals, Map/Set, BigInt arithmetic past Number.MAX_SAFE_INTEGER, Array.flatMap, Array.prototype.at(-1), and Object.fromEntries"
+                },
+                {
+                  "name": "modern-js-platform",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 18.5,
+                  "median_ms": 18.9,
+                  "detail": "modern platform APIs via top-level async/await: Promise.allSettled (mixed fulfil/reject), Promise.any (first winner), structuredClone deep-copy independence, AbortController + AbortSignal.aborted state flip, TextEncoder/TextDecoder UTF-8 round-trip of multi-byte chars (12 bytes), crypto.randomUUID v4 shape, and async crypto.subtle.digest SHA-256 of \"abc\" (known-answer ba7816bf8f01)"
+                },
+                {
+                  "name": "spa-mini-app",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 22.8,
+                  "median_ms": 23.2,
+                  "detail": "composite SPA: same-origin fetch() of a JSON dataset, a pushState client-side router, a Preact list view then a detail view after navigating to /article/<slug>, with a shared store (list count + selection) persisted across the client-side navigation"
+                },
+                {
+                  "name": "async-render",
+                  "category": "capability",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 19.2,
+                  "median_ms": 19.5,
+                  "detail": "fetch() same-origin JSON then render (async settle)"
+                },
+                {
+                  "name": "spa-router",
+                  "category": "capability",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 17.7,
+                  "median_ms": 18.0,
+                  "detail": "pushState client-side routing"
+                },
+                {
+                  "name": "timers",
+                  "category": "capability",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 81.7,
+                  "median_ms": 83.7,
+                  "detail": "setTimeout chain + microtask (event-loop settle)"
+                },
+                {
+                  "name": "web-component",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 18.4,
+                  "median_ms": 18.7,
+                  "detail": "custom element + shadow DOM render"
+                },
+                {
+                  "name": "url",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 17.6,
+                  "median_ms": 17.8,
+                  "detail": "WHATWG URL parser: decompose https://u:p@h.test:8/a?x=1#y into protocol/username/password/hostname/port/host/pathname/search/hash"
+                },
+                {
+                  "name": "textdecoder",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 17.6,
+                  "median_ms": 18.3,
+                  "detail": "TextDecoder legacy charset: new TextDecoder('shift_jis').decode([0x82,0xA0]) yields the Japanese hiragana \u3042 via the Encoding Standard index tables"
+                },
+                {
+                  "name": "fileapi",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 18.0,
+                  "median_ms": 18.8,
+                  "detail": "File API: Blob construction (size 18) plus async FileReader.readAsText load event returning the concatenated blob text"
+                },
+                {
+                  "name": "range",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 18.1,
+                  "median_ms": 18.3,
+                  "detail": "Range: createRange + selectNodeContents over a 3-child container, toString walks the subtree (offsets 0..3)"
+                },
+                {
+                  "name": "selection",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 18.4,
+                  "median_ms": 18.5,
+                  "detail": "Selection: getSelection().selectAllChildren produces one range and toString returns the container's text"
+                },
+                {
+                  "name": "custom-element",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 18.2,
+                  "median_ms": 18.4,
+                  "detail": "Custom element: customElements.define upgrades the connected element and connectedCallback sets its content"
+                },
+                {
+                  "name": "dialog",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.3,
+                  "median_ms": 21.5,
+                  "detail": "HTMLDialogElement: showModal sets open=true, close('confirmed') clears open and sets returnValue"
+                },
+                {
+                  "name": "input-step",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 18.1,
+                  "median_ms": 18.1,
+                  "detail": "HTMLInputElement number: valueAsNumber reads 10, stepUp(3) advances by 3*step(5) to 25 and reflects into value"
+                },
+                {
+                  "name": "extract-article",
+                  "category": "extraction",
+                  "type": "dump",
+                  "pass": true,
+                  "min_ms": 17.5,
+                  "median_ms": 17.7,
+                  "detail": "--dump text readability extraction: keeps the <article> body, strips <nav>/<header>/<aside>/<footer> boilerplate"
+                },
+                {
+                  "name": "extract-markdown",
+                  "category": "extraction",
+                  "type": "dump",
+                  "pass": true,
+                  "min_ms": 18.5,
+                  "median_ms": 18.7,
+                  "detail": "--dump markdown: headings (# / ##), list bullets (- ), link syntax ](url), and fenced code blocks"
+                },
+                {
+                  "name": "extract-links",
+                  "category": "extraction",
+                  "type": "dump",
+                  "pass": true,
+                  "min_ms": 17.5,
+                  "median_ms": 17.7,
+                  "detail": "--dump links: harvests every anchor href from the rendered page"
+                },
+                {
+                  "name": "extract-html",
+                  "category": "extraction",
+                  "type": "dump",
+                  "pass": true,
+                  "min_ms": 17.9,
+                  "median_ms": 18.5,
+                  "detail": "--dump html: serializes the live DOM including a JS-injected element to prove rendered state is captured"
+                },
+                {
+                  "name": "fingerprint",
+                  "category": "scraping",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 34.1,
+                  "median_ms": 34.4,
+                  "detail": "stealth fingerprint: navigator.userAgent reads as Chrome, navigator.webdriver is not advertised (undefined/false), and platform/language/timezone are populated and consistent"
+                },
+                {
+                  "name": "cookies",
+                  "category": "scraping",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 17.7,
+                  "median_ms": 18.1,
+                  "detail": "document.cookie round-trip: cookies written from JS are read back from a real cookie jar"
+                },
+                {
+                  "name": "charset-shiftjis",
+                  "category": "scraping",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 17.6,
+                  "median_ms": 17.7,
+                  "detail": "charset meta-sniff: page stored as raw Shift_JIS bytes with <meta charset=shift_jis>; obscura decodes the body to correct Japanese text"
+                }
+              ]
+            }
+          }
+        },
+        "default": {
+          "summary": {
+            "stages": 33,
+            "passed": 33,
+            "failed_stages": [],
+            "median_stage_ms": 22.2,
+            "max_stage_ms": 130.5,
+            "slowest_stage": "observer-intersection"
+          },
+          "raw": {
+            "exit_status": 0,
+            "output": {
+              "stages": 33,
+              "passed": 33,
+              "results": [
+                {
+                  "name": "static",
+                  "category": "baseline",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.6,
+                  "median_ms": 22.6,
+                  "detail": "baseline: HTML parse + querySelectorAll"
+                },
+                {
+                  "name": "dom-build",
+                  "category": "perf",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 72.6,
+                  "median_ms": 73.2,
+                  "detail": "vanilla-JS DOM throughput (build 5000 rows)"
+                },
+                {
+                  "name": "react",
+                  "category": "frameworks",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 36.2,
+                  "median_ms": 37.7,
+                  "detail": "client-side React render (full client-side rendering, not just static HTML)"
+                },
+                {
+                  "name": "preact",
+                  "category": "frameworks",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 26.7,
+                  "median_ms": 26.9,
+                  "detail": "client-side Preact render via h()/render() (100-item list)"
+                },
+                {
+                  "name": "vue",
+                  "category": "frameworks",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 43.2,
+                  "median_ms": 43.9,
+                  "detail": "client-side Vue 3 render via createApp/mount (100-item list)"
+                },
+                {
+                  "name": "ssr-hydrate",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 24.8,
+                  "median_ms": 25.1,
+                  "detail": "SSR hydration: server-rendered <ul> of 10 <li> ships in the initial HTML, then Preact hydrate() (../vendor/preact.umd.js) attaches client-side over the existing DOM. The hydrated component runs on the client and computes a checksum (sum of indices 0..9 = 45) the static HTML never contained, and marks the status node 'client', proving the client took over the pre-rendered markup."
+                },
+                {
+                  "name": "es-modules",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 23.6,
+                  "median_ms": 23.6,
+                  "detail": "ES modules / code-splitting: <script type=module> statically imports ../modules/util.js (PREFIX + sum(range(5))=10) and does a runtime dynamic import() of ../modules/lazy.js, a code-split chunk that itself imports util.js (lazy.fib(10)=55, lazy.total([0..4])=10). Proves obscura runs module scripts, resolves nested static+dynamic module graphs, and settles on the async chunk load."
+                },
+                {
+                  "name": "observer-intersection",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 123.2,
+                  "median_ms": 130.5,
+                  "detail": "infinite-scroll/lazy-load: IntersectionObserver on a sentinel fires the callback, appends batches of 10 until 50 items are loaded, then disconnects and reports the total card count"
+                },
+                {
+                  "name": "observer-mutation",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.2,
+                  "median_ms": 21.5,
+                  "detail": "MutationObserver childList: observing a container, appending 3 children delivers 3 mutation records (3 added nodes total, 3 children), recorded in the MO callback"
+                },
+                {
+                  "name": "storage-roundtrip",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 19.4,
+                  "median_ms": 19.9,
+                  "detail": "Web Storage round-trip: setItem to localStorage and sessionStorage, read both back, and report values plus each store's length (1 each)"
+                },
+                {
+                  "name": "raf-update",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 59.2,
+                  "median_ms": 60.4,
+                  "detail": "requestAnimationFrame-driven DOM update: a 2-frame rAF chain advances a counter and writes the final value into the DOM after the frames run"
+                },
+                {
+                  "name": "modern-js-lang",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.3,
+                  "median_ms": 21.5,
+                  "detail": "modern ES language surface in one assert: optional chaining (?.) + nullish coalescing (??), array/object destructuring with defaults, array+object spread, template literals, Map/Set, BigInt arithmetic past Number.MAX_SAFE_INTEGER, Array.flatMap, Array.prototype.at(-1), and Object.fromEntries"
+                },
+                {
+                  "name": "modern-js-platform",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 20.1,
+                  "median_ms": 20.3,
+                  "detail": "modern platform APIs via top-level async/await: Promise.allSettled (mixed fulfil/reject), Promise.any (first winner), structuredClone deep-copy independence, AbortController + AbortSignal.aborted state flip, TextEncoder/TextDecoder UTF-8 round-trip of multi-byte chars (12 bytes), crypto.randomUUID v4 shape, and async crypto.subtle.digest SHA-256 of \"abc\" (known-answer ba7816bf8f01)"
+                },
+                {
+                  "name": "spa-mini-app",
+                  "category": "modern-web",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 25.4,
+                  "median_ms": 25.9,
+                  "detail": "composite SPA: same-origin fetch() of a JSON dataset, a pushState client-side router, a Preact list view then a detail view after navigating to /article/<slug>, with a shared store (list count + selection) persisted across the client-side navigation"
+                },
+                {
+                  "name": "async-render",
+                  "category": "capability",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 23.2,
+                  "median_ms": 23.7,
+                  "detail": "fetch() same-origin JSON then render (async settle)"
+                },
+                {
+                  "name": "spa-router",
+                  "category": "capability",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.4,
+                  "median_ms": 22.1,
+                  "detail": "pushState client-side routing"
+                },
+                {
+                  "name": "timers",
+                  "category": "capability",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 87.7,
+                  "median_ms": 88.5,
+                  "detail": "setTimeout chain + microtask (event-loop settle)"
+                },
+                {
+                  "name": "web-component",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.6,
+                  "median_ms": 22.4,
+                  "detail": "custom element + shadow DOM render"
+                },
+                {
+                  "name": "url",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.4,
+                  "median_ms": 21.7,
+                  "detail": "WHATWG URL parser: decompose https://u:p@h.test:8/a?x=1#y into protocol/username/password/hostname/port/host/pathname/search/hash"
+                },
+                {
+                  "name": "textdecoder",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.6,
+                  "median_ms": 21.7,
+                  "detail": "TextDecoder legacy charset: new TextDecoder('shift_jis').decode([0x82,0xA0]) yields the Japanese hiragana \u3042 via the Encoding Standard index tables"
+                },
+                {
+                  "name": "fileapi",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.8,
+                  "median_ms": 22.0,
+                  "detail": "File API: Blob construction (size 18) plus async FileReader.readAsText load event returning the concatenated blob text"
+                },
+                {
+                  "name": "range",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.9,
+                  "median_ms": 22.2,
+                  "detail": "Range: createRange + selectNodeContents over a 3-child container, toString walks the subtree (offsets 0..3)"
+                },
+                {
+                  "name": "selection",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.9,
+                  "median_ms": 22.4,
+                  "detail": "Selection: getSelection().selectAllChildren produces one range and toString returns the container's text"
+                },
+                {
+                  "name": "custom-element",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.6,
+                  "median_ms": 22.2,
+                  "detail": "Custom element: customElements.define upgrades the connected element and connectedCallback sets its content"
+                },
+                {
+                  "name": "dialog",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 21.5,
+                  "median_ms": 21.7,
+                  "detail": "HTMLDialogElement: showModal sets open=true, close('confirmed') clears open and sets returnValue"
+                },
+                {
+                  "name": "input-step",
+                  "category": "web-api",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 20.4,
+                  "median_ms": 21.4,
+                  "detail": "HTMLInputElement number: valueAsNumber reads 10, stepUp(3) advances by 3*step(5) to 25 and reflects into value"
+                },
+                {
+                  "name": "extract-article",
+                  "category": "extraction",
+                  "type": "dump",
+                  "pass": true,
+                  "min_ms": 21.7,
+                  "median_ms": 21.8,
+                  "detail": "--dump text readability extraction: keeps the <article> body, strips <nav>/<header>/<aside>/<footer> boilerplate"
+                },
+                {
+                  "name": "extract-markdown",
+                  "category": "extraction",
+                  "type": "dump",
+                  "pass": true,
+                  "min_ms": 21.8,
+                  "median_ms": 22.2,
+                  "detail": "--dump markdown: headings (# / ##), list bullets (- ), link syntax ](url), and fenced code blocks"
+                },
+                {
+                  "name": "extract-links",
+                  "category": "extraction",
+                  "type": "dump",
+                  "pass": true,
+                  "min_ms": 21.1,
+                  "median_ms": 21.9,
+                  "detail": "--dump links: harvests every anchor href from the rendered page"
+                },
+                {
+                  "name": "extract-html",
+                  "category": "extraction",
+                  "type": "dump",
+                  "pass": true,
+                  "min_ms": 21.3,
+                  "median_ms": 21.7,
+                  "detail": "--dump html: serializes the live DOM including a JS-injected element to prove rendered state is captured"
+                },
+                {
+                  "name": "fingerprint",
+                  "category": "scraping",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 35.9,
+                  "median_ms": 36.7,
+                  "detail": "stealth fingerprint: navigator.userAgent reads as Chrome, navigator.webdriver is not advertised (undefined/false), and platform/language/timezone are populated and consistent"
+                },
+                {
+                  "name": "cookies",
+                  "category": "scraping",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 19.5,
+                  "median_ms": 19.8,
+                  "detail": "document.cookie round-trip: cookies written from JS are read back from a real cookie jar"
+                },
+                {
+                  "name": "charset-shiftjis",
+                  "category": "scraping",
+                  "type": "eval",
+                  "pass": true,
+                  "min_ms": 19.6,
+                  "median_ms": 20.6,
+                  "detail": "charset meta-sniff: page stored as raw Shift_JIS bytes with <meta charset=shift_jis>; obscura decodes the body to correct Japanese text"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "suite_wait_mode": {
+        "variant": "no-render",
+        "runs_per_stage": 1,
+        "summary": {
+          "stages": 33,
+          "passed": 33,
+          "failed_stages": [],
+          "median_stage_ms": 3031.5,
+          "max_stage_ms": 3076.2,
+          "slowest_stage": "dom-build"
+        },
+        "raw": {
+          "exit_status": 0,
+          "output": {
+            "stages": 33,
+            "passed": 33,
+            "results": [
+              {
+                "name": "static",
+                "category": "baseline",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3027.4,
+                "median_ms": 3027.4,
+                "detail": "baseline: HTML parse + querySelectorAll"
+              },
+              {
+                "name": "dom-build",
+                "category": "perf",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3076.2,
+                "median_ms": 3076.2,
+                "detail": "vanilla-JS DOM throughput (build 5000 rows)"
+              },
+              {
+                "name": "react",
+                "category": "frameworks",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3049.0,
+                "median_ms": 3049.0,
+                "detail": "client-side React render (full client-side rendering, not just static HTML)"
+              },
+              {
+                "name": "preact",
+                "category": "frameworks",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3037.0,
+                "median_ms": 3037.0,
+                "detail": "client-side Preact render via h()/render() (100-item list)"
+              },
+              {
+                "name": "vue",
+                "category": "frameworks",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3049.5,
+                "median_ms": 3049.5,
+                "detail": "client-side Vue 3 render via createApp/mount (100-item list)"
+              },
+              {
+                "name": "ssr-hydrate",
+                "category": "modern-web",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3031.7,
+                "median_ms": 3031.7,
+                "detail": "SSR hydration: server-rendered <ul> of 10 <li> ships in the initial HTML, then Preact hydrate() (../vendor/preact.umd.js) attaches client-side over the existing DOM. The hydrated component runs on the client and computes a checksum (sum of indices 0..9 = 45) the static HTML never contained, and marks the status node 'client', proving the client took over the pre-rendered markup."
+              },
+              {
+                "name": "es-modules",
+                "category": "modern-web",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3029.9,
+                "median_ms": 3029.9,
+                "detail": "ES modules / code-splitting: <script type=module> statically imports ../modules/util.js (PREFIX + sum(range(5))=10) and does a runtime dynamic import() of ../modules/lazy.js, a code-split chunk that itself imports util.js (lazy.fib(10)=55, lazy.total([0..4])=10). Proves obscura runs module scripts, resolves nested static+dynamic module graphs, and settles on the async chunk load."
+              },
+              {
+                "name": "observer-intersection",
+                "category": "modern-web",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3033.3,
+                "median_ms": 3033.3,
+                "detail": "infinite-scroll/lazy-load: IntersectionObserver on a sentinel fires the callback, appends batches of 10 until 50 items are loaded, then disconnects and reports the total card count"
+              },
+              {
+                "name": "observer-mutation",
+                "category": "modern-web",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3031.1,
+                "median_ms": 3031.1,
+                "detail": "MutationObserver childList: observing a container, appending 3 children delivers 3 mutation records (3 added nodes total, 3 children), recorded in the MO callback"
+              },
+              {
+                "name": "storage-roundtrip",
+                "category": "modern-web",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3032.0,
+                "median_ms": 3032.0,
+                "detail": "Web Storage round-trip: setItem to localStorage and sessionStorage, read both back, and report values plus each store's length (1 each)"
+              },
+              {
+                "name": "raf-update",
+                "category": "modern-web",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3029.0,
+                "median_ms": 3029.0,
+                "detail": "requestAnimationFrame-driven DOM update: a 2-frame rAF chain advances a counter and writes the final value into the DOM after the frames run"
+              },
+              {
+                "name": "modern-js-lang",
+                "category": "modern-web",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3030.0,
+                "median_ms": 3030.0,
+                "detail": "modern ES language surface in one assert: optional chaining (?.) + nullish coalescing (??), array/object destructuring with defaults, array+object spread, template literals, Map/Set, BigInt arithmetic past Number.MAX_SAFE_INTEGER, Array.flatMap, Array.prototype.at(-1), and Object.fromEntries"
+              },
+              {
+                "name": "modern-js-platform",
+                "category": "modern-web",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3030.8,
+                "median_ms": 3030.8,
+                "detail": "modern platform APIs via top-level async/await: Promise.allSettled (mixed fulfil/reject), Promise.any (first winner), structuredClone deep-copy independence, AbortController + AbortSignal.aborted state flip, TextEncoder/TextDecoder UTF-8 round-trip of multi-byte chars (12 bytes), crypto.randomUUID v4 shape, and async crypto.subtle.digest SHA-256 of \"abc\" (known-answer ba7816bf8f01)"
+              },
+              {
+                "name": "spa-mini-app",
+                "category": "modern-web",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3030.2,
+                "median_ms": 3030.2,
+                "detail": "composite SPA: same-origin fetch() of a JSON dataset, a pushState client-side router, a Preact list view then a detail view after navigating to /article/<slug>, with a shared store (list count + selection) persisted across the client-side navigation"
+              },
+              {
+                "name": "async-render",
+                "category": "capability",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3031.9,
+                "median_ms": 3031.9,
+                "detail": "fetch() same-origin JSON then render (async settle)"
+              },
+              {
+                "name": "spa-router",
+                "category": "capability",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3031.5,
+                "median_ms": 3031.5,
+                "detail": "pushState client-side routing"
+              },
+              {
+                "name": "timers",
+                "category": "capability",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3031.4,
+                "median_ms": 3031.4,
+                "detail": "setTimeout chain + microtask (event-loop settle)"
+              },
+              {
+                "name": "web-component",
+                "category": "web-api",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3029.4,
+                "median_ms": 3029.4,
+                "detail": "custom element + shadow DOM render"
+              },
+              {
+                "name": "url",
+                "category": "web-api",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3032.2,
+                "median_ms": 3032.2,
+                "detail": "WHATWG URL parser: decompose https://u:p@h.test:8/a?x=1#y into protocol/username/password/hostname/port/host/pathname/search/hash"
+              },
+              {
+                "name": "textdecoder",
+                "category": "web-api",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3029.9,
+                "median_ms": 3029.9,
+                "detail": "TextDecoder legacy charset: new TextDecoder('shift_jis').decode([0x82,0xA0]) yields the Japanese hiragana \u3042 via the Encoding Standard index tables"
+              },
+              {
+                "name": "fileapi",
+                "category": "web-api",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3030.4,
+                "median_ms": 3030.4,
+                "detail": "File API: Blob construction (size 18) plus async FileReader.readAsText load event returning the concatenated blob text"
+              },
+              {
+                "name": "range",
+                "category": "web-api",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3031.5,
+                "median_ms": 3031.5,
+                "detail": "Range: createRange + selectNodeContents over a 3-child container, toString walks the subtree (offsets 0..3)"
+              },
+              {
+                "name": "selection",
+                "category": "web-api",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3032.1,
+                "median_ms": 3032.1,
+                "detail": "Selection: getSelection().selectAllChildren produces one range and toString returns the container's text"
+              },
+              {
+                "name": "custom-element",
+                "category": "web-api",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3032.2,
+                "median_ms": 3032.2,
+                "detail": "Custom element: customElements.define upgrades the connected element and connectedCallback sets its content"
+              },
+              {
+                "name": "dialog",
+                "category": "web-api",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3033.1,
+                "median_ms": 3033.1,
+                "detail": "HTMLDialogElement: showModal sets open=true, close('confirmed') clears open and sets returnValue"
+              },
+              {
+                "name": "input-step",
+                "category": "web-api",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3033.0,
+                "median_ms": 3033.0,
+                "detail": "HTMLInputElement number: valueAsNumber reads 10, stepUp(3) advances by 3*step(5) to 25 and reflects into value"
+              },
+              {
+                "name": "extract-article",
+                "category": "extraction",
+                "type": "dump",
+                "pass": true,
+                "min_ms": 3027.4,
+                "median_ms": 3027.4,
+                "detail": "--dump text readability extraction: keeps the <article> body, strips <nav>/<header>/<aside>/<footer> boilerplate"
+              },
+              {
+                "name": "extract-markdown",
+                "category": "extraction",
+                "type": "dump",
+                "pass": true,
+                "min_ms": 3033.7,
+                "median_ms": 3033.7,
+                "detail": "--dump markdown: headings (# / ##), list bullets (- ), link syntax ](url), and fenced code blocks"
+              },
+              {
+                "name": "extract-links",
+                "category": "extraction",
+                "type": "dump",
+                "pass": true,
+                "min_ms": 3031.4,
+                "median_ms": 3031.4,
+                "detail": "--dump links: harvests every anchor href from the rendered page"
+              },
+              {
+                "name": "extract-html",
+                "category": "extraction",
+                "type": "dump",
+                "pass": true,
+                "min_ms": 3032.1,
+                "median_ms": 3032.1,
+                "detail": "--dump html: serializes the live DOM including a JS-injected element to prove rendered state is captured"
+              },
+              {
+                "name": "fingerprint",
+                "category": "scraping",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3049.2,
+                "median_ms": 3049.2,
+                "detail": "stealth fingerprint: navigator.userAgent reads as Chrome, navigator.webdriver is not advertised (undefined/false), and platform/language/timezone are populated and consistent"
+              },
+              {
+                "name": "cookies",
+                "category": "scraping",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3026.0,
+                "median_ms": 3026.0,
+                "detail": "document.cookie round-trip: cookies written from JS are read back from a real cookie jar"
+              },
+              {
+                "name": "charset-shiftjis",
+                "category": "scraping",
+                "type": "eval",
+                "pass": true,
+                "min_ms": 3028.7,
+                "median_ms": 3028.7,
+                "detail": "charset meta-sniff: page stored as raw Shift_JIS bytes with <meta charset=shift_jis>; obscura decodes the body to correct Japanese text"
+              }
+            ]
+          }
+        }
+      },
+      "started_at": "2026-11-10T10:49:55+05:00",
+      "finished_at": "2026-11-10T10:51:50+05:00",
+      "load_before": [
+        1.27,
+        2.42,
+        2.12
+      ],
+      "load_after": [
+        1.09,
+        2.01,
+        1.99
+      ]
+    },
+    "head_to_head": {
+      "runs_per_page": 5,
+      "summary": {
+        "pages": 33,
+        "obscura_median_ms": 31.2,
+        "chrome_median_ms": 756.7,
+        "obscura_median_peak_rss_mb": 21.0,
+        "chrome_median_peak_rss_mb": 237.6,
+        "obscura_max_peak_rss_mb": 39.9375,
+        "median_speedup_vs_chrome": 24.2,
+        "median_memory_ratio_vs_chrome": 11.32,
+        "frameworks": {
+          "react": {
+            "obscura_ms": 42.2,
+            "obscura_mb": 28.9,
+            "chrome_ms": 785.6,
+            "chrome_mb": 239.5
+          },
+          "preact": {
+            "obscura_ms": 36.2,
+            "obscura_mb": 25.0,
+            "chrome_ms": 759.1,
+            "chrome_mb": 237.4
+          },
+          "vue": {
+            "obscura_ms": 46.5,
+            "obscura_mb": 30.0,
+            "chrome_ms": 769.4,
+            "chrome_mb": 238.6
+          }
+        },
+        "pages_without_obscura_result": [],
+        "pages_without_chrome_result": []
+      },
+      "raw": {
+        "exit_status": 0,
+        "output": {
+          "pages": 33,
+          "median_speedup_vs_chrome": 24.2,
+          "median_memory_ratio_vs_chrome": 11.32,
+          "median_obscura_mb": 21.0,
+          "median_chrome_mb": 237.6,
+          "results": [
+            {
+              "page": "static",
+              "obscura_ms": 30.855894088745117,
+              "chrome_ms": 783.897876739502,
+              "speedup": 25.40512598613805,
+              "obscura_mb": 20.765625,
+              "chrome_mb": 237.265625,
+              "mem_ratio": 11.425884123401053
+            },
+            {
+              "page": "dom-build",
+              "obscura_ms": 67.80409812927246,
+              "chrome_ms": 788.557767868042,
+              "speedup": 11.629942579054893,
+              "obscura_mb": 39.9375,
+              "chrome_mb": 246.015625,
+              "mem_ratio": 6.160015649452269
+            },
+            {
+              "page": "react",
+              "obscura_ms": 42.19222068786621,
+              "chrome_ms": 785.6388092041016,
+              "speedup": 18.620465962580592,
+              "obscura_mb": 28.875,
+              "chrome_mb": 239.453125,
+              "mem_ratio": 8.292748917748918
+            },
+            {
+              "page": "preact",
+              "obscura_ms": 36.17596626281738,
+              "chrome_ms": 759.0711116790771,
+              "speedup": 20.98274600779,
+              "obscura_mb": 24.953125,
+              "chrome_mb": 237.359375,
+              "mem_ratio": 9.512210394489669
+            },
+            {
+              "page": "vue",
+              "obscura_ms": 46.52595520019531,
+              "chrome_ms": 769.3510055541992,
+              "speedup": 16.535952937318083,
+              "obscura_mb": 30.015625,
+              "chrome_mb": 238.5625,
+              "mem_ratio": 7.9479437792816245
+            },
+            {
+              "page": "ssr-hydrate",
+              "obscura_ms": 33.89596939086914,
+              "chrome_ms": 762.2067928314209,
+              "speedup": 22.486649785468103,
+              "obscura_mb": 21.640625,
+              "chrome_mb": 239.15625,
+              "mem_ratio": 11.051263537906138
+            },
+            {
+              "page": "es-modules",
+              "obscura_ms": 30.354976654052734,
+              "chrome_ms": 771.8536853790283,
+              "speedup": 25.4275829026532,
+              "obscura_mb": 21.359375,
+              "chrome_mb": 238.109375,
+              "mem_ratio": 11.147768836869057
+            },
+            {
+              "page": "observer-intersection",
+              "obscura_ms": 134.95516777038574,
+              "chrome_ms": 761.4152431488037,
+              "speedup": 5.641986562858299,
+              "obscura_mb": 23.703125,
+              "chrome_mb": 237.15625,
+              "mem_ratio": 10.005273566249176
+            },
+            {
+              "page": "observer-mutation",
+              "obscura_ms": 30.99536895751953,
+              "chrome_ms": 750.0021457672119,
+              "speedup": 24.19723239284945,
+              "obscura_mb": 21.046875,
+              "chrome_mb": 237.328125,
+              "mem_ratio": 11.276169265033408
+            },
+            {
+              "page": "storage-roundtrip",
+              "obscura_ms": 31.167984008789062,
+              "chrome_ms": 763.4439468383789,
+              "speedup": 24.494492381127227,
+              "obscura_mb": 20.953125,
+              "chrome_mb": 238.234375,
+              "mem_ratio": 11.369873228933631
+            },
+            {
+              "page": "raf-update",
+              "obscura_ms": 68.66884231567383,
+              "chrome_ms": 774.6028900146484,
+              "speedup": 11.280267205521877,
+              "obscura_mb": 20.96875,
+              "chrome_mb": 237.984375,
+              "mem_ratio": 11.349478390461996
+            },
+            {
+              "page": "modern-js-lang",
+              "obscura_ms": 31.51679039001465,
+              "chrome_ms": 754.478931427002,
+              "speedup": 23.938951971011644,
+              "obscura_mb": 20.921875,
+              "chrome_mb": 238.046875,
+              "mem_ratio": 11.377893950709485
+            },
+            {
+              "page": "modern-js-platform",
+              "obscura_ms": 29.33502197265625,
+              "chrome_ms": 758.1000328063965,
+              "speedup": 25.842831599479844,
+              "obscura_mb": 21.6875,
+              "chrome_mb": 237.5625,
+              "mem_ratio": 10.953890489913544
+            },
+            {
+              "page": "spa-mini-app",
+              "obscura_ms": 32.13787078857422,
+              "chrome_ms": 756.0040950775146,
+              "speedup": 23.523776669930857,
+              "obscura_mb": 22.890625,
+              "chrome_mb": 238.265625,
+              "mem_ratio": 10.40887372013652
+            },
+            {
+              "page": "async-render",
+              "obscura_ms": 31.126022338867188,
+              "chrome_ms": 755.5418014526367,
+              "speedup": 24.273638090569275,
+              "obscura_mb": 21.90625,
+              "chrome_mb": 237.875,
+              "mem_ratio": 10.858773181169758
+            },
+            {
+              "page": "spa-router",
+              "obscura_ms": 30.719995498657227,
+              "chrome_ms": 750.2050399780273,
+              "speedup": 24.420740556775762,
+              "obscura_mb": 20.96875,
+              "chrome_mb": 237.328125,
+              "mem_ratio": 11.318181818181818
+            },
+            {
+              "page": "timers",
+              "obscura_ms": 97.8078842163086,
+              "chrome_ms": 750.8809566497803,
+              "speedup": 7.677100498249788,
+              "obscura_mb": 21.03125,
+              "chrome_mb": 238.71875,
+              "mem_ratio": 11.350668647845469
+            },
+            {
+              "page": "web-component",
+              "obscura_ms": 31.83603286743164,
+              "chrome_ms": 742.6140308380127,
+              "speedup": 23.326211338276043,
+              "obscura_mb": 21.359375,
+              "chrome_mb": 237.484375,
+              "mem_ratio": 11.118507681053401
+            },
+            {
+              "page": "url",
+              "obscura_ms": 30.58481216430664,
+              "chrome_ms": 755.4280757904053,
+              "speedup": 24.699451209055052,
+              "obscura_mb": 20.890625,
+              "chrome_mb": 237.21875,
+              "mem_ratio": 11.355272999252056
+            },
+            {
+              "page": "textdecoder",
+              "obscura_ms": 30.745983123779297,
+              "chrome_ms": 759.9461078643799,
+              "speedup": 24.716923339381815,
+              "obscura_mb": 21.015625,
+              "chrome_mb": 237.359375,
+              "mem_ratio": 11.294423791821561
+            },
+            {
+              "page": "fileapi",
+              "obscura_ms": 31.16917610168457,
+              "chrome_ms": 758.5480213165283,
+              "speedup": 24.336479695256745,
+              "obscura_mb": 21.34375,
+              "chrome_mb": 237.703125,
+              "mem_ratio": 11.136896046852122
+            },
+            {
+              "page": "range",
+              "obscura_ms": 31.4788818359375,
+              "chrome_ms": 755.0580501556396,
+              "speedup": 23.986177593310714,
+              "obscura_mb": 20.890625,
+              "chrome_mb": 237.015625,
+              "mem_ratio": 11.345549738219896
+            },
+            {
+              "page": "selection",
+              "obscura_ms": 30.308961868286133,
+              "chrome_ms": 772.7060317993164,
+              "speedup": 25.494308751229106,
+              "obscura_mb": 20.90625,
+              "chrome_mb": 239.0,
+              "mem_ratio": 11.431988041853513
+            },
+            {
+              "page": "custom-element",
+              "obscura_ms": 31.505823135375977,
+              "chrome_ms": 755.0179958343506,
+              "speedup": 23.964395171970185,
+              "obscura_mb": 21.25,
+              "chrome_mb": 237.390625,
+              "mem_ratio": 11.171323529411765
+            },
+            {
+              "page": "dialog",
+              "obscura_ms": 32.98211097717285,
+              "chrome_ms": 754.324197769165,
+              "speedup": 22.870707041500104,
+              "obscura_mb": 20.984375,
+              "chrome_mb": 237.5625,
+              "mem_ratio": 11.320923306031274
+            },
+            {
+              "page": "input-step",
+              "obscura_ms": 31.223058700561523,
+              "chrome_ms": 755.7768821716309,
+              "speedup": 24.205728510449834,
+              "obscura_mb": 20.796875,
+              "chrome_mb": 237.515625,
+              "mem_ratio": 11.420736288504884
+            },
+            {
+              "page": "extract-article",
+              "obscura_ms": 30.510902404785156,
+              "chrome_ms": 750.0901222229004,
+              "speedup": 24.584330947394744,
+              "obscura_mb": 20.859375,
+              "chrome_mb": 237.25,
+              "mem_ratio": 11.37378277153558
+            },
+            {
+              "page": "extract-markdown",
+              "obscura_ms": 29.95467185974121,
+              "chrome_ms": 756.6680908203125,
+              "speedup": 25.26043664785616,
+              "obscura_mb": 20.796875,
+              "chrome_mb": 237.53125,
+              "mem_ratio": 11.421487603305785
+            },
+            {
+              "page": "extract-links",
+              "obscura_ms": 30.02190589904785,
+              "chrome_ms": 754.6391487121582,
+              "speedup": 25.13628386051572,
+              "obscura_mb": 20.75,
+              "chrome_mb": 237.203125,
+              "mem_ratio": 11.431475903614459
+            },
+            {
+              "page": "extract-html",
+              "obscura_ms": 29.13498878479004,
+              "chrome_ms": 744.1079616546631,
+              "speedup": 25.54001194752907,
+              "obscura_mb": 20.90625,
+              "chrome_mb": 238.890625,
+              "mem_ratio": 11.426756352765322
+            },
+            {
+              "page": "fingerprint",
+              "obscura_ms": 43.99585723876953,
+              "chrome_ms": 770.5659866333008,
+              "speedup": 17.51451238809529,
+              "obscura_mb": 26.8125,
+              "chrome_mb": 237.046875,
+              "mem_ratio": 8.840909090909092
+            },
+            {
+              "page": "cookies",
+              "obscura_ms": 31.031131744384766,
+              "chrome_ms": 739.9868965148926,
+              "speedup": 23.846597108041244,
+              "obscura_mb": 20.84375,
+              "chrome_mb": 237.21875,
+              "mem_ratio": 11.380809595202399
+            },
+            {
+              "page": "charset-shiftjis",
+              "obscura_ms": 32.12594985961914,
+              "chrome_ms": 784.4531536102295,
+              "speedup": 24.41805322606979,
+              "obscura_mb": 20.890625,
+              "chrome_mb": 240.453125,
+              "mem_ratio": 11.510097232610322
+            }
+          ]
+        }
+      },
+      "started_at": "2026-11-10T10:52:00+05:00",
+      "finished_at": "2026-11-10T10:55:24+05:00",
+      "load_before": [
+        1.07,
+        1.98,
+        1.98
+      ],
+      "load_after": [
+        4.24,
+        3.11,
+        2.45
+      ]
+    },
+    "scale": {
+      "repetitions": 5,
+      "pages_per_level": 24,
+      "page": "fixtures/react-app.html",
+      "summary": [
+        {
+          "engine": "chrome",
+          "workers": 1,
+          "pages_per_sec_median": 1.16,
+          "pages_per_sec_samples": [
+            1.16,
+            1.16,
+            1.08,
+            1.13,
+            1.16
+          ],
+          "peak_rss_mb_median": 1124.3,
+          "peak_rss_mb_samples": [
+            1122.3,
+            1127.2,
+            1124.3,
+            1123.4,
+            1129.4
+          ]
+        },
+        {
+          "engine": "chrome",
+          "workers": 2,
+          "pages_per_sec_median": 1.43,
+          "pages_per_sec_samples": [
+            1.43,
+            1.43,
+            1.44,
+            1.38,
+            1.41
+          ],
+          "peak_rss_mb_median": 2237.5,
+          "peak_rss_mb_samples": [
+            2236.6,
+            2222.4,
+            2251.8,
+            2237.5,
+            2265.2
+          ]
+        },
+        {
+          "engine": "chrome",
+          "workers": 4,
+          "pages_per_sec_median": 1.6,
+          "pages_per_sec_samples": [
+            1.62,
+            1.6,
+            1.62,
+            1.57,
+            1.57
+          ],
+          "peak_rss_mb_median": 4492.2,
+          "peak_rss_mb_samples": [
+            4232.5,
+            4391.7,
+            4492.2,
+            4496.1,
+            4502.6
+          ]
+        },
+        {
+          "engine": "chrome",
+          "workers": 8,
+          "pages_per_sec_median": 1.58,
+          "pages_per_sec_samples": [
+            1.67,
+            1.58,
+            1.51,
+            1.57,
+            1.58
+          ],
+          "peak_rss_mb_median": 7603.7,
+          "peak_rss_mb_samples": [
+            7483.7,
+            6171.6,
+            7603.7,
+            7920.6,
+            7811.9
+          ]
+        },
+        {
+          "engine": "obscura",
+          "workers": 1,
+          "pages_per_sec_median": 16.64,
+          "pages_per_sec_samples": [
+            17.5,
+            15.87,
+            16.64,
+            16.54,
+            16.78
+          ],
+          "peak_rss_mb_median": 28.3,
+          "peak_rss_mb_samples": [
+            28.3,
+            28.4,
+            28.5,
+            28.3,
+            27.6
+          ]
+        },
+        {
+          "engine": "obscura",
+          "workers": 2,
+          "pages_per_sec_median": 28.53,
+          "pages_per_sec_samples": [
+            28.66,
+            27.78,
+            25.93,
+            28.53,
+            32.2
+          ],
+          "peak_rss_mb_median": 41.2,
+          "peak_rss_mb_samples": [
+            52.2,
+            41.0,
+            52.6,
+            41.2,
+            41.1
+          ]
+        },
+        {
+          "engine": "obscura",
+          "workers": 4,
+          "pages_per_sec_median": 59.64,
+          "pages_per_sec_samples": [
+            55.45,
+            50.86,
+            60.58,
+            59.64,
+            62.31
+          ],
+          "peak_rss_mb_median": 68.7,
+          "peak_rss_mb_samples": [
+            81.9,
+            88.0,
+            67.3,
+            68.7,
+            61.8
+          ]
+        },
+        {
+          "engine": "obscura",
+          "workers": 8,
+          "pages_per_sec_median": 96.51,
+          "pages_per_sec_samples": [
+            86.71,
+            96.51,
+            97.61,
+            72.64,
+            102.48
+          ],
+          "peak_rss_mb_median": 88.4,
+          "peak_rss_mb_samples": [
+            103.8,
+            53.1,
+            88.4,
+            95.4,
+            88.2
+          ]
+        }
+      ],
+      "raw": [
+        {
+          "exit_status": 0,
+          "output": {
+            "pages": 24,
+            "page": "fixtures/react-app.html",
+            "results": [
+              {
+                "engine": "obscura",
+                "workers": 1,
+                "pages_per_sec": 17.5,
+                "peak_rss_mb": 28.3
+              },
+              {
+                "engine": "obscura",
+                "workers": 2,
+                "pages_per_sec": 28.66,
+                "peak_rss_mb": 52.2
+              },
+              {
+                "engine": "obscura",
+                "workers": 4,
+                "pages_per_sec": 55.45,
+                "peak_rss_mb": 81.9
+              },
+              {
+                "engine": "obscura",
+                "workers": 8,
+                "pages_per_sec": 86.71,
+                "peak_rss_mb": 103.8
+              },
+              {
+                "engine": "chrome",
+                "workers": 1,
+                "pages_per_sec": 1.16,
+                "peak_rss_mb": 1122.3
+              },
+              {
+                "engine": "chrome",
+                "workers": 2,
+                "pages_per_sec": 1.43,
+                "peak_rss_mb": 2236.6
+              },
+              {
+                "engine": "chrome",
+                "workers": 4,
+                "pages_per_sec": 1.62,
+                "peak_rss_mb": 4232.5
+              },
+              {
+                "engine": "chrome",
+                "workers": 8,
+                "pages_per_sec": 1.67,
+                "peak_rss_mb": 7483.7
+              }
+            ]
+          }
+        },
+        {
+          "exit_status": 0,
+          "output": {
+            "pages": 24,
+            "page": "fixtures/react-app.html",
+            "results": [
+              {
+                "engine": "obscura",
+                "workers": 1,
+                "pages_per_sec": 15.87,
+                "peak_rss_mb": 28.4
+              },
+              {
+                "engine": "obscura",
+                "workers": 2,
+                "pages_per_sec": 27.78,
+                "peak_rss_mb": 41.0
+              },
+              {
+                "engine": "obscura",
+                "workers": 4,
+                "pages_per_sec": 50.86,
+                "peak_rss_mb": 88.0
+              },
+              {
+                "engine": "obscura",
+                "workers": 8,
+                "pages_per_sec": 96.51,
+                "peak_rss_mb": 53.1
+              },
+              {
+                "engine": "chrome",
+                "workers": 1,
+                "pages_per_sec": 1.16,
+                "peak_rss_mb": 1127.2
+              },
+              {
+                "engine": "chrome",
+                "workers": 2,
+                "pages_per_sec": 1.43,
+                "peak_rss_mb": 2222.4
+              },
+              {
+                "engine": "chrome",
+                "workers": 4,
+                "pages_per_sec": 1.6,
+                "peak_rss_mb": 4391.7
+              },
+              {
+                "engine": "chrome",
+                "workers": 8,
+                "pages_per_sec": 1.58,
+                "peak_rss_mb": 6171.6
+              }
+            ]
+          }
+        },
+        {
+          "exit_status": 0,
+          "output": {
+            "pages": 24,
+            "page": "fixtures/react-app.html",
+            "results": [
+              {
+                "engine": "obscura",
+                "workers": 1,
+                "pages_per_sec": 16.64,
+                "peak_rss_mb": 28.5
+              },
+              {
+                "engine": "obscura",
+                "workers": 2,
+                "pages_per_sec": 25.93,
+                "peak_rss_mb": 52.6
+              },
+              {
+                "engine": "obscura",
+                "workers": 4,
+                "pages_per_sec": 60.58,
+                "peak_rss_mb": 67.3
+              },
+              {
+                "engine": "obscura",
+                "workers": 8,
+                "pages_per_sec": 97.61,
+                "peak_rss_mb": 88.4
+              },
+              {
+                "engine": "chrome",
+                "workers": 1,
+                "pages_per_sec": 1.08,
+                "peak_rss_mb": 1124.3
+              },
+              {
+                "engine": "chrome",
+                "workers": 2,
+                "pages_per_sec": 1.44,
+                "peak_rss_mb": 2251.8
+              },
+              {
+                "engine": "chrome",
+                "workers": 4,
+                "pages_per_sec": 1.62,
+                "peak_rss_mb": 4492.2
+              },
+              {
+                "engine": "chrome",
+                "workers": 8,
+                "pages_per_sec": 1.51,
+                "peak_rss_mb": 7603.7
+              }
+            ]
+          }
+        },
+        {
+          "exit_status": 0,
+          "output": {
+            "pages": 24,
+            "page": "fixtures/react-app.html",
+            "results": [
+              {
+                "engine": "obscura",
+                "workers": 1,
+                "pages_per_sec": 16.54,
+                "peak_rss_mb": 28.3
+              },
+              {
+                "engine": "obscura",
+                "workers": 2,
+                "pages_per_sec": 28.53,
+                "peak_rss_mb": 41.2
+              },
+              {
+                "engine": "obscura",
+                "workers": 4,
+                "pages_per_sec": 59.64,
+                "peak_rss_mb": 68.7
+              },
+              {
+                "engine": "obscura",
+                "workers": 8,
+                "pages_per_sec": 72.64,
+                "peak_rss_mb": 95.4
+              },
+              {
+                "engine": "chrome",
+                "workers": 1,
+                "pages_per_sec": 1.13,
+                "peak_rss_mb": 1123.4
+              },
+              {
+                "engine": "chrome",
+                "workers": 2,
+                "pages_per_sec": 1.38,
+                "peak_rss_mb": 2237.5
+              },
+              {
+                "engine": "chrome",
+                "workers": 4,
+                "pages_per_sec": 1.57,
+                "peak_rss_mb": 4496.1
+              },
+              {
+                "engine": "chrome",
+                "workers": 8,
+                "pages_per_sec": 1.57,
+                "peak_rss_mb": 7920.6
+              }
+            ]
+          }
+        },
+        {
+          "exit_status": 0,
+          "output": {
+            "pages": 24,
+            "page": "fixtures/react-app.html",
+            "results": [
+              {
+                "engine": "obscura",
+                "workers": 1,
+                "pages_per_sec": 16.78,
+                "peak_rss_mb": 27.6
+              },
+              {
+                "engine": "obscura",
+                "workers": 2,
+                "pages_per_sec": 32.2,
+                "peak_rss_mb": 41.1
+              },
+              {
+                "engine": "obscura",
+                "workers": 4,
+                "pages_per_sec": 62.31,
+                "peak_rss_mb": 61.8
+              },
+              {
+                "engine": "obscura",
+                "workers": 8,
+                "pages_per_sec": 102.48,
+                "peak_rss_mb": 88.2
+              },
+              {
+                "engine": "chrome",
+                "workers": 1,
+                "pages_per_sec": 1.16,
+                "peak_rss_mb": 1129.4
+              },
+              {
+                "engine": "chrome",
+                "workers": 2,
+                "pages_per_sec": 1.41,
+                "peak_rss_mb": 2265.2
+              },
+              {
+                "engine": "chrome",
+                "workers": 4,
+                "pages_per_sec": 1.57,
+                "peak_rss_mb": 4502.6
+              },
+              {
+                "engine": "chrome",
+                "workers": 8,
+                "pages_per_sec": 1.58,
+                "peak_rss_mb": 7811.9
+              }
+            ]
+          }
+        }
+      ],
+      "started_at": "2026-11-10T10:55:24+05:00",
+      "finished_at": "2026-11-10T11:01:27+05:00",
+      "load_before": [
+        4.24,
+        3.11,
+        2.45
+      ],
+      "load_after": [
+        33.38,
+        23.89,
+        12.8
+      ]
+    }
+  }
+}
