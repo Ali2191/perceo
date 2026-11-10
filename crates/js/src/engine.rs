@@ -50,3 +50,8 @@ fn start(platform: Platform) {
 pub fn v8_version() -> &'static str {
     v8::V8::get_version()
 }
+
+/// True if this build of V8 uses pointer compression (the `pointer-compression` feature).
+pub const fn pointer_compression() -> bool {
+    cfg!(feature = "pointer-compression")
+}

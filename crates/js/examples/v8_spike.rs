@@ -408,7 +408,7 @@ fn print_report<T: Serialize>(section: &str, result: T) {
     let report = Report {
         section: section.to_owned(),
         v8_version: ab_js::v8_version(),
-        pointer_compression: cfg!(feature = "pointer-compression"),
+        pointer_compression: ab_js::pointer_compression(),
         result,
     };
     println!("{}", serde_json::to_string_pretty(&report).expect("reports serialize"));

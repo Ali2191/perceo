@@ -15,6 +15,10 @@ workspace = true
 name = "agent-browser"
 path = "src/main.rs"
 
+[features]
+# See the feature of the same name in ab-js.
+pointer-compression = ["ab-js/pointer-compression"]
+
 [dependencies]
 ab-js = { workspace = true }
 mimalloc = { workspace = true }

@@ -48,8 +48,13 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Ok(Command::Version) => {
+            let pointers = if ab_js::pointer_compression() {
+                "compressed"
+            } else {
+                "full"
+            };
             println!(
-                "agent-browser {} (V8 {})",
+                "agent-browser {} (V8 {}, {pointers} pointers)",
                 env!("CARGO_PKG_VERSION"),
                 ab_js::v8_version()
             );

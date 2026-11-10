@@ -22,7 +22,7 @@ mod pool;
 mod session;
 mod snapshot;
 
-pub use engine::{initialize, initialize_for_tests, v8_version};
+pub use engine::{initialize, initialize_for_tests, pointer_compression, v8_version};
 pub use error::JsError;
 pub use pool::SessionPool;
 pub use session::{ContextId, HeapStats, Session};

@@ -1,0 +1,1939 @@
+{
+  "schema": 1,
+  "generated_by": "bench/v8_spike.py",
+  "date": "2026-11-10",
+  "started_at": "2026-11-10T15:30:01+05:00",
+  "machine": {
+    "os": "macOS 27.0 (26A5353q)",
+    "kernel": "27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "cores_total": 10,
+    "cores_performance": 4,
+    "cores_efficiency": 6,
+    "memory_gb": 16.0,
+    "python": "3.14.4",
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+    "obscura_tag": "v0.2.6",
+    "obscura_tag_commit": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "obscura_bench_commit": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "chrome_for_testing": "157.0.8103.50",
+    "obscura_no_render_version": "obscura 0.2.6",
+    "obscura_default_version": "obscura 0.2.6"
+  },
+  "method": "V8 spike driver: isolate, context and snapshot costs, with and without pointer compression.\n\nBuilds `crates/js/examples/v8_spike.rs` in release mode twice (V8 with and\nwithout pointer compression), runs every section `--runs` times, each run in a\nfresh process, and writes the medians across runs next to every raw run in\nbench/results/v8-spike-<date>.json.",
+  "runs_per_section": 5,
+  "load_before": [
+    3.09,
+    3.85,
+    2.62
+  ],
+  "variants": {
+    "default": {
+      "v8_version": "15.2.124.1-rusty",
+      "pointer_compression": false,
+      "sections": {
+        "timing": {
+          "median_of_runs": {
+            "unit": "microseconds unless the field name says nanos",
+            "v8_initialize": 751.75,
+            "snapshot_build": 28324.208,
+            "snapshot_bytes": 896608,
+            "isolate_cold": {
+              "n": 200,
+              "min": 479.542,
+              "median": 513.875,
+              "p90": 538.958,
+              "max": 915.541
+            },
+            "isolate_from_snapshot": {
+              "n": 200,
+              "min": 542.459,
+              "median": 580.709,
+              "p90": 616.708,
+              "max": 889.667
+            },
+            "isolate_from_warm_pool": {
+              "n": 200,
+              "min": 0.0,
+              "median": 0.042,
+              "p90": 0.208,
+              "max": 0.542
+            },
+            "isolate_drop": {
+              "n": 200,
+              "min": 82.292,
+              "median": 98.209,
+              "p90": 118.084,
+              "max": 270.375
+            },
+            "context_plain": {
+              "n": 200,
+              "min": 202.0,
+              "median": 228.541,
+              "p90": 246.917,
+              "max": 760.125
+            },
+            "context_plain_plus_bootstrap": {
+              "n": 200,
+              "min": 1803.125,
+              "median": 1890.5,
+              "p90": 2486.5,
+              "max": 5926.292
+            },
+            "context_from_snapshot": {
+              "n": 200,
+              "min": 858.25,
+              "median": 925.625,
+              "p90": 970.042,
+              "max": 2054.75
+            },
+            "ready_cold": {
+              "n": 200,
+              "min": 2949.292,
+              "median": 3029.875,
+              "p90": 3197.417,
+              "max": 3733.166
+            },
+            "ready_from_snapshot": {
+              "n": 200,
+              "min": 1440.5,
+              "median": 1470.583,
+              "p90": 1520.709,
+              "max": 2023.041
+            },
+            "ready_from_warm_pool": {
+              "n": 200,
+              "min": 883.625,
+              "median": 930.0,
+              "p90": 957.833,
+              "max": 1193.292
+            },
+            "probe_script_first_run": {
+              "n": 200,
+              "min": 2.666,
+              "median": 3.125,
+              "p90": 4.334,
+              "max": 1131.833
+            },
+            "lock_round_trip_nanos": {
+              "n": 20,
+              "min": 139.096,
+              "median": 141.596,
+              "p90": 145.283,
+              "max": 145.746
+            }
+          },
+          "runs": [
+            {
+              "section": "timing",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "microseconds unless the field name says nanos",
+                "v8_initialize": 2262.375,
+                "snapshot_build": 32974.375,
+                "snapshot_bytes": 896608,
+                "isolate_cold": {
+                  "n": 200,
+                  "min": 457.292,
+                  "median": 528.542,
+                  "p90": 660.4580000000001,
+                  "max": 4323.166
+                },
+                "isolate_from_snapshot": {
+                  "n": 200,
+                  "min": 526.083,
+                  "median": 552.1659999999999,
+                  "p90": 642.917,
+                  "max": 1184.375
+                },
+                "isolate_from_warm_pool": {
+                  "n": 200,
+                  "min": 0.0,
+                  "median": 0.041999999999999996,
+                  "p90": 0.125,
+                  "max": 0.833
+                },
+                "isolate_drop": {
+                  "n": 200,
+                  "min": 82.292,
+                  "median": 97.041,
+                  "p90": 111.042,
+                  "max": 226.625
+                },
+                "context_plain": {
+                  "n": 200,
+                  "min": 206.125,
+                  "median": 230.333,
+                  "p90": 252.24999999999997,
+                  "max": 760.125
+                },
+                "context_plain_plus_bootstrap": {
+                  "n": 200,
+                  "min": 1797.5,
+                  "median": 1888.7920000000001,
+                  "p90": 2641.667,
+                  "max": 5926.2919999999995
+                },
+                "context_from_snapshot": {
+                  "n": 200,
+                  "min": 842.333,
+                  "median": 915.792,
+                  "p90": 947.9580000000001,
+                  "max": 2054.75
+                },
+                "ready_cold": {
+                  "n": 200,
+                  "min": 2933.667,
+                  "median": 3029.875,
+                  "p90": 3121.667,
+                  "max": 3582.375
+                },
+                "ready_from_snapshot": {
+                  "n": 200,
+                  "min": 1450.25,
+                  "median": 1515.0,
+                  "p90": 1559.1660000000002,
+                  "max": 2023.0410000000002
+                },
+                "ready_from_warm_pool": {
+                  "n": 200,
+                  "min": 880.2919999999999,
+                  "median": 930.0,
+                  "p90": 966.083,
+                  "max": 1287.666
+                },
+                "probe_script_first_run": {
+                  "n": 200,
+                  "min": 2.666,
+                  "median": 3.042,
+                  "p90": 4.209,
+                  "max": 1131.833
+                },
+                "lock_round_trip_nanos": {
+                  "n": 20,
+                  "min": 139.0958,
+                  "median": 140.0416,
+                  "p90": 145.2834,
+                  "max": 145.7459
+                }
+              }
+            },
+            {
+              "section": "timing",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "microseconds unless the field name says nanos",
+                "v8_initialize": 683.2090000000001,
+                "snapshot_build": 28392.166999999998,
+                "snapshot_bytes": 896608,
+                "isolate_cold": {
+                  "n": 200,
+                  "min": 479.54200000000003,
+                  "median": 513.875,
+                  "p90": 538.958,
+                  "max": 715.5
+                },
+                "isolate_from_snapshot": {
+                  "n": 200,
+                  "min": 551.2909999999999,
+                  "median": 593.9590000000001,
+                  "p90": 616.708,
+                  "max": 733.333
+                },
+                "isolate_from_warm_pool": {
+                  "n": 200,
+                  "min": 0.0,
+                  "median": 0.041999999999999996,
+                  "p90": 0.167,
+                  "max": 0.375
+                },
+                "isolate_drop": {
+                  "n": 200,
+                  "min": 89.209,
+                  "median": 104.958,
+                  "p90": 120.041,
+                  "max": 270.583
+                },
+                "context_plain": {
+                  "n": 200,
+                  "min": 200.917,
+                  "median": 228.375,
+                  "p90": 246.79200000000003,
+                  "max": 742.5
+                },
+                "context_plain_plus_bootstrap": {
+                  "n": 200,
+                  "min": 1830.3329999999999,
+                  "median": 1890.5,
+                  "p90": 2412.708,
+                  "max": 5863.375
+                },
+                "context_from_snapshot": {
+                  "n": 200,
+                  "min": 861.5419999999999,
+                  "median": 938.583,
+                  "p90": 995.4169999999999,
+                  "max": 2101.125
+                },
+                "ready_cold": {
+                  "n": 200,
+                  "min": 2996.292,
+                  "median": 3067.25,
+                  "p90": 3197.417,
+                  "max": 3802.875
+                },
+                "ready_from_snapshot": {
+                  "n": 200,
+                  "min": 1456.291,
+                  "median": 1485.2920000000001,
+                  "p90": 1520.709,
+                  "max": 4646.1669999999995
+                },
+                "ready_from_warm_pool": {
+                  "n": 200,
+                  "min": 904.0,
+                  "median": 932.583,
+                  "p90": 979.042,
+                  "max": 1336.8329999999999
+                },
+                "probe_script_first_run": {
+                  "n": 200,
+                  "min": 2.542,
+                  "median": 3.042,
+                  "p90": 4.0,
+                  "max": 1085.5
+                },
+                "lock_round_trip_nanos": {
+                  "n": 20,
+                  "min": 135.6291,
+                  "median": 136.0167,
+                  "p90": 140.075,
+                  "max": 140.6083
+                }
+              }
+            },
+            {
+              "section": "timing",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "microseconds unless the field name says nanos",
+                "v8_initialize": 540.167,
+                "snapshot_build": 27938.083,
+                "snapshot_bytes": 896608,
+                "isolate_cold": {
+                  "n": 200,
+                  "min": 482.916,
+                  "median": 509.25000000000006,
+                  "p90": 532.667,
+                  "max": 915.5409999999999
+                },
+                "isolate_from_snapshot": {
+                  "n": 200,
+                  "min": 538.958,
+                  "median": 580.709,
+                  "p90": 602.4169999999999,
+                  "max": 924.833
+                },
+                "isolate_from_warm_pool": {
+                  "n": 200,
+                  "min": 0.0,
+                  "median": 0.041999999999999996,
+                  "p90": 0.20800000000000002,
+                  "max": 0.625
+                },
+                "isolate_drop": {
+                  "n": 200,
+                  "min": 79.667,
+                  "median": 98.20899999999999,
+                  "p90": 122.08299999999998,
+                  "max": 270.375
+                },
+                "context_plain": {
+                  "n": 200,
+                  "min": 205.916,
+                  "median": 227.708,
+                  "p90": 244.083,
+                  "max": 844.542
+                },
+                "context_plain_plus_bootstrap": {
+                  "n": 200,
+                  "min": 1803.125,
+                  "median": 1896.042,
+                  "p90": 2541.625,
+                  "max": 5793.25
+                },
+                "context_from_snapshot": {
+                  "n": 200,
+                  "min": 858.25,
+                  "median": 929.625,
+                  "p90": 972.875,
+                  "max": 2044.541
+                },
+                "ready_cold": {
+                  "n": 200,
+                  "min": 2970.042,
+                  "median": 3071.0,
+                  "p90": 3199.458,
+                  "max": 3733.166
+                },
+                "ready_from_snapshot": {
+                  "n": 200,
+                  "min": 1430.6670000000001,
+                  "median": 1465.625,
+                  "p90": 1630.083,
+                  "max": 11369.25
+                },
+                "ready_from_warm_pool": {
+                  "n": 200,
+                  "min": 883.625,
+                  "median": 913.25,
+                  "p90": 933.7090000000001,
+                  "max": 1101.791
+                },
+                "probe_script_first_run": {
+                  "n": 200,
+                  "min": 2.75,
+                  "median": 3.208,
+                  "p90": 6.125,
+                  "max": 1523.666
+                },
+                "lock_round_trip_nanos": {
+                  "n": 20,
+                  "min": 145.1375,
+                  "median": 147.7125,
+                  "p90": 148.8459,
+                  "max": 150.075
+                }
+              }
+            },
+            {
+              "section": "timing",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "microseconds unless the field name says nanos",
+                "v8_initialize": 857.166,
+                "snapshot_build": 28324.208,
+                "snapshot_bytes": 896608,
+                "isolate_cold": {
+                  "n": 200,
+                  "min": 466.209,
+                  "median": 505.459,
+                  "p90": 535.25,
+                  "max": 728.375
+                },
+                "isolate_from_snapshot": {
+                  "n": 200,
+                  "min": 543.375,
+                  "median": 567.5409999999999,
+                  "p90": 630.2919999999999,
+                  "max": 824.458
+                },
+                "isolate_from_warm_pool": {
+                  "n": 200,
+                  "min": 0.0,
+                  "median": 0.041999999999999996,
+                  "p90": 0.20800000000000002,
+                  "max": 0.5419999999999999
+                },
+                "isolate_drop": {
+                  "n": 200,
+                  "min": 86.584,
+                  "median": 101.375,
+                  "p90": 118.084,
+                  "max": 1117.875
+                },
+                "context_plain": {
+                  "n": 200,
+                  "min": 202.0,
+                  "median": 228.541,
+                  "p90": 247.125,
+                  "max": 727.583
+                },
+                "context_plain_plus_bootstrap": {
+                  "n": 200,
+                  "min": 1779.292,
+                  "median": 1875.292,
+                  "p90": 2455.167,
+                  "max": 6482.166
+                },
+                "context_from_snapshot": {
+                  "n": 200,
+                  "min": 861.25,
+                  "median": 924.4169999999999,
+                  "p90": 960.125,
+                  "max": 1978.334
+                },
+                "ready_cold": {
+                  "n": 200,
+                  "min": 2925.417,
+                  "median": 3001.542,
+                  "p90": 3144.1659999999997,
+                  "max": 4093.625
+                },
+                "ready_from_snapshot": {
+                  "n": 200,
+                  "min": 1431.25,
+                  "median": 1460.25,
+                  "p90": 1488.75,
+                  "max": 1701.959
+                },
+                "ready_from_warm_pool": {
+                  "n": 200,
+                  "min": 876.959,
+                  "median": 905.292,
+                  "p90": 929.125,
+                  "max": 1193.2920000000001
+                },
+                "probe_script_first_run": {
+                  "n": 200,
+                  "min": 2.708,
+                  "median": 3.208,
+                  "p90": 5.292000000000001,
+                  "max": 1053.625
+                },
+                "lock_round_trip_nanos": {
+                  "n": 20,
+                  "min": 138.9583,
+                  "median": 141.5958,
+                  "p90": 142.2416,
+                  "max": 142.5125
+                }
+              }
+            },
+            {
+              "section": "timing",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "microseconds unless the field name says nanos",
+                "v8_initialize": 751.75,
+                "snapshot_build": 28312.75,
+                "snapshot_bytes": 896608,
+                "isolate_cold": {
+                  "n": 200,
+                  "min": 500.834,
+                  "median": 523.2919999999999,
+                  "p90": 545.458,
+                  "max": 931.959
+                },
+                "isolate_from_snapshot": {
+                  "n": 200,
+                  "min": 542.4590000000001,
+                  "median": 583.9159999999999,
+                  "p90": 607.041,
+                  "max": 889.667
+                },
+                "isolate_from_warm_pool": {
+                  "n": 200,
+                  "min": 0.0,
+                  "median": 0.041999999999999996,
+                  "p90": 0.20800000000000002,
+                  "max": 0.375
+                },
+                "isolate_drop": {
+                  "n": 200,
+                  "min": 78.125,
+                  "median": 93.834,
+                  "p90": 108.83300000000001,
+                  "max": 164.542
+                },
+                "context_plain": {
+                  "n": 200,
+                  "min": 201.959,
+                  "median": 231.375,
+                  "p90": 246.91699999999997,
+                  "max": 785.667
+                },
+                "context_plain_plus_bootstrap": {
+                  "n": 200,
+                  "min": 1813.417,
+                  "median": 1899.792,
+                  "p90": 2486.5,
+                  "max": 6567.0
+                },
+                "context_from_snapshot": {
+                  "n": 200,
+                  "min": 851.9159999999999,
+                  "median": 925.625,
+                  "p90": 970.0419999999999,
+                  "max": 2055.625
+                },
+                "ready_cold": {
+                  "n": 200,
+                  "min": 2949.292,
+                  "median": 3028.208,
+                  "p90": 3222.042,
+                  "max": 3610.7079999999996
+                },
+                "ready_from_snapshot": {
+                  "n": 200,
+                  "min": 1440.5,
+                  "median": 1470.5829999999999,
+                  "p90": 1501.917,
+                  "max": 1550.0
+                },
+                "ready_from_warm_pool": {
+                  "n": 200,
+                  "min": 898.667,
+                  "median": 934.292,
+                  "p90": 957.833,
+                  "max": 1145.25
+                },
+                "probe_script_first_run": {
+                  "n": 200,
+                  "min": 2.666,
+                  "median": 3.125,
+                  "p90": 4.3340000000000005,
+                  "max": 1213.625
+                },
+                "lock_round_trip_nanos": {
+                  "n": 20,
+                  "min": 141.8709,
+                  "median": 144.6459,
+                  "p90": 145.4584,
+                  "max": 149.4583
+                }
+              }
+            }
+          ]
+        },
+        "memory-cold": {
+          "median_of_runs": {
+            "unit": "bytes",
+            "what": "cold session with one context that ran the bootstrap script",
+            "count": 64,
+            "process_footprint_before": 8750472,
+            "footprint_per_item": 5063094,
+            "resident_per_item": 4633344,
+            "v8_heap_first_item": {
+              "used_heap": 2050848,
+              "total_heap": 4603904,
+              "total_physical": 4603904,
+              "malloced": 135240,
+              "external": 0
+            },
+            "footprint_per_item_after_gc": 2530536
+          },
+          "runs": [
+            {
+              "section": "memory-cold",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "cold session with one context that ran the bootstrap script",
+                "count": 64,
+                "process_footprint_before": 8750472,
+                "footprint_per_item": 5065398,
+                "resident_per_item": 4636416,
+                "v8_heap_first_item": {
+                  "used_heap": 2050848,
+                  "total_heap": 4603904,
+                  "total_physical": 4603904,
+                  "malloced": 135240,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 2535403
+              }
+            },
+            {
+              "section": "memory-cold",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "cold session with one context that ran the bootstrap script",
+                "count": 64,
+                "process_footprint_before": 8750448,
+                "footprint_per_item": 5060020,
+                "resident_per_item": 4632576,
+                "v8_heap_first_item": {
+                  "used_heap": 2050200,
+                  "total_heap": 4603904,
+                  "total_physical": 4603904,
+                  "malloced": 135240,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 2530536
+              }
+            },
+            {
+              "section": "memory-cold",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "cold session with one context that ran the bootstrap script",
+                "count": 64,
+                "process_footprint_before": 8701272,
+                "footprint_per_item": 5064377,
+                "resident_per_item": 4633344,
+                "v8_heap_first_item": {
+                  "used_heap": 2052080,
+                  "total_heap": 4603904,
+                  "total_physical": 4603904,
+                  "malloced": 135240,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 2525670
+              }
+            },
+            {
+              "section": "memory-cold",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "cold session with one context that ran the bootstrap script",
+                "count": 64,
+                "process_footprint_before": 8799600,
+                "footprint_per_item": 5061045,
+                "resident_per_item": 4631040,
+                "v8_heap_first_item": {
+                  "used_heap": 2052584,
+                  "total_heap": 4603904,
+                  "total_physical": 4603904,
+                  "malloced": 135240,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 2530022
+              }
+            },
+            {
+              "section": "memory-cold",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "cold session with one context that ran the bootstrap script",
+                "count": 64,
+                "process_footprint_before": 8832392,
+                "footprint_per_item": 5063094,
+                "resident_per_item": 4633600,
+                "v8_heap_first_item": {
+                  "used_heap": 2049600,
+                  "total_heap": 4603904,
+                  "total_physical": 4603904,
+                  "malloced": 135240,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 2533864
+              }
+            }
+          ]
+        },
+        "memory-snapshot": {
+          "median_of_runs": {
+            "unit": "bytes",
+            "what": "session from our snapshot with one context (bootstrap state deserialized)",
+            "count": 64,
+            "process_footprint_before": 11830736,
+            "footprint_per_item": 2136130,
+            "resident_per_item": 1915904,
+            "v8_heap_first_item": {
+              "used_heap": 1063368,
+              "total_heap": 1720320,
+              "total_physical": 1720320,
+              "malloced": 65608,
+              "external": 0
+            },
+            "footprint_per_item_after_gc": 2082858
+          },
+          "runs": [
+            {
+              "section": "memory-snapshot",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "session from our snapshot with one context (bootstrap state deserialized)",
+                "count": 64,
+                "process_footprint_before": 11879864,
+                "footprint_per_item": 2136130,
+                "resident_per_item": 1916160,
+                "v8_heap_first_item": {
+                  "used_heap": 1063368,
+                  "total_heap": 1720320,
+                  "total_physical": 1720320,
+                  "malloced": 65608,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 2082858
+              }
+            },
+            {
+              "section": "memory-snapshot",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "session from our snapshot with one context (bootstrap state deserialized)",
+                "count": 64,
+                "process_footprint_before": 11830736,
+                "footprint_per_item": 2136386,
+                "resident_per_item": 1915904,
+                "v8_heap_first_item": {
+                  "used_heap": 1063368,
+                  "total_heap": 1720320,
+                  "total_physical": 1720320,
+                  "malloced": 65608,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 2083626
+              }
+            },
+            {
+              "section": "memory-snapshot",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "session from our snapshot with one context (bootstrap state deserialized)",
+                "count": 64,
+                "process_footprint_before": 11814328,
+                "footprint_per_item": 2137412,
+                "resident_per_item": 1915904,
+                "v8_heap_first_item": {
+                  "used_heap": 1063368,
+                  "total_heap": 1720320,
+                  "total_physical": 1720320,
+                  "malloced": 65608,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 2084396
+              }
+            },
+            {
+              "section": "memory-snapshot",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "session from our snapshot with one context (bootstrap state deserialized)",
+                "count": 64,
+                "process_footprint_before": 11863456,
+                "footprint_per_item": 2134591,
+                "resident_per_item": 1916160,
+                "v8_heap_first_item": {
+                  "used_heap": 1063368,
+                  "total_heap": 1720320,
+                  "total_physical": 1720320,
+                  "malloced": 65608,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 2080808
+              }
+            },
+            {
+              "section": "memory-snapshot",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "session from our snapshot with one context (bootstrap state deserialized)",
+                "count": 64,
+                "process_footprint_before": 11830736,
+                "footprint_per_item": 2135617,
+                "resident_per_item": 1915904,
+                "v8_heap_first_item": {
+                  "used_heap": 1063368,
+                  "total_heap": 1720320,
+                  "total_physical": 1720320,
+                  "malloced": 65608,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 2082345
+              }
+            }
+          ]
+        },
+        "memory-contexts": {
+          "median_of_runs": {
+            "unit": "bytes",
+            "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+            "count": 64,
+            "process_footprint_before": 13043464,
+            "footprint_per_item": 1027992,
+            "resident_per_item": 923904,
+            "v8_heap_first_item": {
+              "used_heap": 58300096,
+              "total_heap": 58867712,
+              "total_physical": 58867712,
+              "malloced": 65608,
+              "external": 0
+            },
+            "footprint_per_item_after_gc": 1019032
+          },
+          "runs": [
+            {
+              "section": "memory-contexts",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+                "count": 64,
+                "process_footprint_before": 13076184,
+                "footprint_per_item": 1026454,
+                "resident_per_item": 923904,
+                "v8_heap_first_item": {
+                  "used_heap": 58300096,
+                  "total_heap": 58867712,
+                  "total_physical": 58867712,
+                  "malloced": 65608,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1017494
+              }
+            },
+            {
+              "section": "memory-contexts",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+                "count": 64,
+                "process_footprint_before": 12994288,
+                "footprint_per_item": 1026710,
+                "resident_per_item": 923648,
+                "v8_heap_first_item": {
+                  "used_heap": 58300096,
+                  "total_heap": 58867712,
+                  "total_physical": 58867712,
+                  "malloced": 65608,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1017238
+              }
+            },
+            {
+              "section": "memory-contexts",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+                "count": 64,
+                "process_footprint_before": 13043464,
+                "footprint_per_item": 1030044,
+                "resident_per_item": 923392,
+                "v8_heap_first_item": {
+                  "used_heap": 58300096,
+                  "total_heap": 58867712,
+                  "total_physical": 58867712,
+                  "malloced": 65608,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1021340
+              }
+            },
+            {
+              "section": "memory-contexts",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+                "count": 64,
+                "process_footprint_before": 12945136,
+                "footprint_per_item": 1027992,
+                "resident_per_item": 923904,
+                "v8_heap_first_item": {
+                  "used_heap": 58300096,
+                  "total_heap": 58867712,
+                  "total_physical": 58867712,
+                  "malloced": 65608,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1019032
+              }
+            },
+            {
+              "section": "memory-contexts",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": false,
+              "result": {
+                "unit": "bytes",
+                "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+                "count": 64,
+                "process_footprint_before": 13059776,
+                "footprint_per_item": 1029274,
+                "resident_per_item": 923904,
+                "v8_heap_first_item": {
+                  "used_heap": 58300096,
+                  "total_heap": 58867712,
+                  "total_physical": 58867712,
+                  "malloced": 65608,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1020058
+              }
+            }
+          ]
+        }
+      }
+    },
+    "pointer_compression": {
+      "v8_version": "15.2.124.1-rusty",
+      "pointer_compression": true,
+      "sections": {
+        "timing": {
+          "median_of_runs": {
+            "unit": "microseconds unless the field name says nanos",
+            "v8_initialize": 676.375,
+            "snapshot_build": 24025.375,
+            "snapshot_bytes": 629936,
+            "isolate_cold": {
+              "n": 200,
+              "min": 333.958,
+              "median": 345.5,
+              "p90": 356.5,
+              "max": 483.958
+            },
+            "isolate_from_snapshot": {
+              "n": 200,
+              "min": 383.5,
+              "median": 397.417,
+              "p90": 408.166,
+              "max": 439.167
+            },
+            "isolate_from_warm_pool": {
+              "n": 200,
+              "min": 0.0,
+              "median": 0.042,
+              "p90": 0.208,
+              "max": 0.292
+            },
+            "isolate_drop": {
+              "n": 200,
+              "min": 71.333,
+              "median": 78.959,
+              "p90": 88.291,
+              "max": 220.25
+            },
+            "context_plain": {
+              "n": 200,
+              "min": 193.833,
+              "median": 211.666,
+              "p90": 222.541,
+              "max": 793.042
+            },
+            "context_plain_plus_bootstrap": {
+              "n": 200,
+              "min": 1812.583,
+              "median": 1893.333,
+              "p90": 2054.209,
+              "max": 6598.083
+            },
+            "context_from_snapshot": {
+              "n": 200,
+              "min": 832.708,
+              "median": 880.625,
+              "p90": 910.708,
+              "max": 2205.5
+            },
+            "ready_cold": {
+              "n": 200,
+              "min": 2408.791,
+              "median": 2467.167,
+              "p90": 2539.0,
+              "max": 2951.291
+            },
+            "ready_from_snapshot": {
+              "n": 200,
+              "min": 1264.583,
+              "median": 1284.917,
+              "p90": 1316.042,
+              "max": 2111.042
+            },
+            "ready_from_warm_pool": {
+              "n": 200,
+              "min": 882.541,
+              "median": 918.917,
+              "p90": 951.958,
+              "max": 1142.75
+            },
+            "probe_script_first_run": {
+              "n": 200,
+              "min": 2.708,
+              "median": 3.0,
+              "p90": 3.584,
+              "max": 139.167
+            },
+            "lock_round_trip_nanos": {
+              "n": 20,
+              "min": 136.492,
+              "median": 140.162,
+              "p90": 140.375,
+              "max": 141.537
+            }
+          },
+          "runs": [
+            {
+              "section": "timing",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "microseconds unless the field name says nanos",
+                "v8_initialize": 3252.167,
+                "snapshot_build": 33905.666,
+                "snapshot_bytes": 629936,
+                "isolate_cold": {
+                  "n": 200,
+                  "min": 333.95799999999997,
+                  "median": 346.209,
+                  "p90": 359.70799999999997,
+                  "max": 483.95799999999997
+                },
+                "isolate_from_snapshot": {
+                  "n": 200,
+                  "min": 387.20799999999997,
+                  "median": 397.04200000000003,
+                  "p90": 408.91700000000003,
+                  "max": 466.0
+                },
+                "isolate_from_warm_pool": {
+                  "n": 200,
+                  "min": 0.0,
+                  "median": 0.041999999999999996,
+                  "p90": 0.125,
+                  "max": 0.29200000000000004
+                },
+                "isolate_drop": {
+                  "n": 200,
+                  "min": 71.333,
+                  "median": 79.292,
+                  "p90": 88.291,
+                  "max": 269.125
+                },
+                "context_plain": {
+                  "n": 200,
+                  "min": 192.5,
+                  "median": 208.833,
+                  "p90": 220.166,
+                  "max": 793.042
+                },
+                "context_plain_plus_bootstrap": {
+                  "n": 200,
+                  "min": 1823.958,
+                  "median": 1893.333,
+                  "p90": 2070.959,
+                  "max": 6598.0830000000005
+                },
+                "context_from_snapshot": {
+                  "n": 200,
+                  "min": 844.917,
+                  "median": 886.292,
+                  "p90": 930.0,
+                  "max": 2147.75
+                },
+                "ready_cold": {
+                  "n": 200,
+                  "min": 2451.5,
+                  "median": 2491.417,
+                  "p90": 2590.8340000000003,
+                  "max": 3115.625
+                },
+                "ready_from_snapshot": {
+                  "n": 200,
+                  "min": 1280.083,
+                  "median": 1315.125,
+                  "p90": 1338.458,
+                  "max": 2108.875
+                },
+                "ready_from_warm_pool": {
+                  "n": 200,
+                  "min": 905.4580000000001,
+                  "median": 942.875,
+                  "p90": 978.4170000000001,
+                  "max": 1063.416
+                },
+                "probe_script_first_run": {
+                  "n": 200,
+                  "min": 2.75,
+                  "median": 3.042,
+                  "p90": 3.875,
+                  "max": 221.833
+                },
+                "lock_round_trip_nanos": {
+                  "n": 20,
+                  "min": 133.2458,
+                  "median": 133.5542,
+                  "p90": 134.0916,
+                  "max": 134.525
+                }
+              }
+            },
+            {
+              "section": "timing",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "microseconds unless the field name says nanos",
+                "v8_initialize": 676.375,
+                "snapshot_build": 24025.375,
+                "snapshot_bytes": 629936,
+                "isolate_cold": {
+                  "n": 200,
+                  "min": 330.583,
+                  "median": 340.875,
+                  "p90": 353.20799999999997,
+                  "max": 486.16700000000003
+                },
+                "isolate_from_snapshot": {
+                  "n": 200,
+                  "min": 383.45799999999997,
+                  "median": 395.291,
+                  "p90": 407.75,
+                  "max": 443.45799999999997
+                },
+                "isolate_from_warm_pool": {
+                  "n": 200,
+                  "min": 0.0,
+                  "median": 0.041999999999999996,
+                  "p90": 0.20800000000000002,
+                  "max": 0.5
+                },
+                "isolate_drop": {
+                  "n": 200,
+                  "min": 71.625,
+                  "median": 78.959,
+                  "p90": 90.833,
+                  "max": 220.125
+                },
+                "context_plain": {
+                  "n": 200,
+                  "min": 194.792,
+                  "median": 211.75,
+                  "p90": 224.292,
+                  "max": 763.375
+                },
+                "context_plain_plus_bootstrap": {
+                  "n": 200,
+                  "min": 1819.291,
+                  "median": 1896.834,
+                  "p90": 2054.209,
+                  "max": 6726.290999999999
+                },
+                "context_from_snapshot": {
+                  "n": 200,
+                  "min": 830.0,
+                  "median": 879.833,
+                  "p90": 910.375,
+                  "max": 2274.084
+                },
+                "ready_cold": {
+                  "n": 200,
+                  "min": 2400.042,
+                  "median": 2455.166,
+                  "p90": 2533.625,
+                  "max": 3047.167
+                },
+                "ready_from_snapshot": {
+                  "n": 200,
+                  "min": 1262.292,
+                  "median": 1280.375,
+                  "p90": 1307.2920000000001,
+                  "max": 2111.042
+                },
+                "ready_from_warm_pool": {
+                  "n": 200,
+                  "min": 882.541,
+                  "median": 909.9590000000001,
+                  "p90": 933.459,
+                  "max": 1142.75
+                },
+                "probe_script_first_run": {
+                  "n": 200,
+                  "min": 2.666,
+                  "median": 2.9170000000000003,
+                  "p90": 3.5829999999999997,
+                  "max": 134.792
+                },
+                "lock_round_trip_nanos": {
+                  "n": 20,
+                  "min": 133.1875,
+                  "median": 134.4917,
+                  "p90": 135.2667,
+                  "max": 139.0916
+                }
+              }
+            },
+            {
+              "section": "timing",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "microseconds unless the field name says nanos",
+                "v8_initialize": 561.167,
+                "snapshot_build": 23639.125,
+                "snapshot_bytes": 629936,
+                "isolate_cold": {
+                  "n": 200,
+                  "min": 329.375,
+                  "median": 341.54200000000003,
+                  "p90": 355.25,
+                  "max": 470.83299999999997
+                },
+                "isolate_from_snapshot": {
+                  "n": 200,
+                  "min": 382.5,
+                  "median": 397.41700000000003,
+                  "p90": 408.041,
+                  "max": 430.708
+                },
+                "isolate_from_warm_pool": {
+                  "n": 200,
+                  "min": 0.0,
+                  "median": 0.041999999999999996,
+                  "p90": 0.20800000000000002,
+                  "max": 0.29200000000000004
+                },
+                "isolate_drop": {
+                  "n": 200,
+                  "min": 69.083,
+                  "median": 75.042,
+                  "p90": 85.416,
+                  "max": 220.25
+                },
+                "context_plain": {
+                  "n": 200,
+                  "min": 191.416,
+                  "median": 211.666,
+                  "p90": 222.541,
+                  "max": 794.8340000000001
+                },
+                "context_plain_plus_bootstrap": {
+                  "n": 200,
+                  "min": 1812.583,
+                  "median": 1884.125,
+                  "p90": 2053.666,
+                  "max": 6592.0
+                },
+                "context_from_snapshot": {
+                  "n": 200,
+                  "min": 832.7080000000001,
+                  "median": 880.625,
+                  "p90": 910.708,
+                  "max": 2205.5
+                },
+                "ready_cold": {
+                  "n": 200,
+                  "min": 2396.9159999999997,
+                  "median": 2441.125,
+                  "p90": 2522.7079999999996,
+                  "max": 2911.583
+                },
+                "ready_from_snapshot": {
+                  "n": 200,
+                  "min": 1264.5829999999999,
+                  "median": 1284.917,
+                  "p90": 1308.125,
+                  "max": 2115.667
+                },
+                "ready_from_warm_pool": {
+                  "n": 200,
+                  "min": 872.667,
+                  "median": 918.917,
+                  "p90": 951.9580000000001,
+                  "max": 1145.7920000000001
+                },
+                "probe_script_first_run": {
+                  "n": 200,
+                  "min": 2.708,
+                  "median": 2.916,
+                  "p90": 3.584,
+                  "max": 139.167
+                },
+                "lock_round_trip_nanos": {
+                  "n": 20,
+                  "min": 140.1459,
+                  "median": 140.4958,
+                  "p90": 141.7375,
+                  "max": 142.5292
+                }
+              }
+            },
+            {
+              "section": "timing",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "microseconds unless the field name says nanos",
+                "v8_initialize": 683.2919999999999,
+                "snapshot_build": 24248.834,
+                "snapshot_bytes": 629936,
+                "isolate_cold": {
+                  "n": 200,
+                  "min": 336.583,
+                  "median": 348.084,
+                  "p90": 356.75,
+                  "max": 488.584
+                },
+                "isolate_from_snapshot": {
+                  "n": 200,
+                  "min": 388.875,
+                  "median": 401.375,
+                  "p90": 410.75,
+                  "max": 430.0
+                },
+                "isolate_from_warm_pool": {
+                  "n": 200,
+                  "min": 0.0,
+                  "median": 0.041999999999999996,
+                  "p90": 0.125,
+                  "max": 0.20800000000000002
+                },
+                "isolate_drop": {
+                  "n": 200,
+                  "min": 72.708,
+                  "median": 80.25,
+                  "p90": 91.5,
+                  "max": 186.0
+                },
+                "context_plain": {
+                  "n": 200,
+                  "min": 193.833,
+                  "median": 211.625,
+                  "p90": 222.0,
+                  "max": 821.833
+                },
+                "context_plain_plus_bootstrap": {
+                  "n": 200,
+                  "min": 1807.667,
+                  "median": 1911.1670000000001,
+                  "p90": 2189.875,
+                  "max": 7148.540999999999
+                },
+                "context_from_snapshot": {
+                  "n": 200,
+                  "min": 850.25,
+                  "median": 895.417,
+                  "p90": 996.2919999999999,
+                  "max": 2212.083
+                },
+                "ready_cold": {
+                  "n": 200,
+                  "min": 2408.791,
+                  "median": 2469.25,
+                  "p90": 2555.5840000000003,
+                  "max": 2951.291
+                },
+                "ready_from_snapshot": {
+                  "n": 200,
+                  "min": 1281.291,
+                  "median": 1298.416,
+                  "p90": 1318.083,
+                  "max": 2087.708
+                },
+                "ready_from_warm_pool": {
+                  "n": 200,
+                  "min": 905.583,
+                  "median": 935.5,
+                  "p90": 959.375,
+                  "max": 1150.3329999999999
+                },
+                "probe_script_first_run": {
+                  "n": 200,
+                  "min": 2.708,
+                  "median": 3.0,
+                  "p90": 3.5,
+                  "max": 135.875
+                },
+                "lock_round_trip_nanos": {
+                  "n": 20,
+                  "min": 136.4916,
+                  "median": 140.1625,
+                  "p90": 140.375,
+                  "max": 141.5375
+                }
+              }
+            },
+            {
+              "section": "timing",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "microseconds unless the field name says nanos",
+                "v8_initialize": 591.333,
+                "snapshot_build": 23867.416999999998,
+                "snapshot_bytes": 629936,
+                "isolate_cold": {
+                  "n": 200,
+                  "min": 334.084,
+                  "median": 345.5,
+                  "p90": 356.5,
+                  "max": 464.5
+                },
+                "isolate_from_snapshot": {
+                  "n": 200,
+                  "min": 383.5,
+                  "median": 398.375,
+                  "p90": 408.166,
+                  "max": 439.16700000000003
+                },
+                "isolate_from_warm_pool": {
+                  "n": 200,
+                  "min": 0.0,
+                  "median": 0.041999999999999996,
+                  "p90": 0.20800000000000002,
+                  "max": 0.583
+                },
+                "isolate_drop": {
+                  "n": 200,
+                  "min": 70.583,
+                  "median": 76.958,
+                  "p90": 85.542,
+                  "max": 226.958
+                },
+                "context_plain": {
+                  "n": 200,
+                  "min": 195.583,
+                  "median": 215.5,
+                  "p90": 228.834,
+                  "max": 759.458
+                },
+                "context_plain_plus_bootstrap": {
+                  "n": 200,
+                  "min": 1792.708,
+                  "median": 1856.9579999999999,
+                  "p90": 2004.625,
+                  "max": 6515.375
+                },
+                "context_from_snapshot": {
+                  "n": 200,
+                  "min": 832.625,
+                  "median": 863.125,
+                  "p90": 904.25,
+                  "max": 2066.0
+                },
+                "ready_cold": {
+                  "n": 200,
+                  "min": 2428.709,
+                  "median": 2467.1670000000004,
+                  "p90": 2539.0,
+                  "max": 2849.125
+                },
+                "ready_from_snapshot": {
+                  "n": 200,
+                  "min": 1263.375,
+                  "median": 1282.5,
+                  "p90": 1316.042,
+                  "max": 2216.375
+                },
+                "ready_from_warm_pool": {
+                  "n": 200,
+                  "min": 879.792,
+                  "median": 912.792,
+                  "p90": 949.834,
+                  "max": 1058.834
+                },
+                "probe_script_first_run": {
+                  "n": 200,
+                  "min": 2.8329999999999997,
+                  "median": 3.125,
+                  "p90": 4.125,
+                  "max": 146.709
+                },
+                "lock_round_trip_nanos": {
+                  "n": 20,
+                  "min": 142.0667,
+                  "median": 144.3042,
+                  "p90": 145.2,
+                  "max": 145.3709
+                }
+              }
+            }
+          ]
+        },
+        "memory-cold": {
+          "median_of_runs": {
+            "unit": "bytes",
+            "what": "cold session with one context that ran the bootstrap script",
+            "count": 64,
+            "process_footprint_before": 5521960,
+            "footprint_per_item": 2302795,
+            "resident_per_item": 2298624,
+            "v8_heap_first_item": {
+              "used_heap": 1300152,
+              "total_heap": 2359296,
+              "total_physical": 2359296,
+              "malloced": 110656,
+              "external": 0
+            },
+            "footprint_per_item_after_gc": 1663051
+          },
+          "runs": [
+            {
+              "section": "memory-cold",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "cold session with one context that ran the bootstrap script",
+                "count": 64,
+                "process_footprint_before": 5538320,
+                "footprint_per_item": 2303307,
+                "resident_per_item": 2297344,
+                "v8_heap_first_item": {
+                  "used_heap": 1300152,
+                  "total_heap": 2359296,
+                  "total_physical": 2359296,
+                  "malloced": 110656,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1663051
+              }
+            },
+            {
+              "section": "memory-cold",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "cold session with one context that ran the bootstrap script",
+                "count": 64,
+                "process_footprint_before": 5571112,
+                "footprint_per_item": 2302795,
+                "resident_per_item": 2298624,
+                "v8_heap_first_item": {
+                  "used_heap": 1300152,
+                  "total_heap": 2359296,
+                  "total_physical": 2359296,
+                  "malloced": 110656,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1662539
+              }
+            },
+            {
+              "section": "memory-cold",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "cold session with one context that ran the bootstrap script",
+                "count": 64,
+                "process_footprint_before": 5521960,
+                "footprint_per_item": 2302538,
+                "resident_per_item": 2296832,
+                "v8_heap_first_item": {
+                  "used_heap": 1300152,
+                  "total_heap": 2359296,
+                  "total_physical": 2359296,
+                  "malloced": 110656,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1662538
+              }
+            },
+            {
+              "section": "memory-cold",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "cold session with one context that ran the bootstrap script",
+                "count": 64,
+                "process_footprint_before": 5521960,
+                "footprint_per_item": 2302795,
+                "resident_per_item": 2298624,
+                "v8_heap_first_item": {
+                  "used_heap": 1300152,
+                  "total_heap": 2359296,
+                  "total_physical": 2359296,
+                  "malloced": 110656,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1664331
+              }
+            },
+            {
+              "section": "memory-cold",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "cold session with one context that ran the bootstrap script",
+                "count": 64,
+                "process_footprint_before": 5521960,
+                "footprint_per_item": 2303050,
+                "resident_per_item": 2299392,
+                "v8_heap_first_item": {
+                  "used_heap": 1300152,
+                  "total_heap": 2359296,
+                  "total_physical": 2359296,
+                  "malloced": 110656,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1663818
+              }
+            }
+          ]
+        },
+        "memory-snapshot": {
+          "median_of_runs": {
+            "unit": "bytes",
+            "what": "session from our snapshot with one context (bootstrap state deserialized)",
+            "count": 64,
+            "process_footprint_before": 8864320,
+            "footprint_per_item": 1304393,
+            "resident_per_item": 1254400,
+            "v8_heap_first_item": {
+              "used_heap": 543520,
+              "total_heap": 1310720,
+              "total_physical": 1310720,
+              "malloced": 41024,
+              "external": 0
+            },
+            "footprint_per_item_after_gc": 1266249
+          },
+          "runs": [
+            {
+              "section": "memory-snapshot",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "session from our snapshot with one context (bootstrap state deserialized)",
+                "count": 64,
+                "process_footprint_before": 8831504,
+                "footprint_per_item": 1304393,
+                "resident_per_item": 1254400,
+                "v8_heap_first_item": {
+                  "used_heap": 543520,
+                  "total_heap": 1310720,
+                  "total_physical": 1310720,
+                  "malloced": 41024,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1266505
+              }
+            },
+            {
+              "section": "memory-snapshot",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "session from our snapshot with one context (bootstrap state deserialized)",
+                "count": 64,
+                "process_footprint_before": 8978984,
+                "footprint_per_item": 1303881,
+                "resident_per_item": 1253632,
+                "v8_heap_first_item": {
+                  "used_heap": 543520,
+                  "total_heap": 1310720,
+                  "total_physical": 1310720,
+                  "malloced": 41024,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1265993
+              }
+            },
+            {
+              "section": "memory-snapshot",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "session from our snapshot with one context (bootstrap state deserialized)",
+                "count": 64,
+                "process_footprint_before": 8864320,
+                "footprint_per_item": 1304393,
+                "resident_per_item": 1254400,
+                "v8_heap_first_item": {
+                  "used_heap": 543520,
+                  "total_heap": 1310720,
+                  "total_physical": 1310720,
+                  "malloced": 41024,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1266249
+              }
+            },
+            {
+              "section": "memory-snapshot",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "session from our snapshot with one context (bootstrap state deserialized)",
+                "count": 64,
+                "process_footprint_before": 8880680,
+                "footprint_per_item": 1305161,
+                "resident_per_item": 1255168,
+                "v8_heap_first_item": {
+                  "used_heap": 543520,
+                  "total_heap": 1310720,
+                  "total_physical": 1310720,
+                  "malloced": 41024,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1266505
+              }
+            },
+            {
+              "section": "memory-snapshot",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "session from our snapshot with one context (bootstrap state deserialized)",
+                "count": 64,
+                "process_footprint_before": 8847912,
+                "footprint_per_item": 1304137,
+                "resident_per_item": 1254144,
+                "v8_heap_first_item": {
+                  "used_heap": 543520,
+                  "total_heap": 1310720,
+                  "total_physical": 1310720,
+                  "malloced": 41024,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 1265993
+              }
+            }
+          ]
+        },
+        "memory-contexts": {
+          "median_of_runs": {
+            "unit": "bytes",
+            "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+            "count": 64,
+            "process_footprint_before": 9798280,
+            "footprint_per_item": 485888,
+            "resident_per_item": 485632,
+            "v8_heap_first_item": {
+              "used_heap": 29626792,
+              "total_heap": 30146560,
+              "total_physical": 30146560,
+              "malloced": 41024,
+              "external": 0
+            },
+            "footprint_per_item_after_gc": 481536
+          },
+          "runs": [
+            {
+              "section": "memory-contexts",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+                "count": 64,
+                "process_footprint_before": 9847408,
+                "footprint_per_item": 485888,
+                "resident_per_item": 485632,
+                "v8_heap_first_item": {
+                  "used_heap": 29626792,
+                  "total_heap": 30146560,
+                  "total_physical": 30146560,
+                  "malloced": 41024,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 481536
+              }
+            },
+            {
+              "section": "memory-contexts",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+                "count": 64,
+                "process_footprint_before": 9831024,
+                "footprint_per_item": 485888,
+                "resident_per_item": 485632,
+                "v8_heap_first_item": {
+                  "used_heap": 29626792,
+                  "total_heap": 30146560,
+                  "total_physical": 30146560,
+                  "malloced": 41024,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 481536
+              }
+            },
+            {
+              "section": "memory-contexts",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+                "count": 64,
+                "process_footprint_before": 9716312,
+                "footprint_per_item": 485888,
+                "resident_per_item": 485632,
+                "v8_heap_first_item": {
+                  "used_heap": 29626792,
+                  "total_heap": 30146560,
+                  "total_physical": 30146560,
+                  "malloced": 41024,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 481792
+              }
+            },
+            {
+              "section": "memory-contexts",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+                "count": 64,
+                "process_footprint_before": 9749104,
+                "footprint_per_item": 485888,
+                "resident_per_item": 485632,
+                "v8_heap_first_item": {
+                  "used_heap": 29626792,
+                  "total_heap": 30146560,
+                  "total_physical": 30146560,
+                  "malloced": 41024,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 481536
+              }
+            },
+            {
+              "section": "memory-contexts",
+              "v8_version": "15.2.124.1-rusty",
+              "pointer_compression": true,
+              "result": {
+                "unit": "bytes",
+                "what": "additional context in a snapshot session (v8_heap_first_item is the whole isolate with all contexts)",
+                "count": 64,
+                "process_footprint_before": 9798280,
+                "footprint_per_item": 485888,
+                "resident_per_item": 485632,
+                "v8_heap_first_item": {
+                  "used_heap": 29626792,
+                  "total_heap": 30146560,
+                  "total_physical": 30146560,
+                  "malloced": 41024,
+                  "external": 0
+                },
+                "footprint_per_item_after_gc": 481536
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "finished_at": "2026-11-10T15:31:05+05:00",
+  "load_after": [
+    2.68,
+    3.59,
+    2.61
+  ]
+}
