@@ -19,6 +19,9 @@ A load counts as rendered by the suite's own rule: exit 0, at least 512 bytes
 of DOM and a non-empty <title>. Each URL is loaded `--runs` times per engine
 (default 5); per-URL medians come first, corpus statistics are taken over them.
 
+A failed load triggers a connectivity check; if the network is down the run
+waits for it and repeats that load, so an outage never becomes a data point.
+
 Not measured here: warm (cached, second-visit) time-to-ready. Both engines run
 a fresh process per page in this track, so every load is cold.
 
@@ -46,6 +49,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from cost.proxy import CountingProxy, Snapshot  # noqa: E402
 from harness.footprint import phys_footprint  # noqa: E402
+from harness.netcheck import NetworkDown, online, wait_until_online  # noqa: E402
 from harness.common import (  # noqa: E402
     RESULTS_DIR,
     SUITE_DIR,
@@ -379,22 +383,36 @@ def main() -> int:
             "load_before": load_average(),
         }
         pages = [{"url": url, "samples": {engine: [] for engine in ENGINES}} for url in sites]
+        outages = 0
         proxy = CountingProxy()
         proxy.start()
         try:
             for run in range(args.runs):
                 log(f"cost: pass {run + 1} of {args.runs} over {len(sites)} pages")
+                wait_until_online()
                 for page in pages:
                     for engine in ENGINES:
-                        page["samples"][engine].append(measure(engine, page["url"], proxy))
-                document.update(passes_completed=run + 1, summary=summarize(pages), pages=pages)
+                        sample = measure(engine, page["url"], proxy)
+                        if not sample["ok"] and not online():
+                            # The load failed because the network is down, not because of the
+                            # page or the engine: wait, then take the sample again.
+                            outages += 1
+                            wait_until_online()
+                            sample = measure(engine, page["url"], proxy)
+                        page["samples"][engine].append(sample)
+                document.update(
+                    passes_completed=run + 1,
+                    network_outages_waited_out=outages,
+                    summary=summarize(pages),
+                    pages=pages,
+                )
                 write_json(args.out, document)
         finally:
             proxy.stop()
         document.update(finished_at=now_iso(), load_after=load_average())
         write_json(args.out, document)
         log(f"cost: written to {args.out}")
-    except SetupError as err:
+    except (SetupError, NetworkDown) as err:
         print(f"cost: {err}", file=sys.stderr)
         return 2
     return 0

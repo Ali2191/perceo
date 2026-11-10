@@ -22,8 +22,11 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import signal
 import subprocess
 import sys
+import tempfile
+import time
 from collections import defaultdict
 from pathlib import Path
 from typing import Any, Callable, Optional, Sequence
@@ -46,6 +49,7 @@ from harness.common import (  # noqa: E402
     today,
     write_json,
 )
+from harness.netcheck import NetworkDown, online, wait_until_online  # noqa: E402
 
 SHIM = Path(__file__).resolve().parent / "suite_shim.py"
 SCALE_LEVELS = "1,2,4,8"
@@ -68,8 +72,16 @@ METHOD_NOTES = {
 }
 
 
+NETWORK_CHECK_INTERVAL_S = 30
+REALWORLD_PASS_RETRIES = 5
+
+
 class TrackError(RuntimeError):
     """A suite script did not produce the JSON it was asked for."""
+
+
+class NetworkInterrupted(RuntimeError):
+    """The network dropped while a live-page pass was running; the pass is void."""
 
 
 def run_suite(
@@ -78,22 +90,50 @@ def run_suite(
     script_args: Sequence[str],
     variant: str,
     timeout_s: int,
+    needs_network: bool = False,
 ) -> dict[str, Any]:
-    """Runs one suite script through the shim and returns its parsed JSON output."""
+    """Runs one suite script through the shim and returns its parsed JSON output.
+
+    With `needs_network`, connectivity is checked every 30 s while the script
+    runs; if it is lost the script is killed and `NetworkInterrupted` is raised,
+    because a live-page pass that ran through an outage measures the outage.
+    """
     env = dict(os.environ)
     env["OBSCURA_BIN"] = str(obscura_bin(variant))
     env["CHROME_BIN"] = str(chrome_bin())
     command = [sys.executable, str(SHIM), "--script", script, "--wait-mode", wait_mode, "--", *script_args]
+    with tempfile.TemporaryFile("w+", encoding="utf-8") as stdout, tempfile.TemporaryFile(
+        "w+", encoding="utf-8"
+    ) as stderr:
+        process = subprocess.Popen(command, env=env, stdout=stdout, stderr=stderr, start_new_session=True)
+        started = last_check = time.monotonic()
+        try:
+            while process.poll() is None:
+                time.sleep(0.5)
+                now = time.monotonic()
+                if now - started > timeout_s:
+                    raise TrackError(f"{script} did not finish within {timeout_s} s")
+                if needs_network and now - last_check >= NETWORK_CHECK_INTERVAL_S:
+                    last_check = now
+                    if not online() and not online():
+                        raise NetworkInterrupted(f"network lost during {script}")
+        finally:
+            if process.poll() is None:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    process.kill()
+                process.wait()
+        if needs_network and not online():
+            raise NetworkInterrupted(f"network down at the end of {script}")
+        stdout.seek(0)
+        stderr.seek(0)
+        out, err = stdout.read(), stderr.read()
     try:
-        done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=timeout_s, check=False)
-    except subprocess.TimeoutExpired as err:
-        raise TrackError(f"{script} did not finish within {timeout_s} s") from err
-    try:
-        output = json.loads(done.stdout)
-    except json.JSONDecodeError as err:
-        tail = (done.stderr or done.stdout)[-800:]
-        raise TrackError(f"{script} exited {done.returncode} without JSON output: {tail}") from err
-    return {"exit_status": done.returncode, "output": output}
+        output = json.loads(out)
+    except json.JSONDecodeError as error:
+        raise TrackError(f"{script} exited {process.returncode} without JSON output: {(err or out)[-800:]}") from error
+    return {"exit_status": process.returncode, "output": output}
 
 
 def summarize_obstacle(output: dict[str, Any]) -> dict[str, Any]:
@@ -217,19 +257,44 @@ def summarize_realworld_runs(raw: Sequence[dict[str, Any]], engines: Sequence[st
     return summary
 
 
+def realworld_pass(wait_mode: str, script_args: Sequence[str], interruptions: list[str]) -> dict[str, Any]:
+    """One pass over the live corpus; repeated from the start if the network drops during it."""
+    for _ in range(REALWORLD_PASS_RETRIES):
+        wait_until_online()
+        try:
+            return run_suite("realworld/run.py", wait_mode, script_args, "no-render", 3 * 3600, needs_network=True)
+        except NetworkInterrupted as err:
+            log(f"realworld: {err}; the pass is discarded and will be repeated")
+            interruptions.append(f"{now_iso()} {err}")
+    raise TrackError(f"realworld: the network dropped in {REALWORLD_PASS_RETRIES} attempts at one pass")
+
+
 def track_realworld(runs: int) -> dict[str, Any]:
-    """The suite's 98 live pages, Obscura and Chrome side by side, `runs` passes."""
-    raw = []
-    for index in range(runs):
-        log(f"realworld: pass {index + 1} of {runs} (Obscura adaptive wait + Chrome)")
-        raw.append(run_suite("realworld/run.py", "adaptive", ["--json", "--chrome"], "no-render", 3 * 3600))
-    log("realworld: 1 pass with the suite's fixed --wait 4 (Obscura only)")
-    suite_mode = run_suite("realworld/run.py", "suite", ["--json"], "no-render", 3 * 3600)
+    """The suite's 98 live pages, Obscura and Chrome side by side, `runs` passes.
+
+    Finished passes are checkpointed, so a run that is stopped (or loses the
+    network for good) resumes with the next pass instead of starting over.
+    """
+    checkpoint = RESULTS_DIR / "tmp" / f"realworld-passes-{today()}.json"
+    state = read_json(checkpoint) if checkpoint.exists() else {"raw": [], "interruptions": []}
+    raw, interruptions = state["raw"], state["interruptions"]
+    if raw:
+        log(f"realworld: resuming after {len(raw)} finished pass(es) from {checkpoint}")
+    while len(raw) < runs:
+        log(f"realworld: pass {len(raw) + 1} of {runs} (Obscura adaptive wait + Chrome)")
+        raw.append(realworld_pass("adaptive", ["--json", "--chrome"], interruptions))
+        write_json(checkpoint, state)
+    if "suite_mode" not in state:
+        log("realworld: 1 pass with the suite's fixed --wait 4 (Obscura only)")
+        state["suite_mode"] = realworld_pass("suite", ["--json"], interruptions)
+        write_json(checkpoint, state)
+    suite_mode = state["suite_mode"]
     return {
         "passes": runs,
-        "summary": summarize_realworld_runs(raw, ("obscura", "chrome")),
+        "passes_discarded_for_network_loss": interruptions,
+        "summary": summarize_realworld_runs(raw[:runs], ("obscura", "chrome")),
         "suite_wait_mode": {"passes": 1, "summary": summarize_realworld_runs([suite_mode], ("obscura",)), "raw": suite_mode},
-        "raw": raw,
+        "raw": raw[:runs],
     }
 
 
@@ -283,7 +348,7 @@ def main() -> int:
             started, load_before = now_iso(), load_average()
             try:
                 track = TRACKS[name](args.runs)
-            except TrackError as err:
+            except (TrackError, NetworkDown) as err:
                 log(f"{name}: FAILED: {err}")
                 track = {"error": str(err)}
                 failures += 1

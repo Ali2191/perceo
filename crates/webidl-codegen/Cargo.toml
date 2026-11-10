@@ -1,0 +1,12 @@
+[package]
+name = "ab-webidl-codegen"
+description = "Build-time generator: WebIDL files to V8 bindings over the arena DOM"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

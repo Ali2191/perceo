@@ -1,0 +1,29 @@
+//! V8 embedding for the agent browser.
+//!
+//! The pieces, from the outside in:
+//!
+//! * [`initialize`] starts V8 once per process. Call it before spawning the
+//!   threads that will run JavaScript (see its documentation for why).
+//! * [`Snapshot`] is a V8 startup snapshot: a heap image with a context that
+//!   already ran the bootstrap script. Creating an isolate or a context from
+//!   it skips parsing and running that script.
+//! * [`Session`] is one V8 isolate: the unit of isolation for one agent
+//!   session. It owns any number of contexts, one per frame.
+//! * [`SessionPool`] keeps sessions created ahead of time, so that starting an
+//!   agent session costs a pop from a vector instead of an isolate creation.
+//!
+//! What this crate does not do yet: DOM bindings, modules, an event loop,
+//! timers, the code cache or resource limits. Scripts run to completion on the
+//! calling thread.
+
+mod engine;
+mod error;
+mod pool;
+mod session;
+mod snapshot;
+
+pub use engine::{initialize, initialize_for_tests, v8_version};
+pub use error::JsError;
+pub use pool::SessionPool;
+pub use session::{ContextId, HeapStats, Session};
+pub use snapshot::Snapshot;

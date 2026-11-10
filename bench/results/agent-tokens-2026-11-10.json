@@ -1,0 +1,1353 @@
+{
+  "schema": 1,
+  "generated_by": "bench/agent/tokens/run.py",
+  "date": "2026-11-10",
+  "started_at": "2026-11-10T15:24:55+05:00",
+  "machine": {
+    "os": "macOS 27.0 (26A5353q)",
+    "kernel": "27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "cores_total": 10,
+    "cores_performance": 4,
+    "cores_efficiency": 6,
+    "memory_gb": 16.0,
+    "python": "3.14.4",
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+    "obscura_tag": "v0.2.6",
+    "obscura_tag_commit": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "obscura_bench_commit": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "chrome_for_testing": "157.0.8103.50",
+    "obscura_no_render_version": "obscura 0.2.6",
+    "obscura_default_version": "obscura 0.2.6"
+  },
+  "pins": {
+    "OBSCURA_BENCH_REPO": "https://github.com/h4ckf0r0day/obscura-benchmark.git",
+    "OBSCURA_BENCH_COMMIT": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "OBSCURA_TAG": "v0.2.6",
+    "OBSCURA_TAG_COMMIT": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "OBSCURA_NO_RENDER_ASSET": "obscura-aarch64-macos-no-render.tar.gz",
+    "OBSCURA_NO_RENDER_SHA256": "743fb360e1a815020cd34bdd3c879cefe9221ae3169168d2f8bbb571d0f8baa5",
+    "OBSCURA_DEFAULT_ASSET": "obscura-aarch64-macos.tar.gz",
+    "OBSCURA_DEFAULT_SHA256": "19faa248ac762f466ddb822dbb03ed4f097312d10d1a4d5b2143e6040a9bebd0",
+    "CHROME_VERSION": "157.0.8103.50",
+    "CHROME_ASSET": "chrome-mac-arm64.zip",
+    "CHROME_SHA256": "aceb0578a1cc3631358b164dbbef04bf8936f96c690fb78c3ac25b7655e795e8"
+  },
+  "method": "Tokens track: how many tokens does a page cost an agent, and is the answer in them?\n\nFor each of the 30 pages in corpus.json a fresh `obscura mcp` session navigates\nto the page once and four agent-facing readings are taken from it:\n\n    snapshot_default   browser_snapshot as an agent gets it by default: URL,\n                       title, element refs and visible text under a shared\n                       budget of 4000 characters (the rest is cut off with a\n                       \"truncated, N more chars\" note)\n    snapshot_full      browser_snapshot with max_chars raised so nothing is cut\n    markdown_default   browser_markdown, default 4000-character cut\n    markdown_full      browser_markdown with max_chars raised\n\nThe two settings matter together: the default is cheap but drops most of a long\npage, the full reading has the content but costs what the page costs.\n\nEach reading is counted with tiktoken's cl100k_base encoding. Every page has 3\nquestions with short known answers; a question counts as answerable from a\nreading when the answer string is present in it (case and whitespace ignored).\nThat is a necessary condition for a model to answer correctly, not proof that\nit would: model-graded accuracy needs an LLM API and is not part of this run.\n\nThe reference for \"is the question still valid today\" is headless Chrome: its\nserialized DOM with tags stripped. A question whose answer is not in that text\nis reported as invalid and left out of the rates. The reference also gives two\nupper bounds an agent might pay without a snapshot format: the raw DOM and the\nDOM's text.\n\nEach page is read `--runs` times (default 5); token counts are medians. When a\nread fails and the network turns out to be down, the run waits and reads again.",
+  "encoding": "cl100k_base",
+  "tiktoken": "0.14.0",
+  "runs_per_page": 5,
+  "load_before": [
+    1.43,
+    1.41,
+    1.34
+  ],
+  "mcp_tool_definitions": {
+    "tools": 36,
+    "tokens": 2557
+  },
+  "summary": {
+    "pages": 15,
+    "pages_with_reference": 15,
+    "questions": 45,
+    "questions_valid": 45,
+    "reference": {
+      "dom_tokens_median": 74357,
+      "text_tokens_median": 2979
+    },
+    "readings": {
+      "snapshot_default": {
+        "pages_read": 15,
+        "tokens_median": 1520,
+        "tokens_mean": 1517.0,
+        "tokens_min": 1156,
+        "tokens_max": 1773,
+        "tokens_total": 22760,
+        "answers_present": 15,
+        "answers_asked": 45,
+        "answers_present_pct": 33.3
+      },
+      "snapshot_full": {
+        "pages_read": 15,
+        "tokens_median": 7837,
+        "tokens_mean": 13890.0,
+        "tokens_min": 1790,
+        "tokens_max": 54333,
+        "tokens_total": 208352,
+        "answers_present": 45,
+        "answers_asked": 45,
+        "answers_present_pct": 100.0
+      },
+      "markdown_default": {
+        "pages_read": 15,
+        "tokens_median": 1086,
+        "tokens_mean": 1103.0,
+        "tokens_min": 741,
+        "tokens_max": 1415,
+        "tokens_total": 16542,
+        "answers_present": 16,
+        "answers_asked": 45,
+        "answers_present_pct": 35.6
+      },
+      "markdown_full": {
+        "pages_read": 15,
+        "tokens_median": 9759,
+        "tokens_mean": 14340.0,
+        "tokens_min": 1296,
+        "tokens_max": 58699,
+        "tokens_total": 215098,
+        "answers_present": 45,
+        "answers_asked": 45,
+        "answers_present_pct": 100.0
+      }
+    }
+  },
+  "pages": [
+    {
+      "id": "wikipedia-web-scraping",
+      "url": "https://en.wikipedia.org/wiki/Web_scraping",
+      "category": "reference",
+      "reference_ok": true,
+      "reference_dom_tokens": 134053,
+      "reference_text_tokens": 6919,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1549,
+          "chars": 4174,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1549,
+            1549,
+            1549,
+            1549,
+            1549
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 14826,
+          "chars": 52579,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            14826,
+            14826,
+            14826,
+            14826,
+            14826
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1283,
+          "chars": 4033,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1283,
+            1283,
+            1283,
+            1283,
+            1283
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 15390,
+          "chars": 58064,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            15390,
+            15390,
+            15390,
+            15390,
+            15390
+          ]
+        }
+      }
+    },
+    {
+      "id": "wikipedia-headless-browser",
+      "url": "https://en.wikipedia.org/wiki/Headless_browser",
+      "category": "reference",
+      "reference_ok": true,
+      "reference_dom_tokens": 97416,
+      "reference_text_tokens": 2358,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1520,
+          "chars": 4181,
+          "answers": [
+            true,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1520,
+            1520,
+            1520,
+            1520,
+            1520
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 6473,
+          "chars": 20597,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            6473,
+            6473,
+            6473,
+            6473,
+            6473
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1362,
+          "chars": 4033,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1362,
+            1362,
+            1362,
+            1362,
+            1362
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 6557,
+          "chars": 22856,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            6557,
+            6557,
+            6557,
+            6557,
+            6557
+          ]
+        }
+      }
+    },
+    {
+      "id": "simplewiki-computer",
+      "url": "https://simple.wikipedia.org/wiki/Computer",
+      "category": "reference",
+      "reference_ok": true,
+      "reference_dom_tokens": 137080,
+      "reference_text_tokens": 6973,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1767,
+          "chars": 4208,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1767,
+            1767,
+            1767,
+            1767,
+            1767
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 19130,
+          "chars": 56246,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            19130,
+            19130,
+            19130,
+            19130,
+            19130
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1329,
+          "chars": 4033,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1329,
+            1329,
+            1329,
+            1329,
+            1329
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 22927,
+          "chars": 74587,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            22927,
+            22927,
+            22927,
+            22927,
+            22927
+          ]
+        }
+      }
+    },
+    {
+      "id": "wikipedia-rust",
+      "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+      "category": "reference",
+      "reference_ok": true,
+      "reference_dom_tokens": 471449,
+      "reference_text_tokens": 22804,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1542,
+          "chars": 4205,
+          "answers": [
+            false,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            1542,
+            1542,
+            1542,
+            1542,
+            1542
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 54333,
+          "chars": 162400,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            54333,
+            54333,
+            54333,
+            54333,
+            54333
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1280,
+          "chars": 4034,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1280,
+            1280,
+            1280,
+            1280,
+            1280
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 58699,
+          "chars": 194746,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            58699,
+            58699,
+            58557,
+            58699,
+            58699
+          ]
+        }
+      }
+    },
+    {
+      "id": "wikipedia-v8",
+      "url": "https://en.wikipedia.org/wiki/V8_(JavaScript_engine)",
+      "category": "reference",
+      "reference_ok": true,
+      "reference_dom_tokens": 122725,
+      "reference_text_tokens": 2979,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1628,
+          "chars": 4194,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1628,
+            1628,
+            1628,
+            1628,
+            1628
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 10711,
+          "chars": 31530,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            10711,
+            10711,
+            10711,
+            10711,
+            10711
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1415,
+          "chars": 4033,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1415,
+            1415,
+            1415,
+            1415,
+            1415
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 12097,
+          "chars": 41512,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            12097,
+            12097,
+            12097,
+            12097,
+            12097
+          ]
+        }
+      }
+    },
+    {
+      "id": "wikipedia-http2",
+      "url": "https://en.wikipedia.org/wiki/HTTP/2",
+      "category": "reference",
+      "reference_ok": true,
+      "reference_dom_tokens": 206659,
+      "reference_text_tokens": 8884,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1543,
+          "chars": 4162,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1543,
+            1543,
+            1543,
+            1543,
+            1543
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 23928,
+          "chars": 71161,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            23928,
+            23928,
+            23928,
+            23928,
+            23928
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1327,
+          "chars": 4033,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1327,
+            1327,
+            1327,
+            1327,
+            1327
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 23379,
+          "chars": 79583,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            23379,
+            23379,
+            23379,
+            23379,
+            23418
+          ]
+        }
+      }
+    },
+    {
+      "id": "python-asyncio",
+      "url": "https://docs.python.org/3/library/asyncio.html",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 8625,
+      "reference_text_tokens": 1365,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1491,
+          "chars": 4149,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1491,
+            1491,
+            1491,
+            1491,
+            1491
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 2802,
+          "chars": 9289,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2802,
+            2802,
+            2802,
+            2802,
+            2802
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1086,
+          "chars": 4032,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1086,
+            1086,
+            1086,
+            1086,
+            1086
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 2420,
+          "chars": 9021,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2420,
+            2420,
+            2420,
+            2420,
+            2420
+          ]
+        }
+      }
+    },
+    {
+      "id": "mdn-html",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 29990,
+      "reference_text_tokens": 2533,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1453,
+          "chars": 4194,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1453,
+            1453,
+            1453,
+            1453,
+            1453
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 9464,
+          "chars": 30934,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            9464,
+            9464,
+            9464,
+            9464,
+            9464
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 762,
+          "chars": 4033,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            762,
+            762,
+            762,
+            762,
+            762
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 10855,
+          "chars": 43307,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            10855,
+            10855,
+            10855,
+            10855,
+            10855
+          ]
+        }
+      }
+    },
+    {
+      "id": "mdn-queryselector",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Document/querySelector",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 27702,
+      "reference_text_tokens": 1671,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1459,
+          "chars": 4228,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1459,
+            1459,
+            1459,
+            1459,
+            1459
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 7837,
+          "chars": 27018,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            7837,
+            7837,
+            7837,
+            7837,
+            7837
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 762,
+          "chars": 4033,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            762,
+            762,
+            762,
+            762,
+            762
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 8242,
+          "chars": 35592,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            8242,
+            8242,
+            8242,
+            8242,
+            8242
+          ]
+        }
+      }
+    },
+    {
+      "id": "rust-book-ownership",
+      "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 36057,
+      "reference_text_tokens": 6707,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1156,
+          "chars": 4159,
+          "answers": [
+            true,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1156,
+            1156,
+            1156,
+            1156,
+            1156
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 6670,
+          "chars": 27887,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            6670,
+            6670,
+            6670,
+            6670,
+            6670
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1239,
+          "chars": 4033,
+          "answers": [
+            true,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1239,
+            1239,
+            1239,
+            1239,
+            1239
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 9759,
+          "chars": 38600,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            9759,
+            9759,
+            9759,
+            9759,
+            9759
+          ]
+        }
+      }
+    },
+    {
+      "id": "rfc-9111",
+      "url": "https://www.rfc-editor.org/rfc/rfc9111.html",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 74357,
+      "reference_text_tokens": 17335,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1773,
+          "chars": 4173,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            1773,
+            1773,
+            1773,
+            1773,
+            1773
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 35204,
+          "chars": 115526,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            35204,
+            35204,
+            35204,
+            35204,
+            35204
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 984,
+          "chars": 4034,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            984,
+            984,
+            984,
+            984,
+            984
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 30682,
+          "chars": 113002,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            30682,
+            30682,
+            30682,
+            30682,
+            30682
+          ]
+        }
+      }
+    },
+    {
+      "id": "docs-rs-tokio",
+      "url": "https://docs.rs/tokio/latest/tokio/",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 15430,
+      "reference_text_tokens": 3958,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1672,
+          "chars": 4155,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1672,
+            1672,
+            1672,
+            1672,
+            1672
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 7366,
+          "chars": 26086,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            7366,
+            7366,
+            7366,
+            7366,
+            7366
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1019,
+          "chars": 4033,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1019,
+            1019,
+            1019,
+            1019,
+            1019
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 6673,
+          "chars": 27960,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            6673,
+            6673,
+            6673,
+            6673,
+            6673
+          ]
+        }
+      }
+    },
+    {
+      "id": "nodejs-about",
+      "url": "https://nodejs.org/en/about",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 113782,
+      "reference_text_tokens": 1230,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1455,
+          "chars": 4157,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1455,
+            1455,
+            1455,
+            1455,
+            1455
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 3332,
+          "chars": 11803,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            3332,
+            3332,
+            3332,
+            3332,
+            3332
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1003,
+          "chars": 4032,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1003,
+            1003,
+            1003,
+            998,
+            998
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 2047,
+          "chars": 8385,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2047,
+            2047,
+            2047,
+            2047,
+            2008
+          ]
+        }
+      }
+    },
+    {
+      "id": "sqlite-about",
+      "url": "https://www.sqlite.org/about.html",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 2437,
+      "reference_text_tokens": 801,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1244,
+          "chars": 4092,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1244,
+            1244,
+            1244,
+            1244,
+            1244
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 1790,
+          "chars": 6805,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1790,
+            1790,
+            1790,
+            1790,
+            1790
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 950,
+          "chars": 4032,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            950,
+            950,
+            950,
+            950,
+            950
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 1296,
+          "chars": 5539,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1296,
+            1296,
+            1296,
+            1296,
+            1296
+          ]
+        }
+      }
+    },
+    {
+      "id": "apache-license-2",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "category": "legal",
+      "reference_ok": true,
+      "reference_dom_tokens": 8900,
+      "reference_text_tokens": 2444,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1508,
+          "chars": 4206,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1508,
+            1508,
+            1508,
+            1508,
+            1508
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 4486,
+          "chars": 17973,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            4486,
+            4486,
+            4486,
+            4486,
+            4486
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 741,
+          "chars": 4033,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            741,
+            741,
+            741,
+            741,
+            741
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 4075,
+          "chars": 20893,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            4075,
+            4075,
+            4075,
+            4075,
+            4075
+          ]
+        }
+      }
+    }
+  ]
+}

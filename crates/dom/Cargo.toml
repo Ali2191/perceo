@@ -1,0 +1,15 @@
+[package]
+name = "ab-dom"
+description = "Arena DOM: u32 node ids, interned atoms, one allocation set per page"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror = { workspace = true }

@@ -26,7 +26,8 @@ is reported as invalid and left out of the rates. The reference also gives two
 upper bounds an agent might pay without a snapshot format: the raw DOM and the
 DOM's text.
 
-Each page is read `--runs` times (default 5); token counts are medians.
+Each page is read `--runs` times (default 5); token counts are medians. When a
+read fails and the network turns out to be down, the run waits and reads again.
 
 Usage:
     bench/.venv/bin/python bench/agent/tokens/run.py [--runs 5] [--limit N]
@@ -35,6 +36,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import functools
 import html
 import json
 import os
@@ -50,6 +52,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent))
 
 from agent.readers import ObscuraMcp, ReaderError  # noqa: E402
+from harness.netcheck import NetworkDown, online, wait_until_online  # noqa: E402
 from harness.common import (  # noqa: E402
     CACHE_DIR,
     RESULTS_DIR,
@@ -80,12 +83,17 @@ READINGS: dict[str, tuple[str, dict[str, Any]]] = {
     "markdown_full": ("browser_markdown", {"max_chars": UNLIMITED_CHARS}),
 }
 REFERENCE_TIMEOUT_S = 60
-_ENCODING = tiktoken.get_encoding("cl100k_base")
+
+
+@functools.cache
+def _encoding() -> "tiktoken.Encoding":
+    """cl100k_base, loaded on first use (tiktoken downloads it once, then caches it)."""
+    return tiktoken.get_encoding("cl100k_base")
 
 
 def count_tokens(text: str) -> int:
     """cl100k_base tokens in `text` (special-token strings are counted as plain text)."""
-    return len(_ENCODING.encode(text, disallowed_special=()))
+    return len(_encoding().encode(text, disallowed_special=()))
 
 
 def squash(text: str) -> str:
@@ -163,13 +171,21 @@ def tool_definition_tokens() -> dict[str, Any]:
 def measure_page(page: dict[str, Any], runs: int) -> dict[str, Any]:
     """Reference rendering, question validity and `runs` readings of one page."""
     dom = chrome_reference(page["url"])
+    if dom is None and not online():
+        wait_until_online()
+        dom = chrome_reference(page["url"])
     reference_text = dom_text(dom) if dom else ""
     squashed_reference = squash(reference_text)
     valid = [answer_present(question["a"], squashed_reference) for question in page["questions"]]
 
     samples: dict[str, list[dict[str, Any]]] = {name: [] for name in READINGS}
     for _ in range(runs):
-        for name, text in read_page(page["url"]).items():
+        readings = read_page(page["url"])
+        if not any(readings.values()) and not online():
+            # Nothing could be read because the network is down: wait and read again.
+            wait_until_online()
+            readings = read_page(page["url"])
+        for name, text in readings.items():
             if text is None:
                 samples[name].append({"ok": False})
                 continue
@@ -279,7 +295,7 @@ def main() -> int:
         document.update(finished_at=now_iso(), load_after=load_average())
         write_json(args.out, document)
         log(f"tokens: written to {args.out}")
-    except SetupError as err:
+    except (SetupError, NetworkDown) as err:
         print(f"tokens: {err}", file=sys.stderr)
         return 2
     return 0

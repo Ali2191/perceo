@@ -1,0 +1,20 @@
+[package]
+name = "ab-cli"
+description = "The agent-browser command-line program"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "agent-browser"
+path = "src/main.rs"
+
+[dependencies]
+ab-js = { workspace = true }
+mimalloc = { workspace = true }

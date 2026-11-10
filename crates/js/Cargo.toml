@@ -1,0 +1,31 @@
+[package]
+name = "ab-js"
+description = "V8 embedding: platform, startup snapshot, isolate pool, contexts"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+# Builds V8 with pointer compression (about half the heap per object; 4 GB heap
+# cap per isolate). Prebuilt libraries with it exist for macOS (arm64, x86_64)
+# and Linux x86_64 at v152.2.0, but not for Linux arm64.
+pointer-compression = ["v8/v8_enable_pointer_compression"]
+
+[dependencies]
+thiserror = { workspace = true }
+v8 = { workspace = true }
+
+[dev-dependencies]
+mimalloc = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+libc = { workspace = true }
+
+[[example]]
+name = "v8_spike"

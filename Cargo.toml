@@ -1,6 +1,18 @@
 [workspace]
 resolver = "2"
-members = ["bench/timev"]
+members = [
+    "crates/net",
+    "crates/dom",
+    "crates/html",
+    "crates/css",
+    "crates/layout",
+    "crates/js",
+    "crates/webidl-codegen",
+    "crates/snapshot",
+    "crates/runtime",
+    "crates/cli",
+    "bench/timev",
+]
 
 [workspace.package]
 version = "0.0.1"
@@ -11,7 +23,18 @@ repository = "https://github.com/Ali2191/agent-browser"
 publish = false
 
 [workspace.dependencies]
+# Internal crates
+ab-dom = { path = "crates/dom" }
+ab-js = { path = "crates/js" }
+ab-snapshot = { path = "crates/snapshot" }
+
+# External crates: exact pins where an upgrade changes behaviour or ABI.
 libc = "0.2"
+mimalloc = { version = "0.1.52", default-features = false }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+v8 = "=152.2.0"
 
 [workspace.lints.rust]
 unsafe_op_in_unsafe_fn = "deny"

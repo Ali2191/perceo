@@ -16,7 +16,7 @@ use std::io::{self, Write};
 use std::process::{Command, ExitCode};
 
 /// Peak resident set size in kilobytes from the kernel's `ru_maxrss` value.
-fn max_rss_kbytes(ru_maxrss: i64) -> i64 {
+fn max_rss_kbytes(ru_maxrss: libc::c_long) -> libc::c_long {
     if cfg!(target_os = "macos") {
         ru_maxrss / 1024
     } else {
@@ -55,6 +55,28 @@ fn wait_for(pid: libc::pid_t) -> io::Result<(libc::c_int, libc::rusage)> {
     }
 }
 
+/// Why a command could not be measured.
+#[derive(Debug)]
+enum RunError {
+    /// The command could not be started.
+    Spawn(io::Error),
+    /// The command started but could not be waited for.
+    Wait(io::Error),
+}
+
+/// Starts `command` and waits for it; returns its status word and resource usage.
+#[allow(
+    clippy::zombie_processes,
+    reason = "the child is reaped by wait4 in wait_for, which std cannot see"
+)]
+fn run_and_reap(command: &mut Command) -> Result<(libc::c_int, libc::rusage), RunError> {
+    let child = command.spawn().map_err(RunError::Spawn)?;
+    let pid = libc::pid_t::try_from(child.id())
+        .map_err(|_| RunError::Wait(io::Error::other("child pid does not fit pid_t")))?;
+    // `child` is never waited through std, so wait4 is the only reaper.
+    wait_for(pid).map_err(RunError::Wait)
+}
+
 fn main() -> ExitCode {
     let mut args: Vec<_> = std::env::args_os().skip(1).collect();
     if args.first().is_some_and(|a| a == "-v") {
@@ -65,9 +87,9 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     };
 
-    let child = match Command::new(program).args(rest).spawn() {
-        Ok(child) => child,
-        Err(err) => {
+    let (status, usage) = match run_and_reap(Command::new(program).args(rest)) {
+        Ok(result) => result,
+        Err(RunError::Spawn(err)) => {
             eprintln!("timev: cannot run {}: {err}", program.to_string_lossy());
             let code = if err.kind() == io::ErrorKind::NotFound {
                 127
@@ -76,27 +98,15 @@ fn main() -> ExitCode {
             };
             return ExitCode::from(code);
         }
-    };
-
-    let Ok(pid) = libc::pid_t::try_from(child.id()) else {
-        eprintln!("timev: child pid {} does not fit pid_t", child.id());
-        return ExitCode::from(1);
-    };
-    // `child` is never waited through std, so wait4 below is the only reaper.
-    let (status, usage) = match wait_for(pid) {
-        Ok(result) => result,
-        Err(err) => {
+        Err(RunError::Wait(err)) => {
             eprintln!("timev: wait4 failed: {err}");
             return ExitCode::from(1);
         }
     };
 
-    let kbytes = max_rss_kbytes(i64::from(usage.ru_maxrss));
+    let kbytes = max_rss_kbytes(usage.ru_maxrss);
     // A closed stderr must not change the exit status of the measured command.
-    let _ = writeln!(
-        io::stderr(),
-        "\tMaximum resident set size (kbytes): {kbytes}"
-    );
+    let _ = writeln!(io::stderr(), "\tMaximum resident set size (kbytes): {kbytes}");
     ExitCode::from(exit_code_from_status(status))
 }
 
@@ -116,27 +126,22 @@ mod tests {
 
     #[test]
     fn waits_for_a_real_child_and_reports_its_exit_code_and_memory() {
-        let child = Command::new("sh")
-            .args(["-c", "exit 7"])
-            .spawn()
-            .expect("sh must be runnable");
-        let pid = libc::pid_t::try_from(child.id()).expect("pid fits");
-        let (status, usage) = wait_for(pid).expect("wait4 succeeds");
+        let (status, usage) = run_and_reap(Command::new("sh").args(["-c", "exit 7"])).expect("sh runs");
         assert_eq!(exit_code_from_status(status), 7);
-        assert!(
-            max_rss_kbytes(i64::from(usage.ru_maxrss)) > 0,
-            "a shell uses memory"
-        );
+        assert!(max_rss_kbytes(usage.ru_maxrss) > 0, "a shell uses memory");
     }
 
     #[test]
     fn a_signalled_child_maps_to_128_plus_signal() {
-        let child = Command::new("sh")
-            .args(["-c", "kill -TERM $$"])
-            .spawn()
-            .expect("sh must be runnable");
-        let pid = libc::pid_t::try_from(child.id()).expect("pid fits");
-        let (status, _) = wait_for(pid).expect("wait4 succeeds");
+        let (status, _) = run_and_reap(Command::new("sh").args(["-c", "kill -TERM $$"])).expect("sh runs");
         assert_eq!(exit_code_from_status(status), 128 + 15);
+    }
+
+    #[test]
+    fn a_missing_program_is_a_spawn_error() {
+        assert!(matches!(
+            run_and_reap(&mut Command::new("/nonexistent/program")),
+            Err(RunError::Spawn(_))
+        ));
     }
 }

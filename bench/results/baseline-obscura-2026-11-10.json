@@ -237,7 +237,7 @@
                   "pass": true,
                   "min_ms": 17.6,
                   "median_ms": 18.3,
-                  "detail": "TextDecoder legacy charset: new TextDecoder('shift_jis').decode([0x82,0xA0]) yields the Japanese hiragana \u3042 via the Encoding Standard index tables"
+                  "detail": "TextDecoder legacy charset: new TextDecoder('shift_jis').decode([0x82,0xA0]) yields the Japanese hiragana あ via the Encoding Standard index tables"
                 },
                 {
                   "name": "fileapi",
@@ -553,7 +553,7 @@
                   "pass": true,
                   "min_ms": 21.6,
                   "median_ms": 21.7,
-                  "detail": "TextDecoder legacy charset: new TextDecoder('shift_jis').decode([0x82,0xA0]) yields the Japanese hiragana \u3042 via the Encoding Standard index tables"
+                  "detail": "TextDecoder legacy charset: new TextDecoder('shift_jis').decode([0x82,0xA0]) yields the Japanese hiragana あ via the Encoding Standard index tables"
                 },
                 {
                   "name": "fileapi",
@@ -872,7 +872,7 @@
                 "pass": true,
                 "min_ms": 3029.9,
                 "median_ms": 3029.9,
-                "detail": "TextDecoder legacy charset: new TextDecoder('shift_jis').decode([0x82,0xA0]) yields the Japanese hiragana \u3042 via the Encoding Standard index tables"
+                "detail": "TextDecoder legacy charset: new TextDecoder('shift_jis').decode([0x82,0xA0]) yields the Japanese hiragana あ via the Encoding Standard index tables"
               },
               {
                 "name": "fileapi",
