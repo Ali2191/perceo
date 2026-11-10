@@ -292,7 +292,8 @@ a mismatch under warp. That is what real-time mode is for; the plan is to
 detect the common cases and fall back automatically, and to measure how often
 it is needed on the real-world corpus.
 
-**Baseline to beat:** time-to-ready on the real-world corpus (**measured**, in
+**Baseline to beat:** time-to-ready on the real-world corpus (**measured**:
+about 5 s median for both Obscura and Chrome from this network, in
 RESULTS.md). The target is 2.5 s median cold and 1.0 s warm.
 
 ## 8. WebIDL bindings (**design**)
@@ -570,11 +571,11 @@ sharpen it in six places.
    about 1.6x the session memory. The feature is therefore opt-in
    (`ab-js/pointer-compression`) for now.
 
-4. **The headline targets were set against Obscura's published numbers, which
-   came from a slower machine.** On this Mac, Obscura already beats two of our
-   targets (obstacle course median and throughput at 4 and 8 workers). The
-   targets need new values; see the top of RESULTS.md. This is a decision for
-   Tayyab, not something this document changes.
+4. **Two headline targets were set against Obscura's published numbers, which
+   came from a slower machine.** On this Mac, Obscura already beat the original
+   obstacle-course and throughput targets. They were re-based the same day on
+   the measured numbers: 33/33 at 15 ms or less, and at least 72 and 116 pages
+   per second at 4 and 8 workers (RESULTS.md has the full list).
 
 5. **V8 worker threads cross shard boundaries.** v2 says "no locks on the hot
    path". V8's platform threads are shared by all isolates of a process. This
