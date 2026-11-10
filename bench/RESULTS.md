@@ -16,7 +16,7 @@ Targets for v0.1, as set on 2026-11-10 after this baseline was measured.
 | 1 | Obstacle course 33/33 at ≤ 15 ms median | Obscura: 33/33 at **18.7 ms** | 1.25x faster than Obscura |
 | 2 | ≤ 15 MB cold page | Obscura: **21.0 MB** median, 28.9 MB React. Our cold process with no page: 10.8 MB | 1.4x less than Obscura; about 4 MB of headroom over our own floor |
 | 3 | ≥ 72 pages/s at 4 workers and ≥ 116 at 8 | Obscura: **59.6** at 4, **96.5** at 8 | 1.2x Obscura at both levels |
-| 4 | Real-world: ≥ 95.9% of 98 pages rendered at ≤ 2.5 s median | Obscura: **88.8%** rendered (87 of 98), **5.2 s** median. Chrome: 84.7%, 4.9 s. (3 passes so far) | 2.1x faster than Obscura. The render rate cannot be judged from this network: about ten sites fail for every engine (section 4) |
+| 4 | Real-world: ≥ 95.9% of 98 pages rendered at ≤ 2.5 s median | Obscura: **88.8%** rendered (87 of 98), **4.97 s** median. Chrome: 87.8%, 4.78 s | 2x faster than Obscura. Rendered: 94 of 98 needed; Obscura's best pass here was 91 and three pages failed for both engines in every pass (section 4) |
 | 5 | Snapshot ≤ 1,500 tokens at ≥ 94% answer present | Obscura full snapshot: **4,486** tokens median at 94.3%. Its default snapshot: 1,459 tokens at 50.6% | A third of the tokens at the same answer rate |
 | 6 | 20 of 20 hidden injections flagged | Obscura: **0 of 20** flagged; 12 to 17 of 20 reach the model | All of it |
 | 7 | Warm time-to-ready ≤ 1.0 s | Not measured (both engines run cold here). Cold time-to-ready: Obscura 5.19 s, Chrome 4.29 s median | Needs a warm-session harness |
@@ -107,42 +107,46 @@ during Chrome's 8-worker level; Obscura's levels ran first in each repetition.
 
 ## 4. Real-world corpus (suite: `realworld/run.py --chrome`)
 
-**Status: 3 of 5 passes recorded.** The connection dropped four times during
-the day (about 12:00, 16:40, 17:35 to 18:30, 18:50 to 22:25). Passes that
-overlapped an outage were discarded and repeated; after a two-hour outage the
-run stopped with three clean passes. The remaining two passes and the pass with
-the suite's fixed `--wait 4` resume from the checkpoint. The figures below are
-medians of 3, and this section will be replaced when all 5 exist.
-Source: `results/tmp/realworld-passes-2026-11-10.json` (checkpoint, not yet in
-the baseline file).
-
 98 live pages, Obscura (adaptive settle) and headless Chrome side by side, cold
 process per page, the suite's own "rendered" rule (exit 0, at least 512 bytes
-of DOM, a non-empty title).
+of DOM, a non-empty title). 5 passes.
+Source: `results/baseline-obscura-2026-11-10.json`, track `realworld`.
+
+The passes are not from one sitting. The connection dropped several times; a
+pass that overlapped an outage was discarded whole and repeated (3 were).
+Passes 1 to 3 ran between 15:35 and 17:30, passes 4 and 5 between 00:54 and
+01:37, when the network was quieter. The track's `started_at` in the file is
+the resume time.
 
 | | Obscura | Headless Chrome |
 |---|---------|-----------------|
-| Rendered, per pass | 87, 87, 82 of 98 | 86, 83, 81 of 98 |
-| Rendered, median | **87 of 98 (88.8%)** | 83 of 98 (84.7%) |
-| Median latency, per pass | 4.97 s, 5.23 s, 5.25 s | 4.88 s, 4.78 s, 5.60 s |
-| Median latency | **5.23 s** | 4.88 s |
-| Median peak RSS (largest process) | **94.0 MB** | 252.3 MB |
+| Rendered, per pass | 87, 87, 82, 91, 91 of 98 | 86, 83, 81, 87, 89 of 98 |
+| Rendered, median | **87 of 98 (88.8%)** | 86 of 98 (87.8%) |
+| Median latency, per pass | 4.97, 5.23, 5.25, 4.77, 4.37 s | 4.88, 4.78, 5.60, 3.45, 3.47 s |
+| Median latency | 4.97 s | **4.78 s** |
+| Median peak RSS (largest process) | **96.9 MB** | 252.3 MB |
 
-- Never rendered by either engine in 3 passes (4 pages): httpbin.org/html,
-  www.apartments.com, and both www.imdb.com pages. Obscura alone never
-  rendered www.booking.com, www.reddit.com and www.zillow.com; Chrome alone
-  never rendered old.reddit.com, shop.tesla.com, www.investing.com and
+One more pass with the suite's flags exactly as written (`--wait 4`, a fixed
+delay in v0.2.6), Obscura only: 90 of 98 rendered, 6.12 s median, 92.7 MB.
+
+- Never rendered by either engine in 5 passes: httpbin.org/html and both
+  www.imdb.com pages. Obscura alone never rendered www.booking.com,
+  www.reddit.com and www.zillow.com. Chrome alone never rendered
+  old.reddit.com, shop.tesla.com, www.apartments.com, www.investing.com and
   www.kayak.com.
-- A further 12 pages (Obscura) and 15 pages (Chrome) rendered in some passes
+- A further 13 pages (Obscura) and 15 pages (Chrome) rendered in some passes
   and not in others: mostly large retail sites that answer automation with a
   challenge or an empty page.
-- How they fail differs: Obscura returns a page without a title (20 loads) or
-  exits with an error (16); Chrome returns an empty document (22) or hits the
-  60 s timeout (16).
-- Obscura's published figures for this corpus are 95.9% rendered at 5.2 s
-  median with 64 MB. The latency matches. The render rate here is lower for
-  both engines, which points at the network and the sites, not the engine.
-- Median peak RSS on real pages (94 MB) is 4.5x the fixture figure (21 MB).
+- How they fail differs. Obscura: a page without a title (33 loads), an error
+  exit (16), an empty document (3). Chrome: an empty document (32), the 60 s
+  timeout (22), no title (10).
+- Against Obscura's published figures for this corpus (95.9% rendered, 5.2 s,
+  64 MB): the latency matches, the render rate is lower here for both engines,
+  and peak memory is higher (97 MB). The render rate moves with the network and
+  the hour (82 to 91 for the same binary), so it measures the vantage point as
+  much as the engine.
+- Median peak RSS on real pages is 4.6x the fixture figure (97 MB against
+  21 MB).
 
 Timings include this connection's latency (about half a second to open a
 connection), so the absolute numbers are specific to this network; the
@@ -271,7 +275,10 @@ per-process medians. Source: `results/v8-spike-2026-11-10.json`.
 
 The "bindings" are a synthetic stand-in: a bootstrap script that defines 300
 classes with 2,400 methods. Real generated bindings will differ. The run
-shared the machine with the real-world benchmark (load average about 3).
+shared the machine with the real-world benchmark (load average about 3). A
+repeat on the idle machine (load 1.3, not recorded in the results file) gave
+the same memory figures within 0.3% and timings between equal and 11% faster,
+so the table is slightly pessimistic.
 
 | Time | Default build | Pointer compression |
 |------|---------------|---------------------|
@@ -315,12 +322,17 @@ What this says:
 
 ## Failures and things that went wrong
 
-- **First full run lost to a network outage.** Around 12:00 the connection
-  dropped for about half an hour. Passes 2 to 5 of the real-world track, and the
-  whole first tokens and cost runs, recorded failures for every page (`dns
-  error`). Those files were discarded. The harness now checks connectivity when
-  a load fails, waits, and repeats the load; real-world passes are
-  checkpointed. Everything live in this file comes from the second run.
+- **The network dropped five times** (about 12:00, 16:40, 17:35 to 18:30,
+  18:50 to 22:25, and 37 s at 22:56). The first full run had no protection:
+  passes 2 to 5 of the real-world track and the whole first tokens and cost
+  runs recorded a failure for every page (`dns error`) and were thrown away.
+  The harness now checks connectivity when a load fails, waits, and repeats
+  the load; real-world passes that overlap an outage are discarded whole and
+  repeated (3 were), and finished passes are checkpointed. Every live number in
+  this file comes from runs made under those rules.
+- **A resume after midnight would have started from zero**, because the
+  checkpoint file was named after the current date. Caught before it ran; the
+  checkpoint is now named after the results file.
 - **The suite's own timeout orphaned Chrome.** On a challenge page headless
   Chrome never finished; the suite killed its wrapper after 60 s and left the
   browser running (about 1 GB). The shim now kills the whole process group.
