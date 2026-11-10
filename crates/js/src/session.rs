@@ -2,6 +2,7 @@
 
 use crate::engine::initialize;
 use crate::error::JsError;
+use crate::registry::Registration;
 use crate::snapshot::Snapshot;
 
 /// Names one context (one frame's global scope) inside a [`Session`].
@@ -31,20 +32,32 @@ pub struct HeapStats {
 /// isolate's lock and enters the isolate for its duration, so any number of
 /// sessions can live on one thread and be used and dropped in any order.
 pub struct Session {
-    // Declared before `isolate`: context handles are released first.
+    // Fields drop in this order: context handles, then the isolate, and only
+    // then the registration that says a session is alive.
     contexts: Vec<Option<v8::Global<v8::Context>>>,
     isolate: v8::SharedIsolate,
+    _registration: Registration,
 }
 
 impl Session {
-    /// Creates an isolate, from `snapshot` if one is given.
+    /// Creates an isolate, from `snapshot` if one is given (otherwise from V8's
+    /// built-in snapshot).
+    ///
+    /// If another thread is building a snapshot, this waits for it to finish.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`JsError::SnapshotMismatch`] if sessions created from a
+    /// different snapshot are alive: V8 shares one read-only heap per process,
+    /// so all live sessions must agree on the snapshot.
     ///
     /// # Panics
     ///
     /// Panics if called while another session of this thread is in the middle
     /// of an operation (sessions are not re-entrant).
-    pub fn new(snapshot: Option<Snapshot>) -> Self {
+    pub fn new(snapshot: Option<Snapshot>) -> Result<Self, JsError> {
         initialize();
+        let registration = Registration::new(snapshot)?;
         let mut params = v8::Isolate::create_params();
         if let Some(snapshot) = snapshot {
             params = params.snapshot_blob(v8::StartupData::from(snapshot.as_bytes()));
@@ -61,10 +74,11 @@ impl Session {
             // entered stack and has no weak handles, finalizers or cppgc heap.
             Err(err) => panic!("a new isolate could not be shared: {err:?}"),
         };
-        Self {
+        Ok(Self {
             contexts: Vec::new(),
             isolate,
-        }
+            _registration: registration,
+        })
     }
 
     /// Creates a context: a fresh global scope for one frame.

@@ -113,6 +113,9 @@ memory isolation: separate heap, separate garbage collector. One agent session
 gets one, so one agent's pages cannot reach another's objects, and a runaway
 page can be killed (heap limit, termination) without touching its neighbours.
 
+**One snapshot per process** (**built**). All sessions alive at one time come
+from the same snapshot; see section 14, item 6.
+
 **An isolate is never handed to a second session.** `SessionPool::take` gives
 out isolates that have run nothing but our bootstrap; a used isolate is
 dropped. Recycling would save about 0.4 ms (**measured**) and risk leaking one
@@ -122,7 +125,7 @@ user's data to the next.
 entered when created and must be dropped in reverse creation order, which a
 shard with sessions ending in arbitrary order cannot honour. `Session` holds a
 `v8::SharedIsolate` instead: each operation takes the isolate's lock and enters
-it for the duration (141 ns round trip, **measured**), so sessions can be used
+it for the duration (about 140 ns round trip, **measured**), so sessions can be used
 and dropped in any order (test:
 `sessions_do_not_share_state_and_can_be_dropped_in_any_order`). The cost of
 that choice is in section 14.
@@ -169,7 +172,7 @@ bootstrap is a synthetic stand-in for bindings: 300 classes, 2,400 methods):
 | Per ready session (isolate + one context) | Default | Pointer compression |
 |---|---|---|
 | Cold (bootstrap script run in the context) | 5.06 MB | 2.30 MB |
-| From our snapshot | 2.14 MB | 1.30 MB |
+| From our snapshot | 2.14 MB | 1.31 MB |
 | Each further context in the same isolate | 1.03 MB | 0.49 MB |
 
 Consequences:
@@ -179,7 +182,7 @@ Consequences:
   isolate, which no page should approach.
 - **The snapshot is a memory feature, not only a speed feature.** A context
   that ran the bootstrap script costs 1.8x what a deserialized one costs
-  (2.30 vs 1.30 MB), because running the script leaves compilation artefacts
+  (2.30 vs 1.31 MB), because running the script leaves compilation artefacts
   and a grown heap behind.
 - **Contexts are not free.** Half a megabyte per iframe is too much for pages
   with ten ad iframes. Two mitigations are planned: the resource policy blocks
@@ -323,8 +326,8 @@ specs/*.webidl ──weedle──▶ IR ──▶ generated Rust (crates/js/src/
   See section 14 for the garbage-collection constraint this runs into.
 - **Snapshot:** the generated templates are instantiated once, at build time,
   into the startup snapshot. The spike shows why that matters: installing 300
-  synthetic interfaces by script takes 1.89 ms per context; deserializing them
-  takes 0.88 ms (**measured**), and interfaces installed lazily would cost
+  synthetic interfaces by script takes 2.08 ms per context; deserializing them
+  takes 0.94 ms (**measured**), and interfaces installed lazily would cost
   nothing until used.
 - **All `unsafe` binding code is generated.** It is produced by one generator,
   reviewed once, and fuzzed as a whole.
@@ -538,14 +541,14 @@ that require a mainstream browser are out of scope.
 ## 14. Deviations from Architecture v2, argued
 
 Architecture v2 is the source of truth. Session 1's measurements contradict or
-sharpen it in five places.
+sharpen it in six places.
 
 1. **Isolate creation is not the cost the warm pool removes.** v2 expected a
    snapshot deserialize of about 5 to 6 ms. **Measured:** a new isolate takes
    0.35 ms (0.40 ms from our snapshot) with pointer compression; a context
-   with 300 interfaces takes 0.88 ms. So the pool should hold *isolate plus
-   context* pairs, not bare isolates (ready in 0.92 ms from a bare-isolate
-   pool, of which 0.88 ms is the context). Planned for session 3.
+   with 300 interfaces takes 0.94 ms. So the pool should hold *isolate plus
+   context* pairs, not bare isolates (ready in 0.96 ms from a bare-isolate
+   pool, of which 0.94 ms is the context). Planned for session 3.
 
 2. **Lazy wrappers cannot use weak handles as planned.** Sessions use
    `v8::SharedIsolate` so that many isolates can share a thread (section 4),
@@ -555,7 +558,7 @@ sharpen it in five places.
    session 3 with measurements: (a) hold wrappers strongly for the life of the
    page, which matches the arena's own lifetime and costs memory only on pages
    that touch many nodes and then drop them; (b) manage `enter`/`exit` on a
-   plain `OwnedIsolate` ourselves, which keeps `Weak` and removes the 141 ns
+   plain `OwnedIsolate` ourselves, which keeps `Weak` and removes the 140 ns
    lock, at the price of `unsafe` code outside the generated bindings; (c)
    keep the wrapper table on the JavaScript side in a `WeakRef`-based map.
 
@@ -576,6 +579,19 @@ sharpen it in five places.
 5. **V8 worker threads cross shard boundaries.** v2 says "no locks on the hot
    path". V8's platform threads are shared by all isolates of a process. This
    is accepted for now and listed for measurement.
+
+6. **One snapshot per process, built before any session exists.** v2 treats
+   the snapshot as a blob that isolates are created from. V8 adds a rule that
+   v2 does not mention: the read-only heap is shared by every isolate of a
+   process and is laid out by the snapshot, so isolates alive at the same time
+   must come from the same snapshot, and a snapshot cannot be built while an
+   isolate exists. Breaking it is not reported: with three threads building
+   snapshots and creating sessions, the test binary crashed in 80 of 80 runs
+   (an out-of-bounds read of the read-only page table inside `Isolate::New`).
+   `ab-js` now enforces the rule (`JsError::SessionsAlive`,
+   `JsError::SnapshotMismatch`; 0 crashes in 150 runs). For the product this
+   means the snapshot is produced at build time and embedded in the binary, and
+   upgrading it means starting a new process: both were the plan anyway.
 
 ## 15. Open questions
 

@@ -12,6 +12,12 @@
 //! * [`SessionPool`] keeps sessions created ahead of time, so that starting an
 //!   agent session costs a pop from a vector instead of an isolate creation.
 //!
+//! One rule spans all of them, because V8 shares one read-only heap per
+//! process: **the sessions alive at any one time must come from the same
+//! snapshot, and a snapshot can only be built while no session is alive.**
+//! In the product the snapshot is built once, before any session exists, so the
+//! rule is never felt; the API returns an error where it would be broken.
+//!
 //! What this crate does not do yet: DOM bindings, modules, an event loop,
 //! timers, the code cache or resource limits. Scripts run to completion on the
 //! calling thread.
@@ -19,6 +25,7 @@
 mod engine;
 mod error;
 mod pool;
+mod registry;
 mod session;
 mod snapshot;
 

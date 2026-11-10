@@ -2,6 +2,7 @@
 
 use crate::engine::initialize;
 use crate::error::JsError;
+use crate::registry::BuildPermit;
 use crate::session::run_script;
 
 /// A V8 startup snapshot whose default context has already run a bootstrap script.
@@ -21,12 +22,18 @@ impl Snapshot {
     /// freed (see the type documentation). Build a snapshot once per process,
     /// not once per page.
     ///
+    /// Builds are exclusive: this fails while any [`crate::Session`] is alive
+    /// and makes session creation on other threads wait until it returns.
+    ///
     /// # Errors
     ///
-    /// Returns the script's error if `bootstrap` does not compile or throws,
-    /// and [`JsError::SnapshotFailed`] if V8 cannot serialize the heap.
+    /// Returns [`JsError::SessionsAlive`] if a session exists, the script's
+    /// error if `bootstrap` does not compile or throws, and
+    /// [`JsError::SnapshotFailed`] if V8 cannot serialize the heap.
     pub fn build(bootstrap: &str) -> Result<Self, JsError> {
         initialize();
+        // Held until the blob exists: no session may be created during the build.
+        let _permit = BuildPermit::acquire()?;
         let mut creator = v8::Isolate::snapshot_creator(None, None);
         let bootstrapped = {
             v8::scope!(let scope, &mut creator);

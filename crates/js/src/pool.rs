@@ -1,5 +1,6 @@
 //! A pool of sessions created ahead of time.
 
+use crate::error::JsError;
 use crate::session::Session;
 use crate::snapshot::Snapshot;
 
@@ -28,17 +29,30 @@ impl SessionPool {
     }
 
     /// Creates sessions until the pool holds `capacity` of them; returns how many it created.
-    pub fn fill(&mut self) -> usize {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`JsError::SnapshotMismatch`] if sessions from a different
+    /// snapshot are alive in this process. Sessions created before the error
+    /// stay in the pool.
+    pub fn fill(&mut self) -> Result<usize, JsError> {
         let missing = self.capacity.saturating_sub(self.ready.len());
         for _ in 0..missing {
-            self.ready.push(Session::new(self.snapshot));
+            self.ready.push(Session::new(self.snapshot)?);
         }
-        missing
+        Ok(missing)
     }
 
     /// Hands out a ready session, or creates one on the spot if the pool is empty.
-    pub fn take(&mut self) -> Session {
-        self.ready.pop().unwrap_or_else(|| Session::new(self.snapshot))
+    ///
+    /// # Errors
+    ///
+    /// Only when the pool is empty and creating a session fails; see [`Session::new`].
+    pub fn take(&mut self) -> Result<Session, JsError> {
+        match self.ready.pop() {
+            Some(session) => Ok(session),
+            None => Session::new(self.snapshot),
+        }
     }
 
     /// Number of sessions ready to be taken.

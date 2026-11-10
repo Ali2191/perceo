@@ -139,30 +139,20 @@ fn timing() -> Timing {
     ab_js::initialize();
     let v8_initialize = start.elapsed().as_secs_f64() * 1e6;
 
-    let start = Instant::now();
-    let snapshot = Snapshot::build(BOOTSTRAP).expect("the bootstrap script is valid");
-    let snapshot_build = start.elapsed().as_secs_f64() * 1e6;
-
-    let isolate_cold = time_each(ISOLATE_ITERATIONS, || Session::new(None));
-    let isolate_from_snapshot = time_each(ISOLATE_ITERATIONS, || Session::new(Some(snapshot)));
-
-    let mut pool = SessionPool::new(Some(snapshot), ISOLATE_ITERATIONS);
-    pool.fill();
-    // Each taken session is dropped straight away, as in the two loops above.
-    let isolate_from_warm_pool = time_each(ISOLATE_ITERATIONS, || pool.take());
-
-    let mut isolate_drop = Vec::with_capacity(ISOLATE_ITERATIONS);
-    for _ in 0..ISOLATE_ITERATIONS {
-        let mut session = Session::new(Some(snapshot));
-        session.create_context();
-        let start = Instant::now();
-        drop(session);
-        isolate_drop.push(start.elapsed().as_secs_f64() * 1e6);
-    }
-
+    // Phase 1: sessions from V8's built-in snapshot only. V8 allows one
+    // snapshot's sessions per process at a time, so everything "cold" is
+    // measured and dropped before our snapshot is built.
+    let isolate_cold = time_each(ISOLATE_ITERATIONS, cold_session);
+    let ready_cold = time_each(ISOLATE_ITERATIONS, || {
+        let mut session = cold_session();
+        let context = session.create_context();
+        session.eval(context, BOOTSTRAP).expect("bootstrap runs");
+        probe(&mut session, context);
+        session
+    });
     // Contexts are created and destroyed one at a time, so the isolate never
     // holds more than one and the cost of a growing heap is not measured here.
-    let mut cold = Session::new(None);
+    let mut cold = cold_session();
     let context_plain = time_each(CONTEXT_ITERATIONS, || {
         let context = cold.create_context();
         cold.destroy_context(context).expect("context exists");
@@ -174,7 +164,29 @@ fn timing() -> Timing {
     });
     drop(cold);
 
-    let mut warm = Session::new(Some(snapshot));
+    // Phase 2: our snapshot, built while no session is alive.
+    let start = Instant::now();
+    let snapshot = Snapshot::build(BOOTSTRAP).expect("the bootstrap script is valid");
+    let snapshot_build = start.elapsed().as_secs_f64() * 1e6;
+    let snapshot_session = || Session::new(Some(snapshot)).expect("only snapshot sessions are alive");
+
+    let isolate_from_snapshot = time_each(ISOLATE_ITERATIONS, snapshot_session);
+
+    let mut pool = SessionPool::new(Some(snapshot), ISOLATE_ITERATIONS);
+    pool.fill().expect("only snapshot sessions are alive");
+    // Each taken session is dropped straight away, as in the loops above.
+    let isolate_from_warm_pool = time_each(ISOLATE_ITERATIONS, || pool.take().expect("the pool is filled"));
+
+    let mut isolate_drop = Vec::with_capacity(ISOLATE_ITERATIONS);
+    for _ in 0..ISOLATE_ITERATIONS {
+        let mut session = snapshot_session();
+        session.create_context();
+        let start = Instant::now();
+        drop(session);
+        isolate_drop.push(start.elapsed().as_secs_f64() * 1e6);
+    }
+
+    let mut warm = snapshot_session();
     let context_from_snapshot = time_each(CONTEXT_ITERATIONS, || {
         let context = warm.create_context();
         warm.destroy_context(context).expect("context exists");
@@ -198,22 +210,15 @@ fn timing() -> Timing {
         .collect();
     drop(warm);
 
-    let ready_cold = time_each(ISOLATE_ITERATIONS, || {
-        let mut session = Session::new(None);
-        let context = session.create_context();
-        session.eval(context, BOOTSTRAP).expect("bootstrap runs");
-        probe(&mut session, context);
-        session
-    });
     let ready_from_snapshot = time_each(ISOLATE_ITERATIONS, || {
-        let mut session = Session::new(Some(snapshot));
+        let mut session = snapshot_session();
         let context = session.create_context();
         probe(&mut session, context);
         session
     });
-    pool.fill();
+    pool.fill().expect("only snapshot sessions are alive");
     let ready_from_warm_pool = time_each(ISOLATE_ITERATIONS, || {
-        let mut session = pool.take();
+        let mut session = pool.take().expect("the pool is filled");
         let context = session.create_context();
         probe(&mut session, context);
         session
@@ -237,6 +242,11 @@ fn timing() -> Timing {
         probe_script_first_run: stats(probe_script_first_run),
         lock_round_trip_nanos: stats(lock_round_trip_nanos),
     }
+}
+
+/// A session from V8's built-in snapshot; valid while no snapshot session is alive.
+fn cold_session() -> Session {
+    Session::new(None).expect("only cold sessions are alive")
 }
 
 /// Memory of this process as the operating system accounts for it.
@@ -357,7 +367,7 @@ fn memory_sessions(from_snapshot: bool) -> MemoryReport {
 }
 
 fn make_ready_session(snapshot: Option<Snapshot>) -> Session {
-    let mut session = Session::new(snapshot);
+    let mut session = Session::new(snapshot).expect("all sessions of a section use one snapshot");
     let context = session.create_context();
     if snapshot.is_none() {
         session.eval(context, BOOTSTRAP).expect("bootstrap runs");
@@ -370,7 +380,7 @@ fn make_ready_session(snapshot: Option<Snapshot>) -> Session {
 fn memory_contexts() -> MemoryReport {
     ab_js::initialize();
     let snapshot = Snapshot::build(BOOTSTRAP).expect("valid bootstrap");
-    let mut session = Session::new(Some(snapshot));
+    let mut session = Session::new(Some(snapshot)).expect("no other session is alive");
     let first = session.create_context();
     probe(&mut session, first);
 

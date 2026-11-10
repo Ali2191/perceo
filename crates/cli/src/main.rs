@@ -61,9 +61,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Ok(Command::Eval(script)) => {
-            let mut session = ab_js::Session::new(None);
-            let context = session.create_context();
-            match session.eval(context, &script) {
+            let outcome = ab_js::Session::new(None).and_then(|mut session| {
+                let context = session.create_context();
+                session.eval(context, &script)
+            });
+            match outcome {
                 Ok(value) => {
                     println!("{value}");
                     ExitCode::SUCCESS
