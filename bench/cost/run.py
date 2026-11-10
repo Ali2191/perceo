@@ -73,7 +73,13 @@ _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.S | re.I)
 _MAX_RSS = re.compile(r"Maximum resident set size \(kbytes\): (\d+)")
 
 # Hosts Chrome contacts for itself (updates, safe browsing, sign-in, field
-# trials). Their bytes are reported separately and never counted as page bytes.
+# trials). For Chrome their bytes are reported separately and never counted as
+# page bytes. www.google.com is on the list because headless Chrome opens about
+# five connections to it on every launch, even for example.com and with the
+# flags below (measured: 19-24 KB per launch). A page that really uses
+# www.google.com (reCAPTCHA, for example) is therefore undercounted for Chrome;
+# the error is in Chrome's favour. Obscura makes no such requests, so for
+# Obscura every host counts.
 CHROME_SERVICE_HOSTS = frozenset(
     {
         "accounts.google.com",
@@ -85,6 +91,7 @@ CHROME_SERVICE_HOSTS = frozenset(
         "optimizationguide-pa.googleapis.com",
         "safebrowsing.googleapis.com",
         "update.googleapis.com",
+        "www.google.com",
     }
 )
 
@@ -198,11 +205,12 @@ def megabytes(byte_count: int) -> Optional[float]:
     return round(byte_count / 2**20, 1) if byte_count else None
 
 
-def split_bytes(snapshot: Snapshot) -> tuple[int, int, int]:
+def split_bytes(snapshot: Snapshot, engine: str) -> tuple[int, int, int]:
     """(page bytes down, page bytes up, browser-service bytes) from a proxy snapshot."""
+    service_hosts = CHROME_SERVICE_HOSTS if engine == "chrome" else frozenset()
     down = up = service = 0
     for host, count in snapshot.hosts.items():
-        if host in CHROME_SERVICE_HOSTS:
+        if host in service_hosts:
             service += count.bytes_down + count.bytes_up
         else:
             down += count.bytes_down
@@ -250,7 +258,7 @@ def measure(engine: str, url: str, proxy: CountingProxy) -> dict[str, Any]:
     else:
         why = "no title"
 
-    down, up, service = split_bytes(snapshot)
+    down, up, service = split_bytes(snapshot, engine)
     top_hosts = sorted(snapshot.hosts.items(), key=lambda item: -(item[1].bytes_down + item[1].bytes_up))
     return {
         "ok": ok,

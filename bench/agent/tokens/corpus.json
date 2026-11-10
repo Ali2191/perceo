@@ -1,0 +1,305 @@
+{
+  "description": "30 public pages for the tokens track, with 3 questions each. An answer is a short string a correct reply must contain (case-insensitive; any one of the listed alternatives). Pages were chosen to be stable (reference, documentation, licences, long-lived community pages) plus a few framework home pages and one form. The live web drifts: run.py marks a question invalid when its answer is absent from the reference rendering (headless Chrome's DOM text), and excludes it from the scores.",
+  "pages": [
+    {
+      "id": "wikipedia-web-scraping",
+      "url": "https://en.wikipedia.org/wiki/Web_scraping",
+      "category": "reference",
+      "questions": [
+        {"q": "Besides 'web scraping' and 'web harvesting', what third name does the first sentence give for the practice?", "a": ["web data extraction"]},
+        {"q": "hiQ Labs fought a long US court case about scraping against which company?", "a": ["LinkedIn"]},
+        {"q": "Which file do site owners use to ask bots not to crawl parts of a site?", "a": ["robots.txt"]}
+      ]
+    },
+    {
+      "id": "wikipedia-headless-browser",
+      "url": "https://en.wikipedia.org/wiki/Headless_browser",
+      "category": "reference",
+      "questions": [
+        {"q": "A headless browser is a web browser without what?", "a": ["graphical user interface"]},
+        {"q": "Which Node.js library from Google for driving headless Chrome is listed?", "a": ["Puppeteer"]},
+        {"q": "Which discontinued WebKit-based headless browser is mentioned?", "a": ["PhantomJS"]}
+      ]
+    },
+    {
+      "id": "simplewiki-computer",
+      "url": "https://simple.wikipedia.org/wiki/Computer",
+      "category": "reference",
+      "questions": [
+        {"q": "Who designed the Analytical Engine?", "a": ["Charles Babbage", "Babbage"]},
+        {"q": "What does the abbreviation CPU stand for?", "a": ["central processing unit"]},
+        {"q": "Which early electronic computer, finished in the 1940s in the United States, is named on the page?", "a": ["ENIAC"]}
+      ]
+    },
+    {
+      "id": "wikipedia-rust",
+      "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+      "category": "reference",
+      "questions": [
+        {"q": "Who started Rust as a personal project in 2006?", "a": ["Graydon Hoare"]},
+        {"q": "What is Rust's build system and package manager called?", "a": ["Cargo"]},
+        {"q": "What is the name of Rust's unofficial crab mascot?", "a": ["Ferris"]}
+      ]
+    },
+    {
+      "id": "wikipedia-v8",
+      "url": "https://en.wikipedia.org/wiki/V8_(JavaScript_engine)",
+      "category": "reference",
+      "questions": [
+        {"q": "Who led the original development of V8?", "a": ["Lars Bak"]},
+        {"q": "What is V8's bytecode interpreter called?", "a": ["Ignition"]},
+        {"q": "What is V8's optimizing compiler called?", "a": ["TurboFan"]}
+      ]
+    },
+    {
+      "id": "wikipedia-http2",
+      "url": "https://en.wikipedia.org/wiki/HTTP/2",
+      "category": "reference",
+      "questions": [
+        {"q": "HTTP/2 was derived from which earlier experimental protocol by Google?", "a": ["SPDY"]},
+        {"q": "What is HTTP/2's header compression format called?", "a": ["HPACK"]},
+        {"q": "Which RFC number first published the HTTP/2 specification in May 2015?", "a": ["7540"]}
+      ]
+    },
+    {
+      "id": "python-asyncio",
+      "url": "https://docs.python.org/3/library/asyncio.html",
+      "category": "docs",
+      "questions": [
+        {"q": "Which function runs the main coroutine in the Hello World example?", "a": ["asyncio.run"]},
+        {"q": "asyncio is a library to write concurrent code using which syntax?", "a": ["async/await"]},
+        {"q": "Which call does the Hello World example use to pause for one second?", "a": ["asyncio.sleep(1)"]}
+      ]
+    },
+    {
+      "id": "mdn-html",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML",
+      "category": "docs",
+      "questions": [
+        {"q": "What does HTML stand for?", "a": ["HyperText Markup Language"]},
+        {"q": "Which technology is named for describing a web page's appearance or presentation?", "a": ["CSS"]},
+        {"q": "Which technology is named for a web page's functionality or behavior?", "a": ["JavaScript"]}
+      ]
+    },
+    {
+      "id": "mdn-queryselector",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Document/querySelector",
+      "category": "docs",
+      "questions": [
+        {"q": "What does querySelector() return when nothing matches?", "a": ["null"]},
+        {"q": "Which exception is thrown when the selector syntax is invalid?", "a": ["SyntaxError"]},
+        {"q": "Which related method returns every matching element?", "a": ["querySelectorAll"]}
+      ]
+    },
+    {
+      "id": "rust-book-ownership",
+      "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+      "category": "docs",
+      "questions": [
+        {"q": "According to the ownership rules, each value in Rust has what?", "a": ["an owner", "owner"]},
+        {"q": "Which function does Rust call automatically when a variable goes out of scope?", "a": ["drop"]},
+        {"q": "Which trait can be placed on types stored entirely on the stack, such as integers?", "a": ["Copy"]}
+      ]
+    },
+    {
+      "id": "rfc-9111",
+      "url": "https://www.rfc-editor.org/rfc/rfc9111.html",
+      "category": "docs",
+      "questions": [
+        {"q": "What is the title of RFC 9111?", "a": ["HTTP Caching"]},
+        {"q": "Which RFC does RFC 9111 obsolete?", "a": ["7234"]},
+        {"q": "Which response directive overrides max-age for shared caches?", "a": ["s-maxage"]}
+      ]
+    },
+    {
+      "id": "docs-rs-tokio",
+      "url": "https://docs.rs/tokio/latest/tokio/",
+      "category": "docs",
+      "questions": [
+        {"q": "Tokio is a runtime for writing reliable network applications without compromising what?", "a": ["speed"]},
+        {"q": "Which feature flag enables all of Tokio's public APIs?", "a": ["full"]},
+        {"q": "Which attribute macro sets up the runtime on a main function?", "a": ["#[tokio::main]", "tokio::main"]}
+      ]
+    },
+    {
+      "id": "nodejs-about",
+      "url": "https://nodejs.org/en/about",
+      "category": "docs",
+      "questions": [
+        {"q": "Node.js is designed to build scalable what?", "a": ["network applications"]},
+        {"q": "Node.js describes itself as what kind of JavaScript runtime?", "a": ["asynchronous event-driven"]},
+        {"q": "Which function creates the server in the example?", "a": ["createServer"]}
+      ]
+    },
+    {
+      "id": "sqlite-about",
+      "url": "https://www.sqlite.org/about.html",
+      "category": "docs",
+      "questions": [
+        {"q": "SQLite's code is in what legal status that makes it free for any use?", "a": ["public domain"]},
+        {"q": "Unlike most SQL databases, SQLite does not have a separate what?", "a": ["server process"]},
+        {"q": "Which word does the page use for needing no setup (self-contained, serverless, ...)?", "a": ["zero-configuration"]}
+      ]
+    },
+    {
+      "id": "apache-license-2",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "category": "legal",
+      "questions": [
+        {"q": "What is the version and date line of the licence?", "a": ["Version 2.0, January 2004"]},
+        {"q": "What is the title of section 3?", "a": ["Grant of Patent License"]},
+        {"q": "What is the title of section 7?", "a": ["Disclaimer of Warranty"]}
+      ]
+    },
+    {
+      "id": "gnu-gpl-3",
+      "url": "https://www.gnu.org/licenses/gpl-3.0.html",
+      "category": "legal",
+      "questions": [
+        {"q": "On what date was version 3 of the GNU GPL published?", "a": ["29 June 2007"]},
+        {"q": "Which organisation holds the copyright of the licence text?", "a": ["Free Software Foundation"]},
+        {"q": "What is the title of section 15?", "a": ["Disclaimer of Warranty"]}
+      ]
+    },
+    {
+      "id": "example-com",
+      "url": "https://example.com/",
+      "category": "simple",
+      "questions": [
+        {"q": "What is the page's heading?", "a": ["Example Domain"]},
+        {"q": "The domain is for use in what kind of examples?", "a": ["documentation"]},
+        {"q": "The page says to avoid relying on the domain for which purposes?", "a": ["testing and monitoring"]}
+      ]
+    },
+    {
+      "id": "iana-reserved",
+      "url": "https://www.iana.org/domains/reserved",
+      "category": "simple",
+      "questions": [
+        {"q": "What is the page's main heading?", "a": ["IANA-managed Reserved Domains"]},
+        {"q": "Which RFC from 2013 is cited for the example domains?", "a": ["RFC 6761", "6761"]},
+        {"q": "Which reserved second-level example domain ends in .com?", "a": ["example.com"]}
+      ]
+    },
+    {
+      "id": "httpbin-html",
+      "url": "https://httpbin.org/html",
+      "category": "simple",
+      "questions": [
+        {"q": "Which author is named in the heading?", "a": ["Herman Melville"]},
+        {"q": "Which novel is the passage from?", "a": ["Moby-Dick", "Moby Dick"]},
+        {"q": "What is the name of the old blacksmith in the passage?", "a": ["Perth"]}
+      ]
+    },
+    {
+      "id": "httpbin-form",
+      "url": "https://httpbin.org/forms/post",
+      "category": "form",
+      "questions": [
+        {"q": "What is the label of the submit button?", "a": ["Submit order"]},
+        {"q": "Which pizza sizes can be chosen?", "a": ["Medium"]},
+        {"q": "Which topping option contains the word 'cheese'?", "a": ["Extra Cheese"]}
+      ]
+    },
+    {
+      "id": "pypi-requests",
+      "url": "https://pypi.org/project/requests/",
+      "category": "packages",
+      "questions": [
+        {"q": "What command installs the package?", "a": ["pip install requests"]},
+        {"q": "Requests describes itself as a simple, yet what, HTTP library?", "a": ["elegant"]},
+        {"q": "Which licence is the package released under?", "a": ["Apache"]}
+      ]
+    },
+    {
+      "id": "crates-io-serde",
+      "url": "https://crates.io/crates/serde",
+      "category": "packages",
+      "questions": [
+        {"q": "Serde is a generic framework for what?", "a": ["serialization/deserialization", "serializing and deserializing"]},
+        {"q": "Which licence expression does the crate use?", "a": ["MIT OR Apache-2.0"]},
+        {"q": "What command adds the crate to a project?", "a": ["cargo add serde"]}
+      ]
+    },
+    {
+      "id": "github-linux",
+      "url": "https://github.com/torvalds/linux",
+      "category": "packages",
+      "questions": [
+        {"q": "What is the repository's description?", "a": ["Linux kernel source tree"]},
+        {"q": "Which directory holds the kernel's documentation?", "a": ["Documentation"]},
+        {"q": "Which file lists the people responsible for each subsystem?", "a": ["MAINTAINERS"]}
+      ]
+    },
+    {
+      "id": "hn-item-1",
+      "url": "https://news.ycombinator.com/item?id=1",
+      "category": "community",
+      "questions": [
+        {"q": "What is the title of the submission?", "a": ["Y Combinator"]},
+        {"q": "Which user submitted it?", "a": ["pg"]},
+        {"q": "Which user wrote the first comment?", "a": ["sama"]}
+      ]
+    },
+    {
+      "id": "lobsters-about",
+      "url": "https://lobste.rs/about",
+      "category": "community",
+      "questions": [
+        {"q": "Lobsters is a community focused on what topic?", "a": ["computing"]},
+        {"q": "How do new users join the site?", "a": ["invitation", "invited", "invite"]},
+        {"q": "Stories on the site are organised with what instead of sub-forums?", "a": ["tags"]}
+      ]
+    },
+    {
+      "id": "react-dev",
+      "url": "https://react.dev/",
+      "category": "framework-home",
+      "questions": [
+        {"q": "What is React's tagline?", "a": ["The library for web and native user interfaces"]},
+        {"q": "What markup syntax does React use inside JavaScript?", "a": ["JSX"]},
+        {"q": "What is the label of the main call-to-action button for learning?", "a": ["Learn React"]}
+      ]
+    },
+    {
+      "id": "vuejs-org",
+      "url": "https://vuejs.org/",
+      "category": "framework-home",
+      "questions": [
+        {"q": "What is Vue's tagline?", "a": ["The Progressive JavaScript Framework", "Progressive JavaScript Framework"]},
+        {"q": "What is the label of the button that starts the guide?", "a": ["Get Started"]},
+        {"q": "Which three one-word qualities does the page list for Vue?", "a": ["Approachable"]}
+      ]
+    },
+    {
+      "id": "svelte-dev",
+      "url": "https://svelte.dev/",
+      "category": "framework-home",
+      "questions": [
+        {"q": "What is the name of Svelte's application framework?", "a": ["SvelteKit"]},
+        {"q": "Which navigation entry leads to the interactive coding environment?", "a": ["Playground"]},
+        {"q": "Which navigation entry leads to the documentation?", "a": ["Docs"]}
+      ]
+    },
+    {
+      "id": "solidjs-com",
+      "url": "https://www.solidjs.com/",
+      "category": "framework-home",
+      "questions": [
+        {"q": "Solid describes its reactivity as what kind?", "a": ["fine-grained"]},
+        {"q": "Solid says it stands on the shoulders of giants, particularly React and which other library?", "a": ["Knockout"]},
+        {"q": "Which navigation entry opens the in-browser editor?", "a": ["Playground"]}
+      ]
+    },
+    {
+      "id": "nextjs-org",
+      "url": "https://nextjs.org/",
+      "category": "framework-home",
+      "questions": [
+        {"q": "What is Next.js's tagline?", "a": ["The React Framework for the Web"]},
+        {"q": "Which company is behind Next.js?", "a": ["Vercel"]},
+        {"q": "What is the label of the main call-to-action button?", "a": ["Get Started"]}
+      ]
+    }
+  ]
+}
