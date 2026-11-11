@@ -21,10 +21,12 @@ import queue
 import subprocess
 import threading
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 FETCH_TIMEOUT_S = 60
 OURS_TIMEOUT_S = 30
+# Benchmarks send Chrome's identity, as Obscura does, so that servers answer both engines alike.
+OURS_USER_AGENT = "chrome"
 MCP_CALL_TIMEOUT_S = 60
 MCP_PROTOCOL_VERSION = "2025-06-18"
 
@@ -152,9 +154,11 @@ def ours_command(
     all_levels: bool = False,
     allow_private_network: bool = False,
     proxy_port: Optional[int] = None,
+    user_agent: str = OURS_USER_AGENT,
 ) -> list[str]:
     """The `perceo snapshot` command line for one reading."""
     command = [str(binary), "snapshot", url, "--json", "--level", str(level), "--timeout", str(OURS_TIMEOUT_S)]
+    command += ["--user-agent", user_agent]
     if hidden:
         command.append("--hidden")
     if budget is not None:
@@ -166,6 +170,26 @@ def ours_command(
     if proxy_port is not None:
         command += ["--proxy", f"http://127.0.0.1:{proxy_port}"]
     return command
+
+
+def ours_find(binary: Path, url: str, queries: Sequence[str], *, user_agent: str = OURS_USER_AGENT) -> list[str]:
+    """Loads `url` in a fresh `perceo` process and returns the `find` text for each query, in order.
+
+    Raises ReaderError when no page was loaded.
+    """
+    command = [str(binary), "find", url, *queries, "--json", "--timeout", str(OURS_TIMEOUT_S)]
+    command += ["--user-agent", user_agent]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=FETCH_TIMEOUT_S, check=False)
+    except subprocess.TimeoutExpired as err:
+        raise ReaderError(f"perceo find timed out after {FETCH_TIMEOUT_S} s") from err
+    report = parse_ours_report(done.stdout)
+    if done.returncode != 0 or "error" in report:
+        raise ReaderError(f"perceo find failed: {report.get('error', done.stderr.strip()[-300:])}")
+    finds = report.get("finds", [])
+    if len(finds) != len(queries):
+        raise ReaderError(f"perceo find answered {len(finds)} of {len(queries)} queries")
+    return [found["text"] for found in finds]
 
 
 def parse_ours_report(stdout: str) -> dict[str, Any]:

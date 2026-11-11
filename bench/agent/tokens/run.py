@@ -17,15 +17,26 @@ The two settings matter together: the default is cheap but drops most of a long
 page, the full reading has the content but costs what the page costs.
 
 Ours: a fresh `perceo snapshot --json --all-levels` process per reading
-of a page (a static load: no page JavaScript runs), giving:
+of a page, sending Chrome's user agent as Obscura does, giving:
 
     ours_l0              header + L0: regions and what they hold
-    ours_l1              header + L0 + L1: every interactive element, with references
-    ours_l2              header + L2: the readable text, nothing cut
+    ours_l1              header + L0 + L1: interactive elements with references
+                         (links de-duplicated and capped at 20 per region)
+    ours_l2              header + L2: the readable text, navigation collapsed
+    ours_l2_expanded     the same with navigation printed: the difference in
+                         answers is what collapsing navigation costs
     ours_l1_and_l2       L1 and L2 together with the header counted once: the
                          like-for-like of Obscura's full snapshot, which is also
                          element references plus text
     ours_l2_budget_1500  L2 with `--budget 1500` (a second process)
+
+and, per question, the reading the tokens target is judged on:
+
+    ours_l0_plus_find    the L0 overview plus `perceo find <url> "<question>"`
+                         (a third process answers the page's three questions).
+                         The query is the question exactly as written in
+                         corpus.json; the answer strings are never given to
+                         the engine. Tokens are those of both texts together.
 
 Each reading is counted with tiktoken's cl100k_base encoding. Every page has 3
 questions with short known answers; a question counts as answerable from a
@@ -64,7 +75,7 @@ from typing import Any, Optional, Sequence
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent))
 
-from agent.readers import ObscuraMcp, ReaderError, ours_snapshot  # noqa: E402
+from agent.readers import OURS_USER_AGENT, ObscuraMcp, ReaderError, ours_find, ours_snapshot  # noqa: E402
 from harness.netcheck import NetworkDown, online, wait_until_online  # noqa: E402
 from harness.common import (  # noqa: E402
     CACHE_DIR,
@@ -97,8 +108,10 @@ READINGS: dict[str, tuple[str, dict[str, Any]]] = {
     "markdown_default": ("browser_markdown", {}),
     "markdown_full": ("browser_markdown", {"max_chars": UNLIMITED_CHARS}),
 }
-OURS_READINGS = ("ours_l0", "ours_l1", "ours_l2", "ours_l1_and_l2", "ours_l2_budget_1500")
+OURS_READINGS = ("ours_l0", "ours_l1", "ours_l2", "ours_l2_expanded", "ours_l1_and_l2", "ours_l2_budget_1500")
 OURS_BUDGET = 1500
+PER_QUESTION = "ours_l0_plus_find"
+PER_QUESTION_TARGET_TOKENS = 1500
 HEADER_LINES = 3  # map, title, trust: the same on every level of one page
 ENGINES = ("obscura", "ours")
 REFERENCE_TIMEOUT_S = 60
@@ -169,10 +182,14 @@ def join_levels(level1: str, level2: str) -> str:
     return level1 + "".join(level2.splitlines(keepends=True)[HEADER_LINES:])
 
 
-def read_page_ours(url: str) -> tuple[dict[str, Optional[str]], dict[str, Any]]:
-    """Our engine's readings of `url` (two cold processes) and what the first load cost."""
+def read_page_ours(
+    url: str, questions: Sequence[str]
+) -> tuple[dict[str, Optional[str]], dict[str, Any], Optional[list[str]]]:
+    """Our engine's readings of `url` (three cold processes), what the first load cost, and
+    the `find` text for each question (None if that process failed)."""
     readings: dict[str, Optional[str]] = dict.fromkeys(OURS_READINGS)
     cost: dict[str, Any] = {}
+    finds: Optional[list[str]] = None
     try:
         report = ours_snapshot(ours_bin(), url, level=2, all_levels=True)
         levels = report["levels"]
@@ -180,6 +197,7 @@ def read_page_ours(url: str) -> tuple[dict[str, Optional[str]], dict[str, Any]]:
             ours_l0=levels["0"],
             ours_l1=levels["1"],
             ours_l2=levels["2"],
+            ours_l2_expanded=levels["2_expanded"],
             ours_l1_and_l2=join_levels(levels["1"], levels["2"]),
         )
         cost = {
@@ -190,9 +208,10 @@ def read_page_ours(url: str) -> tuple[dict[str, Optional[str]], dict[str, Any]]:
             "hidden_runs": report["stats"]["hidden_runs"],
         }
         readings["ours_l2_budget_1500"] = ours_snapshot(ours_bin(), url, level=2, budget=OURS_BUDGET)["text"]
+        finds = ours_find(ours_bin(), url, questions)
     except ReaderError as err:
         log(f"tokens: perceo failed on {url}: {err}")
-    return readings, cost
+    return readings, cost, finds
 
 
 def read_page(url: str) -> dict[str, Optional[str]]:
@@ -241,6 +260,9 @@ def measure_page(page: dict[str, Any], runs: int, engines: Sequence[str] = ("obs
     names = reading_names(engines)
     samples: dict[str, list[dict[str, Any]]] = {name: [] for name in names}
     ours_costs: list[dict[str, Any]] = []
+    questions = [question["q"] for question in page["questions"]]
+    # Per run: for each question, the tokens of L0 + find and whether the answer is in them.
+    per_question_runs: list[list[dict[str, Any]]] = []
     for _ in range(runs):
         readings: dict[str, Optional[str]] = {}
         if "obscura" in engines:
@@ -251,11 +273,23 @@ def measure_page(page: dict[str, Any], runs: int, engines: Sequence[str] = ("obs
                 obscura = read_page(page["url"])
             readings.update(obscura)
         if "ours" in engines:
-            ours, cost = read_page_ours(page["url"])
-            if not any(ours.values()) and not online():
+            ours, cost, finds = read_page_ours(page["url"], questions)
+            if (not any(ours.values()) or finds is None) and not online():
                 wait_until_online()
-                ours, cost = read_page_ours(page["url"])
+                ours, cost, finds = read_page_ours(page["url"], questions)
             readings.update(ours)
+            overview = ours["ours_l0"]
+            if overview is not None and finds is not None:
+                per_question_runs.append(
+                    [
+                        {
+                            "tokens": count_tokens(overview) + count_tokens(found),
+                            "find_tokens": count_tokens(found),
+                            "answer": answer_present(question["a"], squash(overview + "\n" + found)),
+                        }
+                        for question, found in zip(page["questions"], finds)
+                    ]
+                )
             if cost:
                 cost["l2_tokens"] = count_tokens(ours["ours_l2"] or "")
                 ours_costs.append(cost)
@@ -298,6 +332,21 @@ def measure_page(page: dict[str, Any], runs: int, engines: Sequence[str] = ("obs
         "readings": readings_summary,
     }
     if "ours" in engines:
+        result[PER_QUESTION] = {
+            "ok_runs": len(per_question_runs),
+            "questions": [
+                {
+                    "tokens": median((run[index]["tokens"] for run in per_question_runs), 0),
+                    "find_tokens": median((run[index]["find_tokens"] for run in per_question_runs), 0),
+                    # Answerable if the answer was there in a majority of the runs.
+                    "answer": sum(run[index]["answer"] for run in per_question_runs) * 2 > len(per_question_runs),
+                    "tokens_per_run": [run[index]["tokens"] for run in per_question_runs],
+                }
+                for index in range(len(page["questions"]))
+            ]
+            if per_question_runs
+            else [],
+        }
         result["ours_load"] = {
             "loads": len(ours_costs),
             "status": median((cost["status"] for cost in ours_costs), 0),
@@ -345,6 +394,31 @@ def summarize(pages: list[dict[str, Any]]) -> dict[str, Any]:
             "answers_asked": asked,
             "answers_present_pct": round(100 * answerable / asked, 1) if asked else None,
         }
+    if any(PER_QUESTION in page for page in pages):
+        # Over valid questions; a question on a page that could not be read counts as not answered.
+        asked = answered = 0
+        tokens = []
+        for page in pages:
+            measured = page.get(PER_QUESTION, {}).get("questions", [])
+            for index, is_valid in enumerate(page["questions_valid"]):
+                if not is_valid:
+                    continue
+                asked += 1
+                if index < len(measured):
+                    answered += bool(measured[index]["answer"])
+                    tokens.append(measured[index]["tokens"])
+        summary[PER_QUESTION] = {
+            "questions_asked": asked,
+            "questions_read": len(tokens),
+            "answers_present": answered,
+            "answers_present_pct": round(100 * answered / asked, 1) if asked else None,
+            "tokens_median": median(tokens, 0),
+            "tokens_mean": round(statistics.fmean(tokens), 0) if tokens else None,
+            "tokens_min": min(tokens, default=None),
+            "tokens_max": max(tokens, default=None),
+            "target_tokens": PER_QUESTION_TARGET_TOKENS,
+            "questions_within_target_tokens": sum(1 for count in tokens if count <= PER_QUESTION_TARGET_TOKENS),
+        }
     with_load = [page["ours_load"] for page in pages if page.get("ours_load", {}).get("loads")]
     if with_load:
         megabyte = 2**20
@@ -376,7 +450,7 @@ def main() -> int:
     engines = ENGINES if args.engine == "all" else (args.engine,)
     try:
         document: dict[str, Any] = {
-            "schema": 2,
+            "schema": 3,
             "generated_by": "bench/agent/tokens/run.py",
             "engines": list(engines),
             "date": today(),
@@ -393,6 +467,7 @@ def main() -> int:
             document["mcp_tool_definitions"] = tool_definition_tokens()
         if "ours" in engines:
             document["perceo"] = ours_info()
+            document["perceo"]["user_agent"] = OURS_USER_AGENT
         pages = []
         for index, page in enumerate(corpus, start=1):
             log(f"tokens: page {index} of {len(corpus)}: {page['id']}")

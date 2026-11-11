@@ -21,7 +21,8 @@ times per engine (default 5); per-URL medians come first, corpus statistics are
 taken over them.
 
 Our engine (`ours`) loads pages statically: it runs no page JavaScript and does
-not fetch scripts. What is timed is `perceo snapshot --level 2`: process
+not fetch scripts. It sends Chrome's user agent and companion headers, as
+Obscura does (`--user-agent chrome`), so that servers answer both alike. What is timed is `perceo snapshot --level 2`: process
 start to the printed snapshot. The suite's rule would count a page that is an
 empty shell until its scripts run, so for `ours` a load counts as rendered only
 if, in addition, the server answered 2xx and the snapshot has real content:
@@ -63,7 +64,7 @@ import psutil
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from agent.readers import ours_command  # noqa: E402
+from agent.readers import OURS_USER_AGENT, ours_command  # noqa: E402
 from agent.tokens.run import chrome_reference, dom_text  # noqa: E402
 from cost.proxy import CountingProxy, Snapshot  # noqa: E402
 from harness.footprint import phys_footprint  # noqa: E402
@@ -539,6 +540,7 @@ def main() -> int:
         outages = 0
         if "ours" in engines:
             document["perceo"] = ours_info()
+            document["perceo"]["user_agent"] = OURS_USER_AGENT
             document["method"]["static_rule"] = {
                 "min_share_of_chrome_reference_words": MIN_SHARE_OF_REFERENCE_WORDS,
                 "min_words_without_reference": MIN_WORDS_WITHOUT_REFERENCE,
