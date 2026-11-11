@@ -3,123 +3,6 @@
 version = 4
 
 [[package]]
-name = "perceo-bench-timev"
-version = "0.0.1"
-dependencies = [
- "libc",
-]
-
-[[package]]
-name = "perceo-cli"
-version = "0.0.1"
-dependencies = [
- "perceo-dom",
- "perceo-js",
- "perceo-net",
- "perceo-runtime",
- "perceo-snapshot",
- "mimalloc",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "perceo-css"
-version = "0.0.1"
-dependencies = [
- "perceo-dom",
- "perceo-html",
- "cssparser",
- "cssparser-color",
- "precomputed-hash",
- "selectors",
-]
-
-[[package]]
-name = "perceo-dom"
-version = "0.0.1"
-dependencies = [
- "thiserror",
-]
-
-[[package]]
-name = "perceo-html"
-version = "0.0.1"
-dependencies = [
- "perceo-dom",
- "encoding_rs",
- "html5ever",
- "thiserror",
-]
-
-[[package]]
-name = "perceo-js"
-version = "0.0.1"
-dependencies = [
- "libc",
- "mimalloc",
- "serde",
- "serde_json",
- "thiserror",
- "v8",
-]
-
-[[package]]
-name = "perceo-layout"
-version = "0.0.1"
-
-[[package]]
-name = "perceo-net"
-version = "0.0.1"
-dependencies = [
- "brotli",
- "brotli-decompressor 6.3.1",
- "bytes",
- "flate2",
- "hickory-resolver",
- "http",
- "http-body-util",
- "hyper",
- "hyper-util",
- "rcgen",
- "rustls",
- "ruzstd",
- "thiserror",
- "tokio",
- "tokio-rustls",
- "tower-service",
- "url",
- "webpki-roots",
-]
-
-[[package]]
-name = "perceo-runtime"
-version = "0.0.1"
-dependencies = [
- "perceo-css",
- "perceo-dom",
- "perceo-html",
- "perceo-net",
- "perceo-snapshot",
- "thiserror",
- "tokio",
-]
-
-[[package]]
-name = "perceo-snapshot"
-version = "0.0.1"
-dependencies = [
- "perceo-css",
- "perceo-dom",
- "perceo-html",
- "url",
-]
-
-[[package]]
-name = "perceo-webidl-codegen"
-version = "0.0.1"
-
-[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1578,6 +1461,123 @@ name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
+
+[[package]]
+name = "perceo-bench-timev"
+version = "0.0.1"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "perceo-cli"
+version = "0.0.1"
+dependencies = [
+ "mimalloc",
+ "perceo-dom",
+ "perceo-js",
+ "perceo-net",
+ "perceo-runtime",
+ "perceo-snapshot",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "perceo-css"
+version = "0.0.1"
+dependencies = [
+ "cssparser",
+ "cssparser-color",
+ "perceo-dom",
+ "perceo-html",
+ "precomputed-hash",
+ "selectors",
+]
+
+[[package]]
+name = "perceo-dom"
+version = "0.0.1"
+dependencies = [
+ "thiserror",
+]
+
+[[package]]
+name = "perceo-html"
+version = "0.0.1"
+dependencies = [
+ "encoding_rs",
+ "html5ever",
+ "perceo-dom",
+ "thiserror",
+]
+
+[[package]]
+name = "perceo-js"
+version = "0.0.1"
+dependencies = [
+ "libc",
+ "mimalloc",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "v8",
+]
+
+[[package]]
+name = "perceo-layout"
+version = "0.0.1"
+
+[[package]]
+name = "perceo-net"
+version = "0.0.1"
+dependencies = [
+ "brotli",
+ "brotli-decompressor 6.3.1",
+ "bytes",
+ "flate2",
+ "hickory-resolver",
+ "http",
+ "http-body-util",
+ "hyper",
+ "hyper-util",
+ "rcgen",
+ "rustls",
+ "ruzstd",
+ "thiserror",
+ "tokio",
+ "tokio-rustls",
+ "tower-service",
+ "url",
+ "webpki-roots",
+]
+
+[[package]]
+name = "perceo-runtime"
+version = "0.0.1"
+dependencies = [
+ "perceo-css",
+ "perceo-dom",
+ "perceo-html",
+ "perceo-net",
+ "perceo-snapshot",
+ "thiserror",
+ "tokio",
+]
+
+[[package]]
+name = "perceo-snapshot"
+version = "0.0.1"
+dependencies = [
+ "perceo-css",
+ "perceo-dom",
+ "perceo-html",
+ "url",
+]
+
+[[package]]
+name = "perceo-webidl-codegen"
+version = "0.0.1"
 
 [[package]]
 name = "phf"
