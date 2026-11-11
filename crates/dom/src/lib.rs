@@ -209,6 +209,12 @@ impl Document {
         NodeId(NonZeroU32::MIN)
     }
 
+    /// The id with the given number (see [`NodeId::get`]), if this document issued it.
+    pub fn node_id(&self, number: u32) -> Option<NodeId> {
+        let id = NodeId(NonZeroU32::new(number)?);
+        (id.index() < self.nodes.len()).then_some(id)
+    }
+
     /// Number of nodes ever created in this document, the document node included.
     pub fn node_count(&self) -> usize {
         self.nodes.len()
@@ -965,6 +971,11 @@ mod tests {
         assert_eq!((doc.first_child(div), doc.last_child(div)), (Some(svg), Some(text)));
         assert_eq!((doc.next_sibling(svg), doc.prev_sibling(text)), (Some(text), Some(svg)));
         assert_eq!(doc.atom_name(doc.tag_atom(div).unwrap()), "div");
+        assert_eq!(doc.node_id(div.get()), Some(div));
+        assert_eq!(
+            (doc.node_id(0), doc.node_id(1), doc.node_id(99)),
+            (None, Some(doc.root()), None)
+        );
         assert_eq!(doc.quirks_mode(), QuirksMode::NoQuirks);
         doc.set_quirks_mode(QuirksMode::Quirks);
         assert_eq!(doc.quirks_mode(), QuirksMode::Quirks);

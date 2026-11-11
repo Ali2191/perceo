@@ -93,6 +93,12 @@ version = "0.0.1"
 [[package]]
 name = "ab-snapshot"
 version = "0.0.1"
+dependencies = [
+ "ab-css",
+ "ab-dom",
+ "ab-html",
+ "url",
+]
 
 [[package]]
 name = "ab-webidl-codegen"

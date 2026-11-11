@@ -10,3 +10,11 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+ab-css = { workspace = true }
+ab-dom = { workspace = true }
+url = { workspace = true }
+
+[dev-dependencies]
+ab-html = { workspace = true }
