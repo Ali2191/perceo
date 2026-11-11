@@ -261,8 +261,8 @@ impl ConnectorState {
         let allowed: Vec<IpAddr> = addresses
             .into_iter()
             .filter(|address| !(refuse_private && is_private(*address)))
-            .take(MAX_ADDRESSES_TRIED)
             .collect();
+        let allowed = dial_order(&allowed);
         if allowed.is_empty() {
             // Checked on the addresses actually dialled, so a name that
             // resolves to a private address does not pass either.
@@ -309,6 +309,26 @@ impl ConnectorState {
         }
         Ok(addresses)
     }
+}
+
+/// The addresses to try, in order: the two families alternate, starting with
+/// the family the resolver put first, up to [`MAX_ADDRESSES_TRIED`]. A host
+/// that publishes several IPv6 addresses is then still reached over IPv4 from
+/// a network with no IPv6 route (and the other way round), where trying "the
+/// first few" would have tried one family only.
+fn dial_order(addresses: &[IpAddr]) -> Vec<IpAddr> {
+    let first_is_v6 = addresses.first().is_some_and(IpAddr::is_ipv6);
+    let mut preferred = addresses.iter().filter(|address| address.is_ipv6() == first_is_v6);
+    let mut other = addresses.iter().filter(|address| address.is_ipv6() != first_is_v6);
+    let mut order = Vec::with_capacity(MAX_ADDRESSES_TRIED);
+    while order.len() < MAX_ADDRESSES_TRIED {
+        match (preferred.next(), other.next()) {
+            (None, None) => break,
+            (first, second) => order.extend(first.into_iter().chain(second).copied()),
+        }
+    }
+    order.truncate(MAX_ADDRESSES_TRIED);
+    order
 }
 
 /// Asks the proxy for a tunnel to `host:port` and consumes its reply.
@@ -567,6 +587,25 @@ mod tests {
         ] {
             assert!(!is_private(address.parse().unwrap()), "{address}");
         }
+    }
+
+    #[test]
+    fn both_address_families_get_a_turn() {
+        let parse = |list: &[&str]| -> Vec<IpAddr> { list.iter().map(|address| address.parse().unwrap()).collect() };
+        let order =
+            |list: &[&str]| -> Vec<String> { dial_order(&parse(list)).iter().map(ToString::to_string).collect() };
+        // Six IPv6 addresses ahead of two IPv4 ones: IPv4 is still tried second and fourth.
+        assert_eq!(
+            order(&["2001::1", "2001::2", "2001::3", "2001::4", "2001::5", "2001::6", "1.1.1.1", "1.0.0.1"]),
+            ["2001::1", "1.1.1.1", "2001::2", "1.0.0.1"]
+        );
+        assert_eq!(
+            order(&["1.1.1.1", "2001::1", "1.0.0.1"]),
+            ["1.1.1.1", "2001::1", "1.0.0.1"]
+        );
+        assert_eq!(order(&["1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4", "1.1.1.5"]).len(), 4);
+        assert_eq!(order(&["2001::1"]), ["2001::1"]);
+        assert!(order(&[]).is_empty());
     }
 
     #[test]

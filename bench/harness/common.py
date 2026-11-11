@@ -19,6 +19,7 @@ CACHE_DIR = BENCH_DIR / ".cache"
 RESULTS_DIR = BENCH_DIR / "results"
 SUITE_DIR = CACHE_DIR / "obscura-benchmark"
 TIMEV_BIN = REPO_DIR / "target" / "release" / "timev"
+OURS_BIN = REPO_DIR / "target" / "release" / "agent-browser"
 
 OBSCURA_VARIANTS = ("no-render", "default")
 
@@ -61,6 +62,25 @@ def chrome_bin() -> Path:
     app = "Google Chrome for Testing"
     path = CACHE_DIR / "chrome" / version / "chrome-mac-arm64" / f"{app}.app" / "Contents" / "MacOS" / app
     return _require_executable(path, "Chrome for Testing")
+
+
+def ours_bin() -> Path:
+    """Path of our own engine's release binary (`cargo build --release -p ab-cli`)."""
+    if not (OURS_BIN.is_file() and os.access(OURS_BIN, os.X_OK)):
+        raise SetupError(f"agent-browser not found at {OURS_BIN}; run: cargo build --release -p ab-cli")
+    return OURS_BIN
+
+
+def ours_info() -> dict[str, str]:
+    """Which build of our engine is measured: its version line and the commit it was built from."""
+    status = _command_output(["git", "-C", str(REPO_DIR), "status", "--porcelain", "--", "crates", "Cargo.toml", "Cargo.lock"])
+    return {
+        "version": _command_output([str(OURS_BIN), "--version"]),
+        "commit": _command_output(["git", "-C", str(REPO_DIR), "rev-parse", "HEAD"]),
+        # _command_output reports empty output as "unavailable: exit 0": a clean tree.
+        "engine_sources_modified": not status.startswith("unavailable: exit 0"),
+        "javascript": "none: pages are loaded statically, no page script is fetched or run",
+    }
 
 
 def timev_bin() -> Path:
