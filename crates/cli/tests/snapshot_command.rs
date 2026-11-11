@@ -119,6 +119,14 @@ fn json_output_carries_the_snapshot_and_what_it_cost() {
     );
     assert_eq!(report["transfer"]["connections"], 1);
     assert!(report["timing_ms"]["document"].as_f64().unwrap() >= 0.0);
+    assert!(report.get("levels").is_none(), "only on request");
+
+    let all = run(&["snapshot", &url, "--allow-private-network", "--json", "--all-levels"]);
+    let report: serde_json::Value = serde_json::from_slice(&all.stdout).unwrap();
+    let level = |number: &str| report["levels"][number].as_str().unwrap().to_owned();
+    assert_eq!(report["text"], report["levels"]["1"], "the default level is 1");
+    assert!(level("1").starts_with(&level("0")) && level("0").ends_with("1 field 1 button 1 word\n"));
+    assert!(level("2").contains("# Order 1042") && !level("1").contains("# Order 1042"));
 }
 
 #[test]

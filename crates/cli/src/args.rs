@@ -18,6 +18,7 @@ Snapshot options:
   --hidden                 Also print text a human would not see, marked, in its own section
   --region <ref>           Only the region or element with this reference (from an earlier snapshot)
   --json                   Print one JSON object: the snapshot, counts, bytes, timings, requests
+  --all-levels             With --json: also include the text of all three levels (one fetch)
   --proxy <url>            Send everything through this HTTP proxy (http://[user:pass@]host:port);
                            or set AGENT_BROWSER_PROXY, which keeps credentials out of the process list
   --allow-private-network  Allow private, loopback and link-local addresses (refused by default)
@@ -37,6 +38,7 @@ pub(crate) struct SnapshotArgs {
     pub(crate) hidden: bool,
     pub(crate) region: Option<String>,
     pub(crate) json: bool,
+    pub(crate) all_levels: bool,
     pub(crate) proxy: Option<String>,
     pub(crate) allow_private_network: bool,
     pub(crate) stylesheets: bool,
@@ -75,6 +77,7 @@ fn parse_snapshot(args: &[String]) -> Result<SnapshotArgs, String> {
         hidden: false,
         region: None,
         json: false,
+        all_levels: false,
         proxy: None,
         allow_private_network: false,
         stylesheets: true,
@@ -117,6 +120,7 @@ fn parse_snapshot(args: &[String]) -> Result<SnapshotArgs, String> {
             "--user-agent" => parsed.user_agent = Some(value("a string")?),
             "--hidden" => parsed.hidden = true,
             "--json" => parsed.json = true,
+            "--all-levels" => parsed.all_levels = true,
             "--allow-private-network" => parsed.allow_private_network = true,
             "--no-stylesheets" => parsed.stylesheets = false,
             option if option.starts_with('-') => return Err(format!("unknown snapshot option: {option}")),
@@ -125,6 +129,9 @@ fn parse_snapshot(args: &[String]) -> Result<SnapshotArgs, String> {
         }
     }
     parsed.url = url.ok_or_else(|| String::from("snapshot needs a URL"))?;
+    if parsed.all_levels && !parsed.json {
+        return Err(String::from("--all-levels only makes sense with --json"));
+    }
     Ok(parsed)
 }
 
@@ -209,6 +216,7 @@ mod tests {
             (5, Some("probe/1"))
         );
         assert_eq!(snapshot(&["--level", "0", "x"]).unwrap().level, Level::Landmarks);
+        assert!(snapshot(&["x", "--json", "--all-levels"]).unwrap().all_levels);
     }
 
     #[test]
@@ -226,6 +234,7 @@ mod tests {
             (&["a", "--timeout", "9999"], "1 to 600 seconds"),
             (&["a", "--frobnicate"], "unknown snapshot option: --frobnicate"),
             (&["a", "--proxy"], "--proxy needs a proxy URL"),
+            (&["a", "--all-levels"], "only makes sense with --json"),
         ] {
             let message = snapshot(given).unwrap_err();
             assert!(message.contains(expected), "{given:?}: {message}");

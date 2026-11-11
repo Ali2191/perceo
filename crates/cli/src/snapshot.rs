@@ -108,18 +108,21 @@ async fn load_and_render(args: &SnapshotArgs, url: Url, config: ClientConfig) ->
             }
         }
     };
+    let take = |level: Level| {
+        ab_snapshot::snapshot(
+            &page.document,
+            &page.style,
+            page.url.as_str(),
+            &Options {
+                level,
+                budget: args.budget,
+                show_hidden: args.hidden,
+                region,
+            },
+        )
+    };
     let snapshot_started = Instant::now();
-    let snapshot = ab_snapshot::snapshot(
-        &page.document,
-        &page.style,
-        page.url.as_str(),
-        &Options {
-            level: args.level,
-            budget: args.budget,
-            show_hidden: args.hidden,
-            region,
-        },
-    );
+    let snapshot = take(args.level);
     let snapshot_ms = snapshot_started.elapsed().as_secs_f64() * 1000.0;
 
     let warning =
@@ -133,6 +136,13 @@ async fn load_and_render(args: &SnapshotArgs, url: Url, config: ClientConfig) ->
                 .cloned()
                 .unwrap_or_default(),
         );
+        if args.all_levels {
+            let texts = [Level::Landmarks, Level::Interactive, Level::Text].map(|level| take(level).text);
+            object.insert(
+                String::from("levels"),
+                json!({ "0": texts[0], "1": texts[1], "2": texts[2] }),
+            );
+        }
         format!("{report}\n")
     } else {
         snapshot.text
