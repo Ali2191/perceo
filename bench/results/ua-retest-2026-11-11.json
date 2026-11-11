@@ -1,0 +1,842 @@
+{
+  "schema": 1,
+  "generated_by": "bench/cost/ua_retest.py",
+  "started_at": "2026-11-11T22:17:55+05:00",
+  "machine": {
+    "os": "macOS 27.0 (26A5353q)",
+    "kernel": "27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "cores_total": 10,
+    "cores_performance": 4,
+    "cores_efficiency": 6,
+    "memory_gb": 16.0,
+    "python": "3.14.4",
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+    "obscura_tag": "v0.2.6",
+    "obscura_tag_commit": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "obscura_bench_commit": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "chrome_for_testing": "157.0.8103.50",
+    "obscura_no_render_version": "obscura 0.2.6",
+    "obscura_default_version": "obscura 0.2.6"
+  },
+  "perceo": {
+    "version": "perceo 0.0.1 (V8 15.2.124.1-rusty, full pointers)",
+    "commit": "3d54fd5f163e2fb1e1e9af4081721fe0b36999d7",
+    "engine_sources_modified": false,
+    "javascript": "none: pages are loaded statically, no page script is fetched or run"
+  },
+  "method": "each page loaded directly, one at a time, once per identity per pass; 3 passes; 2.0 s between loads; served means a 2xx status",
+  "identities": {
+    "honest": "honest",
+    "chrome-ua": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36",
+    "chrome": "chrome"
+  },
+  "load_before": [
+    2.21,
+    2.84,
+    2.98
+  ],
+  "pages": [
+    {
+      "url": "https://stackoverflow.com/questions/tagged/web-scraping",
+      "statuses": {
+        "honest": [
+          403,
+          403,
+          403
+        ],
+        "chrome-ua": [
+          403,
+          403,
+          403
+        ],
+        "chrome": [
+          403,
+          403,
+          403
+        ]
+      },
+      "served_every_pass": {
+        "honest": false,
+        "chrome-ua": false,
+        "chrome": false
+      },
+      "samples": {
+        "honest": [
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          }
+        ],
+        "chrome-ua": [
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ],
+        "chrome": [
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ]
+      }
+    },
+    {
+      "url": "https://stackoverflow.com/questions/2861/options-for-html-scraping",
+      "statuses": {
+        "honest": [
+          403,
+          403,
+          403
+        ],
+        "chrome-ua": [
+          403,
+          403,
+          403
+        ],
+        "chrome": [
+          403,
+          403,
+          403
+        ]
+      },
+      "served_every_pass": {
+        "honest": false,
+        "chrome-ua": false,
+        "chrome": false
+      },
+      "samples": {
+        "honest": [
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          }
+        ],
+        "chrome-ua": [
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ],
+        "chrome": [
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ]
+      }
+    },
+    {
+      "url": "https://arstechnica.com/",
+      "statuses": {
+        "honest": [
+          405,
+          405,
+          405
+        ],
+        "chrome-ua": [
+          405,
+          405,
+          405
+        ],
+        "chrome": [
+          405,
+          405,
+          405
+        ]
+      },
+      "served_every_pass": {
+        "honest": false,
+        "chrome-ua": false,
+        "chrome": false
+      },
+      "samples": {
+        "honest": [
+          {
+            "status": 405,
+            "title": "Human Verification",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 405,
+            "title": "Human Verification",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 405,
+            "title": "Human Verification",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          }
+        ],
+        "chrome-ua": [
+          {
+            "status": 405,
+            "title": "Human Verification",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 405,
+            "title": "Human Verification",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 405,
+            "title": "Human Verification",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ],
+        "chrome": [
+          {
+            "status": 405,
+            "title": "Human Verification",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 405,
+            "title": "Human Verification",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 405,
+            "title": "Human Verification",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ]
+      }
+    },
+    {
+      "url": "https://www.reuters.com/",
+      "statuses": {
+        "honest": [
+          401,
+          401,
+          401
+        ],
+        "chrome-ua": [
+          401,
+          401,
+          401
+        ],
+        "chrome": [
+          401,
+          401,
+          401
+        ]
+      },
+      "served_every_pass": {
+        "honest": false,
+        "chrome-ua": false,
+        "chrome": false
+      },
+      "samples": {
+        "honest": [
+          {
+            "status": 401,
+            "title": "reuters.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 401,
+            "title": "reuters.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 401,
+            "title": "reuters.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          }
+        ],
+        "chrome-ua": [
+          {
+            "status": 401,
+            "title": "reuters.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 401,
+            "title": "reuters.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 401,
+            "title": "reuters.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ],
+        "chrome": [
+          {
+            "status": 401,
+            "title": "reuters.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 401,
+            "title": "reuters.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 401,
+            "title": "reuters.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ]
+      }
+    },
+    {
+      "url": "https://www.amazon.com/dp/B08N5WRWNW",
+      "statuses": {
+        "honest": [
+          404,
+          404,
+          404
+        ],
+        "chrome-ua": [
+          404,
+          404,
+          404
+        ],
+        "chrome": [
+          404,
+          404,
+          404
+        ]
+      },
+      "served_every_pass": {
+        "honest": false,
+        "chrome-ua": false,
+        "chrome": false
+      },
+      "samples": {
+        "honest": [
+          {
+            "status": 404,
+            "title": "Page Not Found",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 404,
+            "title": "Page Not Found",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 404,
+            "title": "Page Not Found",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          }
+        ],
+        "chrome-ua": [
+          {
+            "status": 404,
+            "title": "Page Not Found",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 404,
+            "title": "Page Not Found",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 404,
+            "title": "Page Not Found",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ],
+        "chrome": [
+          {
+            "status": 404,
+            "title": "Page Not Found",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 404,
+            "title": "Page Not Found",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 404,
+            "title": "Page Not Found",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ]
+      }
+    },
+    {
+      "url": "https://www.etsy.com/c/jewelry",
+      "statuses": {
+        "honest": [
+          403,
+          403,
+          403
+        ],
+        "chrome-ua": [
+          403,
+          403,
+          403
+        ],
+        "chrome": [
+          403,
+          403,
+          403
+        ]
+      },
+      "served_every_pass": {
+        "honest": false,
+        "chrome-ua": false,
+        "chrome": false
+      },
+      "samples": {
+        "honest": [
+          {
+            "status": 403,
+            "title": "etsy.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 403,
+            "title": "etsy.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 403,
+            "title": "etsy.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          }
+        ],
+        "chrome-ua": [
+          {
+            "status": 403,
+            "title": "etsy.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "etsy.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "etsy.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ],
+        "chrome": [
+          {
+            "status": 403,
+            "title": "etsy.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "etsy.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "etsy.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ]
+      }
+    },
+    {
+      "url": "https://www.realtor.com/",
+      "statuses": {
+        "honest": [
+          429,
+          429,
+          429
+        ],
+        "chrome-ua": [
+          429,
+          429,
+          429
+        ],
+        "chrome": [
+          429,
+          429,
+          429
+        ]
+      },
+      "served_every_pass": {
+        "honest": false,
+        "chrome-ua": false,
+        "chrome": false
+      },
+      "samples": {
+        "honest": [
+          {
+            "status": 429,
+            "title": "realtor.com",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 429,
+            "title": "realtor.com",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 429,
+            "title": "realtor.com",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          }
+        ],
+        "chrome-ua": [
+          {
+            "status": 429,
+            "title": "realtor.com",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 429,
+            "title": "realtor.com",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 429,
+            "title": "realtor.com",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ],
+        "chrome": [
+          {
+            "status": 429,
+            "title": "realtor.com",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 429,
+            "title": "realtor.com",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 429,
+            "title": "realtor.com",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ]
+      }
+    },
+    {
+      "url": "https://www.cars.com/",
+      "statuses": {
+        "honest": [
+          403,
+          403,
+          403
+        ],
+        "chrome-ua": [
+          403,
+          403,
+          403
+        ],
+        "chrome": [
+          403,
+          403,
+          403
+        ]
+      },
+      "served_every_pass": {
+        "honest": false,
+        "chrome-ua": false,
+        "chrome": false
+      },
+      "samples": {
+        "honest": [
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          }
+        ],
+        "chrome-ua": [
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ],
+        "chrome": [
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 403,
+            "title": "Just a moment...",
+            "words": 0,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ]
+      }
+    },
+    {
+      "url": "https://www.marketwatch.com/",
+      "statuses": {
+        "honest": [
+          401,
+          401,
+          401
+        ],
+        "chrome-ua": [
+          401,
+          401,
+          401
+        ],
+        "chrome": [
+          200,
+          200,
+          200
+        ]
+      },
+      "served_every_pass": {
+        "honest": false,
+        "chrome-ua": false,
+        "chrome": true
+      },
+      "samples": {
+        "honest": [
+          {
+            "status": 401,
+            "title": "marketwatch.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 401,
+            "title": "marketwatch.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          },
+          {
+            "status": 401,
+            "title": "marketwatch.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (compatible; perceo/0.0.1)"
+          }
+        ],
+        "chrome-ua": [
+          {
+            "status": 401,
+            "title": "marketwatch.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 401,
+            "title": "marketwatch.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 401,
+            "title": "marketwatch.com",
+            "words": 8,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ],
+        "chrome": [
+          {
+            "status": 200,
+            "title": "MarketWatch: Stock Market News - Financial News - MarketWatch",
+            "words": 1466,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 200,
+            "title": "MarketWatch: Stock Market News - Financial News - MarketWatch",
+            "words": 1463,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          },
+          {
+            "status": 200,
+            "title": "MarketWatch: Stock Market News - Financial News - MarketWatch",
+            "words": 1443,
+            "user_agent_sent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "pages": 9,
+    "served_every_pass": {
+      "honest": 0,
+      "chrome-ua": 0,
+      "chrome": 1
+    },
+    "refused_honest_served_with_a_chrome_identity": [
+      "https://www.marketwatch.com/"
+    ]
+  },
+  "finished_at": "2026-11-11T22:22:09+05:00",
+  "load_after": [
+    1.73,
+    2.41,
+    2.76
+  ]
+}
