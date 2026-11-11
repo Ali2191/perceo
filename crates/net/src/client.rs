@@ -24,12 +24,81 @@ use crate::policy::{BlockReason, Decision, ResourceKind, ResourcePolicy};
 
 type HyperClient = hyper_util::client::legacy::Client<Connector, Full<Bytes>>;
 
+/// How a [`Client`] introduces itself to servers.
+///
+/// Some sites answer only clients that look like a mainstream browser. The
+/// engine does not hide what it is by default; a caller can choose to send
+/// Chrome's identity instead, and every report says which one was sent.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum UserAgent {
+    /// `Mozilla/5.0 (compatible; perceo/x.y)`: says what the engine is.
+    #[default]
+    Honest,
+    /// Chrome's `User-Agent` string together with the client-hint and
+    /// fetch-metadata headers Chrome sends with it. Only the HTTP headers:
+    /// the TLS handshake is still rustls's, so this is compatibility, not
+    /// stealth.
+    Chrome,
+    /// Exactly this `User-Agent` header, with no companion headers.
+    Custom(String),
+}
+
+/// The `User-Agent` header of [`UserAgent::Chrome`]: the one Obscura v0.2.6
+/// sends, so that both engines are answered alike in a comparison.
+const CHROME_USER_AGENT: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36";
+const CHROME_BRANDS: &str = r#""Google Chrome";v="143", "Chromium";v="143", "Not A(Brand";v="24""#;
+
+impl UserAgent {
+    /// Reads a command-line value: `honest`, `chrome`, or a literal header.
+    pub fn parse(given: &str) -> Self {
+        match given {
+            "honest" => Self::Honest,
+            "chrome" => Self::Chrome,
+            literal => Self::Custom(literal.to_owned()),
+        }
+    }
+
+    /// The value of the `User-Agent` header.
+    pub fn header(&self) -> String {
+        match self {
+            Self::Honest => format!("Mozilla/5.0 (compatible; perceo/{})", env!("CARGO_PKG_VERSION")),
+            Self::Chrome => String::from(CHROME_USER_AGENT),
+            Self::Custom(literal) => literal.clone(),
+        }
+    }
+
+    /// The headers a browser of this identity sends besides `User-Agent`.
+    fn companions(&self, kind: ResourceKind) -> &'static [(&'static str, &'static str)] {
+        const EVERY_REQUEST: &[(&str, &str)] = &[
+            ("sec-ch-ua", CHROME_BRANDS),
+            ("sec-ch-ua-mobile", "?0"),
+            ("sec-ch-ua-platform", "\"Windows\""),
+        ];
+        const NAVIGATION: &[(&str, &str)] = &[
+            ("sec-ch-ua", CHROME_BRANDS),
+            ("sec-ch-ua-mobile", "?0"),
+            ("sec-ch-ua-platform", "\"Windows\""),
+            ("upgrade-insecure-requests", "1"),
+            ("sec-fetch-site", "none"),
+            ("sec-fetch-mode", "navigate"),
+            ("sec-fetch-user", "?1"),
+            ("sec-fetch-dest", "document"),
+        ];
+        match (self, kind) {
+            (Self::Chrome, ResourceKind::Document) => NAVIGATION,
+            (Self::Chrome, _) => EVERY_REQUEST,
+            _ => &[],
+        }
+    }
+}
+
 /// How a [`Client`] behaves. `Default` is the cost-first configuration.
 #[derive(Debug, Clone)]
 pub struct ClientConfig {
-    /// The `User-Agent` header. The default names the engine honestly; it does
-    /// not pretend to be a mainstream browser.
-    pub user_agent: String,
+    /// How the client introduces itself. The default names the engine
+    /// honestly; it does not pretend to be a mainstream browser.
+    pub user_agent: UserAgent,
     /// The `Accept-Language` header.
     pub accept_language: String,
     /// Which requests are made at all.
@@ -57,7 +126,7 @@ pub struct ClientConfig {
 impl Default for ClientConfig {
     fn default() -> Self {
         Self {
-            user_agent: format!("Mozilla/5.0 (compatible; perceo/{})", env!("CARGO_PKG_VERSION")),
+            user_agent: UserAgent::Honest,
             accept_language: String::from("en-US,en;q=0.9"),
             policy: ResourcePolicy::default(),
             connect_timeout: Duration::from_secs(10),
@@ -378,10 +447,13 @@ impl Client {
         let mut request = Request::builder()
             .method(Method::GET)
             .uri(uri)
-            .header(USER_AGENT, header_value(&self.config.user_agent)?)
+            .header(USER_AGENT, header_value(&self.config.user_agent.header())?)
             .header(ACCEPT, accept)
             .header(ACCEPT_ENCODING, "gzip, deflate, br, zstd")
             .header(ACCEPT_LANGUAGE, header_value(&self.config.accept_language)?);
+        for (name, value) in self.config.user_agent.companions(kind) {
+            request = request.header(*name, *value);
+        }
         if let Some(cookies) = lock(&self.cookies).header(url, SystemTime::now()) {
             request = request.header(COOKIE, header_value(&cookies)?);
         }

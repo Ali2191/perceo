@@ -3,7 +3,7 @@
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use perceo_net::{Client, ClientConfig, Proxy, RequestOutcome, RequestRecord, Url};
+use perceo_net::{Client, ClientConfig, Proxy, RequestOutcome, RequestRecord, Url, UserAgent};
 use perceo_runtime::{LoadOptions, Page};
 use perceo_snapshot::{resolve_reference, Level, Options, Snapshot};
 use serde_json::{json, Value};
@@ -42,7 +42,10 @@ fn client_config(args: &SnapshotArgs) -> Result<ClientConfig, String> {
         ..ClientConfig::default()
     };
     if let Some(user_agent) = &args.user_agent {
-        config.user_agent.clone_from(user_agent);
+        if user_agent.trim().is_empty() {
+            return Err(String::from("--user-agent must not be empty"));
+        }
+        config.user_agent = UserAgent::parse(user_agent);
     }
     let from_environment = std::env::var(PROXY_VARIABLE).ok().filter(|value| !value.is_empty());
     if let Some(proxy) = args.proxy.clone().or(from_environment) {
@@ -182,6 +185,7 @@ fn report(args: &SnapshotArgs, url: &Url, client: &Client, started: Instant) -> 
     let requests: Vec<Value> = client.records().iter().map(request_report).collect();
     json!({
         "requested_url": url.as_str(),
+        "user_agent": client.config().user_agent.header(),
         "javascript": false,
         "stylesheets_enabled": args.stylesheets,
         "transfer": {

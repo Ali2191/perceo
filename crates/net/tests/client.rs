@@ -14,7 +14,7 @@ use hyper::service::service_fn;
 use hyper::{Request, Response};
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use perceo_net::{
-    BlockReason, CertificateDer, Client, ClientConfig, NetError, Proxy, RequestOutcome, ResourceKind, Url,
+    BlockReason, CertificateDer, Client, ClientConfig, NetError, Proxy, RequestOutcome, ResourceKind, Url, UserAgent,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -147,6 +147,67 @@ async fn bodies_are_decoded_whatever_the_server_chose() {
     let user_agent = server.header_of("/gzip", "user-agent").unwrap();
     assert!(user_agent.contains("perceo/"), "{user_agent}");
     assert!(server.header_of("/gzip", "accept").unwrap().starts_with("text/html"));
+}
+
+#[tokio::test]
+async fn the_client_introduces_itself_as_configured() {
+    let server = TestServer::start(|_| respond(200, &[("content-type", "text/html")], "ok")).await;
+    let fetch = |user_agent: UserAgent, path: &'static str, kind: ResourceKind| {
+        let server = &server;
+        async move {
+            let client = local_client(|config| config.user_agent = user_agent);
+            client.fetch(&server.url(path), kind).await.unwrap();
+        }
+    };
+
+    // Honest (the default): names the engine, sends nothing a browser would add.
+    fetch(UserAgent::default(), "/honest", ResourceKind::Document).await;
+    let honest = server.header_of("/honest", "user-agent").unwrap();
+    assert!(honest.starts_with("Mozilla/5.0 (compatible; perceo/"), "{honest}");
+    assert_eq!(server.header_of("/honest", "sec-ch-ua"), None);
+    assert_eq!(server.header_of("/honest", "sec-fetch-mode"), None);
+
+    // Chrome: its user agent and the headers Chrome sends with a navigation.
+    fetch(UserAgent::Chrome, "/chrome", ResourceKind::Document).await;
+    let chrome = server.header_of("/chrome", "user-agent").unwrap();
+    assert!(
+        chrome.contains("Chrome/143.0.0.0 Safari/537.36") && !chrome.contains("perceo"),
+        "{chrome}"
+    );
+    assert!(server
+        .header_of("/chrome", "sec-ch-ua")
+        .unwrap()
+        .contains("\"Chromium\";v=\"143\""));
+    assert_eq!(
+        server.header_of("/chrome", "sec-ch-ua-platform").as_deref(),
+        Some("\"Windows\"")
+    );
+    assert_eq!(
+        server.header_of("/chrome", "sec-fetch-mode").as_deref(),
+        Some("navigate")
+    );
+    assert_eq!(
+        server.header_of("/chrome", "sec-fetch-dest").as_deref(),
+        Some("document")
+    );
+    assert_eq!(
+        server.header_of("/chrome", "upgrade-insecure-requests").as_deref(),
+        Some("1")
+    );
+
+    // A stylesheet is not a navigation: client hints only.
+    fetch(UserAgent::Chrome, "/chrome.css", ResourceKind::Stylesheet).await;
+    assert!(server.header_of("/chrome.css", "sec-ch-ua").is_some());
+    assert_eq!(server.header_of("/chrome.css", "sec-fetch-mode"), None);
+    assert_eq!(server.header_of("/chrome.css", "upgrade-insecure-requests"), None);
+
+    // A literal string is sent as given, alone.
+    fetch(UserAgent::parse("probe/1"), "/custom", ResourceKind::Document).await;
+    assert_eq!(server.header_of("/custom", "user-agent").as_deref(), Some("probe/1"));
+    assert_eq!(server.header_of("/custom", "sec-ch-ua"), None);
+
+    assert_eq!(UserAgent::parse("honest"), UserAgent::Honest);
+    assert_eq!(UserAgent::parse("chrome"), UserAgent::Chrome);
 }
 
 #[tokio::test]

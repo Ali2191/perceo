@@ -33,7 +33,7 @@ mod hash;
 pub mod policy;
 pub mod trackers;
 
-pub use client::{Client, ClientConfig, RequestOutcome, RequestRecord, Response, Transferred};
+pub use client::{Client, ClientConfig, RequestOutcome, RequestRecord, Response, Transferred, UserAgent};
 pub use connect::Proxy;
 pub use error::NetError;
 pub use policy::{BlockReason, Decision, ResourceKind, ResourcePolicy};

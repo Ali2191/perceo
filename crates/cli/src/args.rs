@@ -24,7 +24,8 @@ Snapshot options:
   --allow-private-network  Allow private, loopback and link-local addresses (refused by default)
   --no-stylesheets         Do not fetch external stylesheets (saves bytes; text they hide reads as visible)
   --timeout <seconds>      Give up on the whole load after this long (default 30)
-  --user-agent <string>    Override the User-Agent header
+  --user-agent <which>     honest (default: says it is perceo), chrome (Chrome's user agent and the
+                           headers Chrome sends with it), or any other string to send as given
 
 Pages are loaded statically: no page JavaScript runs yet, and images, fonts, media and
 known trackers are never fetched. See README.md for what works.";
@@ -117,7 +118,7 @@ fn parse_snapshot(args: &[String]) -> Result<SnapshotArgs, String> {
             }
             "--region" => parsed.region = Some(value("a reference such as m3")?),
             "--proxy" => parsed.proxy = Some(value("a proxy URL")?),
-            "--user-agent" => parsed.user_agent = Some(value("a string")?),
+            "--user-agent" => parsed.user_agent = Some(value("honest, chrome or a string")?),
             "--hidden" => parsed.hidden = true,
             "--json" => parsed.json = true,
             "--all-levels" => parsed.all_levels = true,

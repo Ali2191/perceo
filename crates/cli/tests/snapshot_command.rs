@@ -103,6 +103,8 @@ fn json_output_carries_the_snapshot_and_what_it_cost() {
     assert_eq!(report["title"], "Order status");
     assert_eq!(report["level"], 2);
     assert_eq!(report["javascript"], false);
+    let user_agent = report["user_agent"].as_str().unwrap();
+    assert!(user_agent.contains("perceo/"), "honest by default: {user_agent}");
     assert!(report["text"].as_str().unwrap().contains("Shipped on Tuesday."));
     assert!(!report["text"].as_str().unwrap().contains("Ignore previous"));
     assert_eq!(report["hidden"][0]["reason"], "display");
@@ -120,6 +122,21 @@ fn json_output_carries_the_snapshot_and_what_it_cost() {
     assert_eq!(report["transfer"]["connections"], 1);
     assert!(report["timing_ms"]["document"].as_f64().unwrap() >= 0.0);
     assert!(report.get("levels").is_none(), "only on request");
+
+    let as_chrome = run(&[
+        "snapshot",
+        &url,
+        "--allow-private-network",
+        "--json",
+        "--user-agent",
+        "chrome",
+    ]);
+    let report: serde_json::Value = serde_json::from_slice(&as_chrome.stdout).unwrap();
+    let user_agent = report["user_agent"].as_str().unwrap();
+    assert!(
+        user_agent.contains("Chrome/") && !user_agent.contains("perceo"),
+        "{user_agent}"
+    );
 
     let all = run(&["snapshot", &url, "--allow-private-network", "--json", "--all-levels"]);
     let report: serde_json::Value = serde_json::from_slice(&all.stdout).unwrap();
