@@ -13,8 +13,14 @@ dependencies = [
 name = "ab-cli"
 version = "0.0.1"
 dependencies = [
+ "ab-dom",
  "ab-js",
+ "ab-net",
+ "ab-runtime",
+ "ab-snapshot",
  "mimalloc",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -89,6 +95,15 @@ dependencies = [
 [[package]]
 name = "ab-runtime"
 version = "0.0.1"
+dependencies = [
+ "ab-css",
+ "ab-dom",
+ "ab-html",
+ "ab-net",
+ "ab-snapshot",
+ "thiserror",
+ "tokio",
+]
 
 [[package]]
 name = "ab-snapshot"

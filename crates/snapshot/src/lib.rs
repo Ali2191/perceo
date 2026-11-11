@@ -167,7 +167,7 @@ pub fn snapshot(document: &Document, visibility: &dyn Visibility, url: &str, opt
         }
         Level::Text => text_blocks(&page, &mut out),
     }
-    if options.show_hidden {
+    if options.show_hidden && !hidden.is_empty() {
         hidden_section(&hidden, &mut out);
     }
 

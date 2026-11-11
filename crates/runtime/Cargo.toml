@@ -10,3 +10,14 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+ab-css = { workspace = true }
+ab-dom = { workspace = true }
+ab-html = { workspace = true }
+ab-net = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+
+[dev-dependencies]
+ab-snapshot = { workspace = true }
