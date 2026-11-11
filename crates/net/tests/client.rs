@@ -318,19 +318,33 @@ async fn private_addresses_are_refused_unless_allowed() {
     );
     assert_eq!(server.connections.load(Ordering::SeqCst), 0);
 
-    // A public page that redirects to a private address is stopped at the redirect.
-    let redirector =
-        TestServer::start(|_| respond(302, &[("location", "http://169.254.169.254/latest/meta-data/")], "")).await;
-    let hasty = local_client(|config| config.connect_timeout = Duration::from_millis(300));
-    let outcome = hasty.fetch(&redirector.url("/"), ResourceKind::Document).await;
-    assert!(
-        outcome.is_err(),
-        "allowed, but nothing answers there; a strict client never dials:"
-    );
+    // Every hop of a redirect goes through the same dial-time check. With
+    // private addresses allowed the hop is followed (so the redirect does
+    // reach the connector); without, it is refused. The target is a second
+    // loopback server: a link-local target such as a cloud metadata address
+    // answers on some hosts (GitHub's runners) and not on others.
+    let target_port = server.port;
+    let redirector = TestServer::start(move |_| {
+        respond(
+            302,
+            &[("location", &format!("http://localhost:{target_port}/secret"))],
+            "",
+        )
+    })
+    .await;
+    let permissive = local_client(|_| {});
+    let followed = permissive
+        .fetch(&redirector.url("/"), ResourceKind::Document)
+        .await
+        .unwrap();
+    assert_eq!((followed.status, followed.body.as_slice()), (200, &b"internal"[..]));
+    let connections_so_far = server.connections.load(Ordering::SeqCst);
     let strict = Client::new(ClientConfig::default()).unwrap();
     let outcome = strict.fetch(&redirector.url("/"), ResourceKind::Document).await;
     assert!(matches!(outcome, Err(NetError::PrivateAddress { .. })), "{outcome:?}");
-    let strict = Client::new(ClientConfig::default()).unwrap();
+    assert_eq!(server.connections.load(Ordering::SeqCst), connections_so_far);
+
+    // The cloud metadata address is refused without being dialled.
     let metadata = Url::parse("http://169.254.169.254/latest/meta-data/").unwrap();
     assert!(matches!(
         strict.fetch(&metadata, ResourceKind::Fetch).await,
