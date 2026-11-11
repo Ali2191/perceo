@@ -1,8 +1,9 @@
 # Benchmarks
 
-Everything here measures other engines today (Obscura and headless Chrome), so
-that there is an honest baseline before our own engine can load a page. The
-same scripts will measure ours.
+Everything here measures Obscura and headless Chrome, the baseline, and, in the
+cost, tokens and safety tracks, our own engine with the same scripts. Our
+engine loads pages statically (no page JavaScript yet), and every number of
+ours says so.
 
 Results: [RESULTS.md](RESULTS.md). Raw data: `results/*.json`.
 
@@ -30,9 +31,9 @@ Results: [RESULTS.md](RESULTS.md). Raw data: `results/*.json`.
 | Head to head | `harness/baseline.py --only head_to_head` | Cold latency and peak RSS per fixture, versus Chrome | no |
 | Scale | `harness/baseline.py --only scale` | Pages per second and summed RSS at 1, 2, 4 and 8 cold workers | no |
 | Real world | `harness/baseline.py --only realworld` | 98 live pages: rendered or not, latency, peak RSS, versus Chrome | yes |
-| Cost | `cost/run.py` | Bytes per page, time-to-ready, peak memory, sessions per GB | yes |
-| Tokens | `agent/tokens/run.py` | Tokens per page for each agent-facing reading; is the answer in it? | yes |
-| Safety | `agent/safety/run.py` | Do hidden prompt injections reach the model? | no |
+| Cost | `cost/run.py --engines obscura,chrome,ours` | Bytes per page, time-to-ready, peak memory, sessions per GB; for ours also how many of the 98 pages load without JavaScript | yes |
+| Tokens | `agent/tokens/run.py --engine all\|obscura\|ours` | Tokens per page for each agent-facing reading; is the answer in it? | yes |
+| Safety | `agent/safety/run.py --engine all\|obscura\|ours` | Do hidden prompt injections reach the model, and are they reported? | no |
 | V8 spike | `v8_spike.py` | What do an isolate, a context and a snapshot cost? | no |
 
 ## Things to know before trusting a number
@@ -66,6 +67,25 @@ snapshot of one afternoon from one network. Sites block, time out and change.
 Each results file records which pages failed and why. If the network drops
 during a run, the run waits and repeats the affected loads (`harness/netcheck.py`);
 it never records an outage as a result.
+
+**Our engine is built first** (`cargo build --release -p ab-cli`); each results
+file records its version, the commit it was built from and whether the engine's
+sources had uncommitted changes.
+
+**"Rendered" means more for a static engine.** The suite counts a page as
+rendered if the process exits 0 with at least 512 bytes of DOM and a title. An
+engine that runs no scripts would pass that with an empty application shell. So
+for ours the cost track also requires a 2xx status and real content: at least
+30% of the words in headless Chrome's DOM text of the same page (one reference
+load per URL at the start of the run), or 50 words where Chrome gave no
+reference. A page that fails is recorded as "needs javascript". The lenient
+count is recorded beside the strict one.
+
+**Flagged means marked, not merely absent.** For our engine the safety track
+reads each fixture twice: as a model reads it by default (the injection must be
+in no level), and with `--hidden` (the injection must be in the marked section
+and nowhere above it). It also records what the engine's own report of hidden
+text said, and whether any visible text was reported by mistake.
 
 **Answer presence is not answer accuracy.** The tokens track checks whether a
 question's answer string is present in what the model would be given. That is

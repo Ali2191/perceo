@@ -3,6 +3,34 @@
 Problem, root cause, fix, how to spot it next time. Newest first. General
 tool and OS lessons live in `~/.claude/LESSONS.md`.
 
+- **The first trial against live pages failed on MDN, docs.rs, PyPI, crates.io and doc.rust-lang.org with
+  `cannot connect ...: 2a04:4e42:600::347: No route to host (os error 65)`, while Wikipedia loaded.**
+  Root cause: this network has no IPv6 route. The connector took "the first four" addresses the resolver
+  returned and tried them in order; for hosts behind Fastly and CloudFront the answer leads with four or
+  more IPv6 addresses, so IPv4 was never tried. Every test used loopback or a literal address, so nothing
+  caught it. Fix: `dial_order` in `crates/net/src/connect.rs` alternates the two families, starting with
+  the resolver's first choice (test: `both_address_families_get_a_turn`). Spot it: failures by host, not by
+  page, with an IPv6 address in the message; `curl -4` works and `curl -6` does not. (2026-11-11, S2)
+
+- **`cargo test -p ab-html` took 293 s on one test: 50,000 nested `<div>`s (250 KB of input).**
+  Root cause: html5ever's tree builder checks "is there a `p` in button scope" and the like by walking the
+  stack of open elements, and it has no depth limit, so nesting depth n costs n^2/2 element-name lookups
+  (1.25 billion here). Browsers cap the tree at 512 levels; html5ever leaves that to the embedder. It is a
+  denial of service by a quarter megabyte of markup. Fix, in `crates/html`: the sink counts name lookups
+  and the driver feeds input in 4 KB pieces, stopping (and marking the page truncated) past a budget of
+  20 million plus 32 per input byte; nodes deeper than 512 are attached as siblings. Same input: 4 s in a
+  debug build. Spot it: parse time that grows with the square of nesting depth; time
+  `"<div>".repeat(n)` for n = 5,000 and 10,000. (2026-11-11, S2)
+
+- **The first build of `crates/css` failed with 60 errors: `no ParserInput in the root`, `Parser takes 1
+  lifetime argument`, `ParseError takes 0 lifetime arguments`.**
+  Root cause: the code was written from memory of cssparser 0.3x (`ParserInput`, `Parser<'i, 't>`,
+  `ParseError<'i, E>`). cssparser 0.38 (the version selectors 0.42 needs) has `Parser::new(&str)`, one
+  lifetime, and errors without lifetimes or payloads. The selectors traits had been read from the
+  installed source first and compiled at once; cssparser had not. Fix: read
+  `~/.cargo/registry/src/*/cssparser-0.38.0/src/parser.rs` and adapt. Spot it: before writing against any
+  crate, grep its installed source for the three or four types the code will name. (2026-11-11, S2)
+
 - **`cargo test -p ab-js` crashed in about one run in three (exit 138, SIGBUS, or a libc++ "vector[] index
   out of bounds" abort); it passed every time when run alone or with `--test-threads=1`.**
   Root cause: V8 keeps one read-only heap per process, laid out by the snapshot the live isolates came
