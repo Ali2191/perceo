@@ -57,7 +57,7 @@ pub struct ClientConfig {
 impl Default for ClientConfig {
     fn default() -> Self {
         Self {
-            user_agent: format!("Mozilla/5.0 (compatible; agent-browser/{})", env!("CARGO_PKG_VERSION")),
+            user_agent: format!("Mozilla/5.0 (compatible; perceo/{})", env!("CARGO_PKG_VERSION")),
             accept_language: String::from("en-US,en;q=0.9"),
             policy: ResourcePolicy::default(),
             connect_timeout: Duration::from_secs(10),

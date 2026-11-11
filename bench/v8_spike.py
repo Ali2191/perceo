@@ -30,7 +30,7 @@ EXAMPLE = REPO_DIR / "target" / "release" / "examples" / "v8_spike"
 
 def build(feature_args: list[str]) -> None:
     """Builds the spike example in release mode with the given feature flags."""
-    command = ["cargo", "build", "--quiet", "--release", "-p", "ab-js", "--example", "v8_spike", *feature_args]
+    command = ["cargo", "build", "--quiet", "--release", "-p", "perceo-js", "--example", "v8_spike", *feature_args]
     subprocess.run(command, cwd=REPO_DIR, check=True)
 
 

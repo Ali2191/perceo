@@ -68,7 +68,7 @@ Each results file records which pages failed and why. If the network drops
 during a run, the run waits and repeats the affected loads (`harness/netcheck.py`);
 it never records an outage as a result.
 
-**Our engine is built first** (`cargo build --release -p ab-cli`); each results
+**Our engine is built first** (`cargo build --release -p perceo-cli`); each results
 file records its version, the commit it was built from and whether the engine's
 sources had uncommitted changes.
 

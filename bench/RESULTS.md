@@ -13,6 +13,11 @@ runs scripts.
 How to read this file: every number comes from a JSON file in `results/`,
 named in each section. Methods and caveats are in [README.md](README.md).
 
+The engine is called **Perceo** since 2026-11-11 (binary `perceo`). Until then
+its working name was agent-browser: results files written before the rename
+describe our build under the key `agent_browser`, later ones under `perceo`,
+and the commands in section 9 were run as `agent-browser snapshot ...`.
+
 ## Targets and where the baseline stands
 
 Targets for v0.1, as set on 2026-11-10 after this baseline was measured
@@ -59,7 +64,7 @@ same day and network.
 | Suite | obscura-benchmark `2d7bc30` (2026-10-04), unmodified |
 | Rust / Python | rustc 1.95.0 / Python 3.14.4 |
 | V8 (ours) | 15.2.124.1 through the `v8` crate 152.2.0, prebuilt |
-| Ours (section 9) | `agent-browser` 0.0.1, release build of the engine sources at commit `98bf222`. No page JavaScript. User agent `Mozilla/5.0 (compatible; agent-browser/0.0.1)` |
+| Ours (section 9) | 0.0.1, release build of the engine sources at commit `98bf222`, when the binary was still called `agent-browser`. No page JavaScript. User agent as sent in that run: `Mozilla/5.0 (compatible; agent-browser/0.0.1)` |
 
 Every figure below is a median of 5 unless stated.
 
@@ -338,7 +343,7 @@ What this says:
 
 ## 9. Our engine, static load (2026-11-11)
 
-`agent-browser snapshot <url> --level 0|1|2`: fetch the document and its
+`perceo snapshot <url> --level 0|1|2`: fetch the document and its
 stylesheets, parse, work out what is visible from the styles, print the action
 map. **No page JavaScript runs and no script is fetched.** There is no layout
 either, so visibility is decided from computed styles alone

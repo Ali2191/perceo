@@ -1,5 +1,5 @@
 [package]
-name = "ab-bench-timev"
+name = "perceo-bench-timev"
 description = "GNU `time -v` stand-in that reports peak resident set size on macOS and Linux"
 version.workspace = true
 edition.workspace = true

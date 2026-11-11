@@ -3,10 +3,10 @@
 
 use std::sync::{Arc, Mutex};
 
-use ab_css::{HiddenReason, Visibility};
-use ab_net::{Client, ClientConfig, NetError, Url};
-use ab_runtime::{block_on, load, LoadError, LoadOptions};
-use ab_snapshot::{snapshot, Level, Options};
+use perceo_css::{HiddenReason, Visibility};
+use perceo_net::{Client, ClientConfig, NetError, Url};
+use perceo_runtime::{block_on, load, LoadError, LoadOptions};
+use perceo_snapshot::{snapshot, Level, Options};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 
@@ -152,7 +152,7 @@ fn a_page_load_fetches_the_document_and_its_stylesheets_and_nothing_else() {
         let blocked: Vec<String> = client
             .records()
             .iter()
-            .filter(|record| matches!(record.outcome, ab_net::RequestOutcome::Blocked(_)))
+            .filter(|record| matches!(record.outcome, perceo_net::RequestOutcome::Blocked(_)))
             .map(|record| record.url.clone())
             .collect();
         assert_eq!(blocked, ["https://www.google-analytics.com/tracker.css"]);

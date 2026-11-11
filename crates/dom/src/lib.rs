@@ -15,7 +15,7 @@
 //! What this crate does not do yet: general attribute and text mutation (only
 //! what an HTML parser needs: appending to a text node and adding missing
 //! attributes), mutation records, or reclaiming the space of detached nodes
-//! before the page ends. Parsing lives in `ab-html`.
+//! before the page ends. Parsing lives in `perceo-html`.
 
 use std::collections::HashMap;
 use std::num::NonZeroU32;

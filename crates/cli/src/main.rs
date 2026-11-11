@@ -1,4 +1,4 @@
-//! `agent-browser`: the command-line entry point.
+//! `perceo`: the command-line entry point.
 //!
 //! Two commands do real work: `snapshot` loads a page statically (no page
 //! JavaScript yet) and prints what a model should read, and `eval` runs a
@@ -23,20 +23,20 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Ok(Command::Version) => {
-            let pointers = if ab_js::pointer_compression() {
+            let pointers = if perceo_js::pointer_compression() {
                 "compressed"
             } else {
                 "full"
             };
             println!(
-                "agent-browser {} (V8 {}, {pointers} pointers)",
+                "perceo {} (V8 {}, {pointers} pointers)",
                 env!("CARGO_PKG_VERSION"),
-                ab_js::v8_version()
+                perceo_js::v8_version()
             );
             ExitCode::SUCCESS
         }
         Ok(Command::Eval(script)) => {
-            let outcome = ab_js::Session::new(None).and_then(|mut session| {
+            let outcome = perceo_js::Session::new(None).and_then(|mut session| {
                 let context = session.create_context();
                 session.eval(context, &script)
             });
@@ -46,7 +46,7 @@ fn main() -> ExitCode {
                     ExitCode::SUCCESS
                 }
                 Err(err) => {
-                    eprintln!("agent-browser: {err}");
+                    eprintln!("perceo: {err}");
                     ExitCode::FAILURE
                 }
             }
@@ -56,7 +56,7 @@ fn main() -> ExitCode {
             // A closed pipe (`| head`) is not worth a panic.
             let _ = std::io::Write::write_all(&mut std::io::stdout().lock(), outcome.stdout.as_bytes());
             if let Some(message) = outcome.stderr {
-                eprintln!("agent-browser: {message}");
+                eprintln!("perceo: {message}");
             }
             if outcome.success {
                 ExitCode::SUCCESS
@@ -65,7 +65,7 @@ fn main() -> ExitCode {
             }
         }
         Err(message) => {
-            eprintln!("agent-browser: {message}\n\n{USAGE}");
+            eprintln!("perceo: {message}\n\n{USAGE}");
             ExitCode::from(2)
         }
     }

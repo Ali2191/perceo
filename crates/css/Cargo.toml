@@ -1,5 +1,5 @@
 [package]
-name = "ab-css"
+name = "perceo-css"
 description = "Computed style on demand (Stylo), used only for visibility analysis of snapshot nodes"
 version.workspace = true
 edition.workspace = true
@@ -12,11 +12,11 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-ab-dom = { workspace = true }
+perceo-dom = { workspace = true }
 cssparser = { workspace = true }
 cssparser-color = { workspace = true }
 selectors = { workspace = true }
 precomputed-hash = "0.1"
 
 [dev-dependencies]
-ab-html = { workspace = true }
+perceo-html = { workspace = true }

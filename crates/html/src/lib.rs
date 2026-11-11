@@ -3,7 +3,7 @@
 //! html5ever implements the HTML standard's tokenizer and tree construction
 //! (error recovery, implied tags, the adoption agency, foster parenting). This
 //! crate is the [`TreeSink`](html5ever::tree_builder::TreeSink) it drives, so
-//! a page is parsed into an [`ab_dom::Document`] with no intermediate tree.
+//! a page is parsed into an [`perceo_dom::Document`] with no intermediate tree.
 //!
 //! Decisions that are visible in the resulting tree:
 //!
@@ -31,10 +31,10 @@ mod sink;
 use std::cell::Cell;
 use std::rc::Rc;
 
-use ab_dom::{Document, DomError};
 use html5ever::tendril::TendrilSink;
 use html5ever::tree_builder::TreeBuilderOpts;
 use html5ever::{parse_document, ParseOpts};
+use perceo_dom::{Document, DomError};
 
 pub use encoding::EncodingSource;
 
@@ -134,7 +134,7 @@ pub fn parse_bytes(bytes: &[u8], transport_charset: Option<&str>) -> Result<Pars
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ab_dom::{Namespace, NodeId, NodeKind, QuirksMode};
+    use perceo_dom::{Namespace, NodeId, NodeKind, QuirksMode};
 
     /// The tree as an indented outline: one line per node.
     fn outline(doc: &Document) -> String {

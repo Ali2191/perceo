@@ -155,7 +155,7 @@ make_venv() {
 build_timev() {
   local bench_dir="$1"
   echo "setup: building timev"
-  cargo build --quiet --release --manifest-path "$bench_dir/../Cargo.toml" -p ab-bench-timev
+  cargo build --quiet --release --manifest-path "$bench_dir/../Cargo.toml" -p perceo-bench-timev
 }
 
 main "$@"

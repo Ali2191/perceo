@@ -1,5 +1,5 @@
 [package]
-name = "ab-net"
+name = "perceo-net"
 description = "HTTP client stack: connection pools, TLS, HTTP/2, DNS cache, RFC 9111 cache, single-flight, resource policy"
 version.workspace = true
 edition.workspace = true

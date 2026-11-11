@@ -16,7 +16,7 @@
 //! Rules the output keeps:
 //!
 //! * **Only what a human would see is content.** Text that the
-//!   [`Visibility`](ab_css::Visibility) oracle calls hidden, comments, `alt`
+//!   [`Visibility`](perceo_css::Visibility) oracle calls hidden, comments, `alt`
 //!   text and invisible Unicode are kept out of every level. They are not
 //!   dropped silently: the trust line counts them by reason, and
 //!   [`Options::show_hidden`] prints them in their own section, marked.
@@ -35,8 +35,8 @@
 mod page;
 mod text;
 
-use ab_css::Visibility;
-use ab_dom::{Document, NodeId};
+use perceo_css::Visibility;
+use perceo_dom::{Document, NodeId};
 use url::Url;
 
 use page::{ItemClass, Page};

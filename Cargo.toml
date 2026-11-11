@@ -19,18 +19,18 @@ version = "0.0.1"
 edition = "2021"
 rust-version = "1.85"
 license = "Apache-2.0"
-repository = "https://github.com/Ali2191/agent-browser"
+repository = "https://github.com/Ali2191/perceo"
 publish = false
 
 [workspace.dependencies]
 # Internal crates
-ab-dom = { path = "crates/dom" }
-ab-js = { path = "crates/js" }
-ab-snapshot = { path = "crates/snapshot" }
-ab-net = { path = "crates/net" }
-ab-html = { path = "crates/html" }
-ab-css = { path = "crates/css" }
-ab-runtime = { path = "crates/runtime" }
+perceo-dom = { path = "crates/dom" }
+perceo-js = { path = "crates/js" }
+perceo-snapshot = { path = "crates/snapshot" }
+perceo-net = { path = "crates/net" }
+perceo-html = { path = "crates/html" }
+perceo-css = { path = "crates/css" }
+perceo-runtime = { path = "crates/runtime" }
 
 # External crates: exact pins where an upgrade changes behaviour or ABI.
 brotli-decompressor = "6"

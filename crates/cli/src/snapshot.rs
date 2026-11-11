@@ -1,17 +1,17 @@
-//! `agent-browser snapshot <url>`: load a page statically and print its Action Map.
+//! `perceo snapshot <url>`: load a page statically and print its Action Map.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ab_net::{Client, ClientConfig, Proxy, RequestOutcome, RequestRecord, Url};
-use ab_runtime::{LoadOptions, Page};
-use ab_snapshot::{resolve_reference, Level, Options, Snapshot};
+use perceo_net::{Client, ClientConfig, Proxy, RequestOutcome, RequestRecord, Url};
+use perceo_runtime::{LoadOptions, Page};
+use perceo_snapshot::{resolve_reference, Level, Options, Snapshot};
 use serde_json::{json, Value};
 
 use crate::args::SnapshotArgs;
 
 /// The environment variable that supplies the proxy when `--proxy` is not given.
-const PROXY_VARIABLE: &str = "AGENT_BROWSER_PROXY";
+const PROXY_VARIABLE: &str = "PERCEO_PROXY";
 
 /// What a run produced: text for stdout, and whether it succeeded.
 pub(crate) struct Outcome {
@@ -70,7 +70,7 @@ pub(crate) fn run(args: &SnapshotArgs) -> Outcome {
         Ok(config) => config,
         Err(message) => return failure(message),
     };
-    match ab_runtime::block_on(load_and_render(args, url, config)) {
+    match perceo_runtime::block_on(load_and_render(args, url, config)) {
         Ok(outcome) => outcome,
         Err(err) => failure(format!("cannot start the I/O runtime: {err}")),
     }
@@ -87,7 +87,7 @@ async fn load_and_render(args: &SnapshotArgs, url: Url, config: ClientConfig) ->
         ..LoadOptions::default()
     };
     let limit = Duration::from_secs(args.timeout_seconds);
-    let page = match tokio::time::timeout(limit, ab_runtime::load(&client, &url, &options)).await {
+    let page = match tokio::time::timeout(limit, perceo_runtime::load(&client, &url, &options)).await {
         Ok(Ok(page)) => page,
         Ok(Err(err)) => return failed(args, &url, Some(&client), err.to_string(), started),
         Err(_) => {
@@ -109,7 +109,7 @@ async fn load_and_render(args: &SnapshotArgs, url: Url, config: ClientConfig) ->
         }
     };
     let take = |level: Level| {
-        ab_snapshot::snapshot(
+        perceo_snapshot::snapshot(
             &page.document,
             &page.style,
             page.url.as_str(),

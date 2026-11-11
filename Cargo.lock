@@ -3,32 +3,32 @@
 version = 4
 
 [[package]]
-name = "ab-bench-timev"
+name = "perceo-bench-timev"
 version = "0.0.1"
 dependencies = [
  "libc",
 ]
 
 [[package]]
-name = "ab-cli"
+name = "perceo-cli"
 version = "0.0.1"
 dependencies = [
- "ab-dom",
- "ab-js",
- "ab-net",
- "ab-runtime",
- "ab-snapshot",
+ "perceo-dom",
+ "perceo-js",
+ "perceo-net",
+ "perceo-runtime",
+ "perceo-snapshot",
  "mimalloc",
  "serde_json",
  "tokio",
 ]
 
 [[package]]
-name = "ab-css"
+name = "perceo-css"
 version = "0.0.1"
 dependencies = [
- "ab-dom",
- "ab-html",
+ "perceo-dom",
+ "perceo-html",
  "cssparser",
  "cssparser-color",
  "precomputed-hash",
@@ -36,24 +36,24 @@ dependencies = [
 ]
 
 [[package]]
-name = "ab-dom"
+name = "perceo-dom"
 version = "0.0.1"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
-name = "ab-html"
+name = "perceo-html"
 version = "0.0.1"
 dependencies = [
- "ab-dom",
+ "perceo-dom",
  "encoding_rs",
  "html5ever",
  "thiserror",
 ]
 
 [[package]]
-name = "ab-js"
+name = "perceo-js"
 version = "0.0.1"
 dependencies = [
  "libc",
@@ -65,11 +65,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "ab-layout"
+name = "perceo-layout"
 version = "0.0.1"
 
 [[package]]
-name = "ab-net"
+name = "perceo-net"
 version = "0.0.1"
 dependencies = [
  "brotli",
@@ -93,30 +93,30 @@ dependencies = [
 ]
 
 [[package]]
-name = "ab-runtime"
+name = "perceo-runtime"
 version = "0.0.1"
 dependencies = [
- "ab-css",
- "ab-dom",
- "ab-html",
- "ab-net",
- "ab-snapshot",
+ "perceo-css",
+ "perceo-dom",
+ "perceo-html",
+ "perceo-net",
+ "perceo-snapshot",
  "thiserror",
  "tokio",
 ]
 
 [[package]]
-name = "ab-snapshot"
+name = "perceo-snapshot"
 version = "0.0.1"
 dependencies = [
- "ab-css",
- "ab-dom",
- "ab-html",
+ "perceo-css",
+ "perceo-dom",
+ "perceo-html",
  "url",
 ]
 
 [[package]]
-name = "ab-webidl-codegen"
+name = "perceo-webidl-codegen"
 version = "0.0.1"
 
 [[package]]

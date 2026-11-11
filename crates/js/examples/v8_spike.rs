@@ -6,8 +6,8 @@
 //! numbers; `bench/v8_spike.py` does that and repeats every section.
 //!
 //! ```text
-//! cargo run --release -p ab-js --example v8_spike -- timing
-//! cargo run --release -p ab-js --example v8_spike -- memory-cold
+//! cargo run --release -p perceo-js --example v8_spike -- timing
+//! cargo run --release -p perceo-js --example v8_spike -- memory-cold
 //! ```
 //!
 //! The bootstrap script is a stand-in for DOM bindings: it defines 300 classes
@@ -19,7 +19,7 @@
 use std::hint::black_box;
 use std::time::Instant;
 
-use ab_js::{Session, SessionPool, Snapshot};
+use perceo_js::{Session, SessionPool, Snapshot};
 use serde::Serialize;
 
 #[global_allocator]
@@ -95,7 +95,7 @@ fn time_each<T>(n: usize, mut f: impl FnMut() -> T) -> Vec<f64> {
         .collect()
 }
 
-fn probe(session: &mut Session, context: ab_js::ContextId) {
+fn probe(session: &mut Session, context: perceo_js::ContextId) {
     let value = session
         .eval(context, PROBE)
         .expect("the probe runs in a bootstrapped context");
@@ -136,7 +136,7 @@ struct Timing {
 
 fn timing() -> Timing {
     let start = Instant::now();
-    ab_js::initialize();
+    perceo_js::initialize();
     let v8_initialize = start.elapsed().as_secs_f64() * 1e6;
 
     // Phase 1: sessions from V8's built-in snapshot only. V8 allows one
@@ -336,7 +336,7 @@ struct MemoryReport {
 /// Creates `MEMORY_SESSIONS` ready sessions (one bootstrapped context each)
 /// and reports what one of them costs.
 fn memory_sessions(from_snapshot: bool) -> MemoryReport {
-    ab_js::initialize();
+    perceo_js::initialize();
     let snapshot = from_snapshot.then(|| Snapshot::build(BOOTSTRAP).expect("valid bootstrap"));
     // One throw-away session first: V8 allocates process-wide tables on first use.
     drop(make_ready_session(snapshot));
@@ -378,7 +378,7 @@ fn make_ready_session(snapshot: Option<Snapshot>) -> Session {
 
 /// Adds `MEMORY_CONTEXTS` contexts to one snapshot session and reports what one costs.
 fn memory_contexts() -> MemoryReport {
-    ab_js::initialize();
+    perceo_js::initialize();
     let snapshot = Snapshot::build(BOOTSTRAP).expect("valid bootstrap");
     let mut session = Session::new(Some(snapshot)).expect("no other session is alive");
     let first = session.create_context();
@@ -417,8 +417,8 @@ struct Report<T: Serialize> {
 fn print_report<T: Serialize>(section: &str, result: T) {
     let report = Report {
         section: section.to_owned(),
-        v8_version: ab_js::v8_version(),
-        pointer_compression: ab_js::pointer_compression(),
+        v8_version: perceo_js::v8_version(),
+        pointer_compression: perceo_js::pointer_compression(),
         result,
     };
     println!("{}", serde_json::to_string_pretty(&report).expect("reports serialize"));

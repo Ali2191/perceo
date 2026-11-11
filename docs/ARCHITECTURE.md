@@ -90,11 +90,11 @@ V8's default platform (one worker per core). Whether shards do better with
 does not change any interface.
 
 **V8 must be initialised before shard threads exist** (**built**,
-`ab_js::initialize`). On x86-64 with memory protection keys, V8 guards internal
+`perceo_js::initialize`). On x86-64 with memory protection keys, V8 guards internal
 tables with a key that a thread inherits only at creation; a thread created
 earlier faults the first time it runs JavaScript. So start-up order is fixed:
 `main` initialises V8, then spawns shards. Test binaries, whose harness creates
-threads first, use `ab_js::initialize_for_tests`.
+threads first, use `perceo_js::initialize_for_tests`.
 
 **Processes.** One process per group of shards (default: all cores of the
 machine in one process; larger machines split into groups of 4 to 8). A crash
@@ -112,7 +112,7 @@ process      ── V8 platform, startup snapshot bytes, shared caches
              └ wrappers            JS objects for the nodes scripts touched
 ```
 
-**Session = isolate** (**built**, `ab_js::Session`). An isolate is V8's unit of
+**Session = isolate** (**built**, `perceo_js::Session`). An isolate is V8's unit of
 memory isolation: separate heap, separate garbage collector. One agent session
 gets one, so one agent's pages cannot reach another's objects, and a runaway
 page can be killed (heap limit, termination) without touching its neighbours.
@@ -139,7 +139,7 @@ global scope. Same-session frames share the isolate's heap and compiled code
 but not their globals. A context created in a snapshot isolate starts with the
 bootstrap state already in place.
 
-**Page = arena** (**built**, `ab_dom::Document`). A document is three vectors
+**Page = arena** (**built**, `perceo_dom::Document`). A document is three vectors
 and a string buffer. Navigation drops the `Document`: four deallocations free
 the whole page. Nothing is reference counted and no node is freed on its own;
 detached nodes stay in the arena until the page ends (acceptable for pages that
@@ -159,7 +159,7 @@ Target: a cold page costs at most 15 MB, measured the way the baseline is
 
 | Part | Budget | Basis |
 |------|--------|-------|
-| A cold process that runs a one-line script: binary, V8 start-up, one isolate, one plain context | 10.8 MB | **measured**: peak RSS of `agent-browser eval "1+1"`, release build, same with and without pointer compression; 9.2 ms wall clock |
+| A cold process that runs a one-line script: binary, V8 start-up, one isolate, one plain context | 10.8 MB | **measured**: peak RSS of `perceo eval "1+1"`, release build, same with and without pointer compression; 9.2 ms wall clock |
 | Bindings in the context (from the snapshot) | 0.3 to 0.8 MB | **measured** on a synthetic stand-in, see below |
 | Page JavaScript heap | 2 to 4 MB | estimate; to be measured on the obstacle course in session 3 |
 | DOM arena | 0.1 to 0.5 MB | **built**: 32 B per node, 12 B per attribute, plus text bytes |
@@ -516,7 +516,7 @@ these properties for a snapshot node (inline `style` attributes and `<style>`
 elements are always available without a request).
 
 **What is built instead of Stylo and Taffy.** The snapshot layer asks one
-question through one trait (`ab_css::Visibility`: is the text of this element
+question through one trait (`perceo_css::Visibility`: is the text of this element
 hidden, and why), so the engine behind it can be replaced. Today that engine
 is `StaticStyle`: Servo's `selectors` and `cssparser` for parsing and
 matching, media queries answered for a 1280 x 720 screen, and a cascade over
@@ -655,7 +655,7 @@ sharpen it in six places.
    the first-class production target. Until upstream publishes one, Linux arm64
    needs V8 built from source in CI (slow, cacheable) or runs without it at
    about 1.6x the session memory. The feature is therefore opt-in
-   (`ab-js/pointer-compression`) for now.
+   (`perceo-js/pointer-compression`) for now.
 
 4. **Two headline targets were set against Obscura's published numbers, which
    came from a slower machine.** On this Mac, Obscura already beat the original
@@ -675,7 +675,7 @@ sharpen it in six places.
    isolate exists. Breaking it is not reported: with three threads building
    snapshots and creating sessions, the test binary crashed in 80 of 80 runs
    (an out-of-bounds read of the read-only page table inside `Isolate::New`).
-   `ab-js` now enforces the rule (`JsError::SessionsAlive`,
+   `perceo-js` now enforces the rule (`JsError::SessionsAlive`,
    `JsError::SnapshotMismatch`; 0 crashes in 150 runs). For the product this
    means the snapshot is produced at build time and embedded in the binary, and
    upgrading it means starting a new process: both were the plan anyway.
@@ -685,14 +685,14 @@ sharpen it in six places.
 7. **html5ever's tree builder is quadratic in nesting depth.** Its scope
    checks walk the stack of open elements, so 50,000 nested `<div>`s (a quarter
    of a megabyte) took 293 s in a debug build. Browsers cap the tree at 512
-   levels; html5ever does not. `ab-html` now does both: nodes deeper than 512
+   levels; html5ever does not. `perceo-html` now does both: nodes deeper than 512
    become siblings, and parsing has a work budget, past which the rest of the
    input is dropped and the page is marked truncated (4 s for the same input).
 
 8. **Visibility without layout, behind a trait.** v2 puts Stylo and Taffy in
    the trust layer. Session 2 built a stand-in that needs neither (section 10)
    so that the token and safety tracks could be measured on a real engine, and
-   put the question behind `ab_css::Visibility` so the stand-in can be
+   put the question behind `perceo_css::Visibility` so the stand-in can be
    replaced without touching the snapshot code. Its limits are stated there.
 
 9. **Stylesheets are fetched whenever a page links them**, not "only when
@@ -709,7 +709,8 @@ sharpen it in six places.
     a separate fragment. Readers treat `template` as not rendered. Bindings
     will need the real fragment for `.content`.
 
-12. **The engine names itself** (`Mozilla/5.0 (compatible; agent-browser/x.y)`)
+12. **The engine names itself** (`Mozilla/5.0 (compatible; perceo/x.y)`; `agent-browser/x.y`
+    when RESULTS.md section 9 was recorded)
     as section 13 says. Sites that answer only mainstream browsers refuse it;
     RESULTS.md counts how many of the real-world pages did.
 

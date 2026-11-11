@@ -1,5 +1,5 @@
 [package]
-name = "ab-dom"
+name = "perceo-dom"
 description = "Arena DOM: u32 node ids, interned atoms, one allocation set per page"
 version.workspace = true
 edition.workspace = true

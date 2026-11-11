@@ -9,20 +9,20 @@
 
 use std::sync::{PoisonError, RwLock, RwLockReadGuard, RwLockWriteGuard};
 
-use ab_js::{JsError, Session, SessionPool, Snapshot};
+use perceo_js::{JsError, Session, SessionPool, Snapshot};
 
 static PROCESS: RwLock<()> = RwLock::new(());
 
 /// For tests whose sessions all come from V8's built-in snapshot.
 fn plain_sessions() -> RwLockReadGuard<'static, ()> {
     // The harness created this thread before V8 could be started.
-    ab_js::initialize_for_tests();
+    perceo_js::initialize_for_tests();
     PROCESS.read().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// For tests that build snapshots: no other test's sessions exist meanwhile.
 fn whole_process() -> RwLockWriteGuard<'static, ()> {
-    ab_js::initialize_for_tests();
+    perceo_js::initialize_for_tests();
     PROCESS.write().unwrap_or_else(PoisonError::into_inner)
 }
 

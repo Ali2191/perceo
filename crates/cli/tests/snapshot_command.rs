@@ -1,4 +1,4 @@
-//! Runs the built `agent-browser` binary against a page served on loopback.
+//! Runs the built `perceo` binary against a page served on loopback.
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
@@ -43,9 +43,9 @@ fn serve() -> u16 {
 }
 
 fn run(arguments: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_agent-browser"))
+    Command::new(env!("CARGO_BIN_EXE_perceo"))
         .args(arguments)
-        .env_remove("AGENT_BROWSER_PROXY")
+        .env_remove("PERCEO_PROXY")
         .output()
         .expect("the binary runs")
 }
@@ -180,7 +180,7 @@ fn failures_exit_non_zero_with_a_reason() {
 #[test]
 fn help_and_eval_still_work() {
     let help = run(&["--help"]);
-    assert!(text(&help.stdout).contains("agent-browser snapshot <url>"));
+    assert!(text(&help.stdout).contains("perceo snapshot <url>"));
     let eval = run(&["eval", "[1,2,3].map(n => n * n).join(' ')"]);
     assert_eq!(text(&eval.stdout), "1 4 9\n");
 }

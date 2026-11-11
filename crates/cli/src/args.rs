@@ -1,16 +1,16 @@
 //! Command-line parsing. Small enough to do by hand, with errors that say
 //! what was wrong and no dependency to audit.
 
-use ab_snapshot::Level;
+use perceo_snapshot::Level;
 
 pub(crate) const USAGE: &str = "\
-agent-browser: a headless browser for AI agents (early development)
+perceo: a headless browser for AI agents (early development)
 
 Usage:
-  agent-browser snapshot <url> [options]   Load a page and print what a model should read
-  agent-browser eval <script>              Run a script in a fresh V8 context and print its value
-  agent-browser --version                  Print the version and the V8 version
-  agent-browser --help                     Print this help
+  perceo snapshot <url> [options]   Load a page and print what a model should read
+  perceo eval <script>              Run a script in a fresh V8 context and print its value
+  perceo --version                  Print the version and the V8 version
+  perceo --help                     Print this help
 
 Snapshot options:
   --level 0|1|2            0 landmarks; 1 landmarks and interactive elements (default); 2 text
@@ -20,7 +20,7 @@ Snapshot options:
   --json                   Print one JSON object: the snapshot, counts, bytes, timings, requests
   --all-levels             With --json: also include the text of all three levels (one fetch)
   --proxy <url>            Send everything through this HTTP proxy (http://[user:pass@]host:port);
-                           or set AGENT_BROWSER_PROXY, which keeps credentials out of the process list
+                           or set PERCEO_PROXY, which keeps credentials out of the process list
   --allow-private-network  Allow private, loopback and link-local addresses (refused by default)
   --no-stylesheets         Do not fetch external stylesheets (saves bytes; text they hide reads as visible)
   --timeout <seconds>      Give up on the whole load after this long (default 30)

@@ -1,5 +1,5 @@
 [package]
-name = "ab-snapshot"
+name = "perceo-snapshot"
 description = "Action Map: the token-efficient page representation handed to the model"
 version.workspace = true
 edition.workspace = true
@@ -12,9 +12,9 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-ab-css = { workspace = true }
-ab-dom = { workspace = true }
+perceo-css = { workspace = true }
+perceo-dom = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]
-ab-html = { workspace = true }
+perceo-html = { workspace = true }

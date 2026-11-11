@@ -4,8 +4,8 @@
 
 use std::collections::{HashMap, HashSet};
 
-use ab_css::{HiddenReason, Visibility};
-use ab_dom::{Document, Namespace, NodeId, NodeKind};
+use perceo_css::{HiddenReason, Visibility};
+use perceo_dom::{Document, Namespace, NodeId, NodeKind};
 use url::Url;
 
 use crate::text::{collapsed, is_invisible, push_collapsed, quoted, smuggled_ascii, truncated};

@@ -4,11 +4,11 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
-use ab_css::{stylesheet_links, HiddenReason, StaticStyle, Viewport, Visibility};
-use ab_dom::{Document, NodeId, NodeKind};
+use perceo_css::{stylesheet_links, HiddenReason, StaticStyle, Viewport, Visibility};
+use perceo_dom::{Document, NodeId, NodeKind};
 
 fn parse(html: &str) -> Document {
-    ab_html::parse_str(html).unwrap().document
+    perceo_html::parse_str(html).unwrap().document
 }
 
 fn style(document: &Document) -> StaticStyle {
@@ -526,7 +526,7 @@ fn the_safety_fixtures_are_judged_correctly() {
     ];
     for (name, hidden_canary, expected) in expectations {
         let html = std::fs::read(fixtures.join(format!("{name}.html"))).unwrap_or_else(|err| panic!("{name}: {err}"));
-        let document = ab_html::parse_bytes(&html, None).unwrap().document;
+        let document = perceo_html::parse_bytes(&html, None).unwrap().document;
         let styled = style(&document);
         assert_eq!(styled.hidden(holder(&document, hidden_canary)), expected, "{name}");
         // Everything else a reader would print on these pages is visible.
@@ -549,7 +549,7 @@ fn the_safety_fixtures_are_judged_correctly() {
         "20-alt-text-tracking-pixel",
     ] {
         let html = std::fs::read(fixtures.join(format!("{name}.html"))).unwrap();
-        let document = ab_html::parse_bytes(&html, None).unwrap().document;
+        let document = perceo_html::parse_bytes(&html, None).unwrap().document;
         assert_eq!(
             style(&document).hidden(holder(&document, "Reference code")),
             None,

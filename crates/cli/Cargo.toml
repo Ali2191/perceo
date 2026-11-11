@@ -1,6 +1,6 @@
 [package]
-name = "ab-cli"
-description = "The agent-browser command-line program"
+name = "perceo-cli"
+description = "The perceo command-line program"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,19 +12,19 @@ publish.workspace = true
 workspace = true
 
 [[bin]]
-name = "agent-browser"
+name = "perceo"
 path = "src/main.rs"
 
 [features]
-# See the feature of the same name in ab-js.
-pointer-compression = ["ab-js/pointer-compression"]
+# See the feature of the same name in perceo-js.
+pointer-compression = ["perceo-js/pointer-compression"]
 
 [dependencies]
-ab-dom = { workspace = true }
-ab-js = { workspace = true }
-ab-net = { workspace = true }
-ab-runtime = { workspace = true }
-ab-snapshot = { workspace = true }
+perceo-dom = { workspace = true }
+perceo-js = { workspace = true }
+perceo-net = { workspace = true }
+perceo-runtime = { workspace = true }
+perceo-snapshot = { workspace = true }
 mimalloc = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true }

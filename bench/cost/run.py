@@ -21,7 +21,7 @@ times per engine (default 5); per-URL medians come first, corpus statistics are
 taken over them.
 
 Our engine (`ours`) loads pages statically: it runs no page JavaScript and does
-not fetch scripts. What is timed is `agent-browser snapshot --level 2`: process
+not fetch scripts. What is timed is `perceo snapshot --level 2`: process
 start to the printed snapshot. The suite's rule would count a page that is an
 empty shell until its scripts run, so for `ours` a load counts as rendered only
 if, in addition, the server answered 2xx and the snapshot has real content:
@@ -184,7 +184,7 @@ DEFAULT_ENGINES = ("obscura", "chrome")
 def judge_ours(
     returncode: Optional[int], timed_out: bool, stdout: str, reference_words: Optional[int]
 ) -> dict[str, Any]:
-    """Applies the static-load rule to one `agent-browser snapshot --json` run.
+    """Applies the static-load rule to one `perceo snapshot --json` run.
 
     Returns `ok`, `why` (empty when ok), `suite_rule_ok` (the lenient count) and
     the fields read from the report.
@@ -538,7 +538,7 @@ def main() -> int:
         pages: list[dict[str, Any]] = [{"url": url, "samples": {engine: [] for engine in engines}} for url in sites]
         outages = 0
         if "ours" in engines:
-            document["agent_browser"] = ours_info()
+            document["perceo"] = ours_info()
             document["method"]["static_rule"] = {
                 "min_share_of_chrome_reference_words": MIN_SHARE_OF_REFERENCE_WORDS,
                 "min_words_without_reference": MIN_WORDS_WITHOUT_REFERENCE,

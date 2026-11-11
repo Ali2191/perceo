@@ -1,7 +1,7 @@
 //! Text handling shared by every level: cleaning what came out of the DOM,
 //! quoting names, element references, and the token estimate.
 
-use ab_dom::{Document, NodeId};
+use perceo_dom::{Document, NodeId};
 
 /// Characters that take no space on screen. They are dropped from everything
 /// the model reads: a human never sees them, and they are used to split

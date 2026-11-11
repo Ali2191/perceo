@@ -1,5 +1,5 @@
 [package]
-name = "ab-js"
+name = "perceo-js"
 description = "V8 embedding: platform, startup snapshot, isolate pool, contexts"
 version.workspace = true
 edition.workspace = true

@@ -19,7 +19,7 @@ CACHE_DIR = BENCH_DIR / ".cache"
 RESULTS_DIR = BENCH_DIR / "results"
 SUITE_DIR = CACHE_DIR / "obscura-benchmark"
 TIMEV_BIN = REPO_DIR / "target" / "release" / "timev"
-OURS_BIN = REPO_DIR / "target" / "release" / "agent-browser"
+OURS_BIN = REPO_DIR / "target" / "release" / "perceo"
 
 OBSCURA_VARIANTS = ("no-render", "default")
 
@@ -65,9 +65,9 @@ def chrome_bin() -> Path:
 
 
 def ours_bin() -> Path:
-    """Path of our own engine's release binary (`cargo build --release -p ab-cli`)."""
+    """Path of our own engine's release binary (`cargo build --release -p perceo-cli`)."""
     if not (OURS_BIN.is_file() and os.access(OURS_BIN, os.X_OK)):
-        raise SetupError(f"agent-browser not found at {OURS_BIN}; run: cargo build --release -p ab-cli")
+        raise SetupError(f"perceo not found at {OURS_BIN}; run: cargo build --release -p perceo-cli")
     return OURS_BIN
 
 

@@ -1,5 +1,5 @@
 [package]
-name = "ab-layout"
+name = "perceo-layout"
 description = "Geometry on demand (Taffy), used only for visibility analysis of snapshot nodes"
 version.workspace = true
 edition.workspace = true

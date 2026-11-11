@@ -22,7 +22,7 @@ tool and OS lessons live in `~/.claude/LESSONS.md`.
   the resolver's first choice (test: `both_address_families_get_a_turn`). Spot it: failures by host, not by
   page, with an IPv6 address in the message; `curl -4` works and `curl -6` does not. (2026-11-11, S2)
 
-- **`cargo test -p ab-html` took 293 s on one test: 50,000 nested `<div>`s (250 KB of input).**
+- **`cargo test -p perceo-html` took 293 s on one test: 50,000 nested `<div>`s (250 KB of input).**
   Root cause: html5ever's tree builder checks "is there a `p` in button scope" and the like by walking the
   stack of open elements, and it has no depth limit, so nesting depth n costs n^2/2 element-name lookups
   (1.25 billion here). Browsers cap the tree at 512 levels; html5ever leaves that to the embedder. It is a
@@ -41,7 +41,7 @@ tool and OS lessons live in `~/.claude/LESSONS.md`.
   `~/.cargo/registry/src/*/cssparser-0.38.0/src/parser.rs` and adapt. Spot it: before writing against any
   crate, grep its installed source for the three or four types the code will name. (2026-11-11, S2)
 
-- **`cargo test -p ab-js` crashed in about one run in three (exit 138, SIGBUS, or a libc++ "vector[] index
+- **`cargo test -p perceo-js` crashed in about one run in three (exit 138, SIGBUS, or a libc++ "vector[] index
   out of bounds" abort); it passed every time when run alone or with `--test-threads=1`.**
   Root cause: V8 keeps one read-only heap per process, laid out by the snapshot the live isolates came
   from. Tests on parallel threads built different snapshots and created isolates from them at the same
@@ -73,7 +73,7 @@ tool and OS lessons live in `~/.claude/LESSONS.md`.
 - **`cargo test` would crash on some Linux machines the first time a test ran JavaScript.**
   Root cause: V8 protects parts of its memory with a CPU feature (memory protection keys) that a thread
   only inherits if it was created after `V8::initialize`. A test harness creates its threads first.
-  Fix: tests call `ab_js::initialize_for_tests()`, which starts V8 without that protection; production
-  code must call `ab_js::initialize()` on the main thread before spawning shard threads. Not reproduced
+  Fix: tests call `perceo_js::initialize_for_tests()`, which starts V8 without that protection; production
+  code must call `perceo_js::initialize()` on the main thread before spawning shard threads. Not reproduced
   here (Apple Silicon has no such keys); the rule comes from the v8 crate's documentation. Spot it:
   `SIGSEGV` with `si_code == SEGV_PKUERR` on x86-64 Linux only. (2026-11-10, S1)

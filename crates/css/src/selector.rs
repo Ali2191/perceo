@@ -6,8 +6,8 @@
 use std::fmt;
 use std::ptr::NonNull;
 
-use ab_dom::{Document, Namespace, NodeId, NodeKind, QuirksMode};
 use cssparser::{serialize_identifier, ParseError, Parser, ToCss};
+use perceo_dom::{Document, Namespace, NodeId, NodeKind, QuirksMode};
 use precomputed_hash::PrecomputedHash;
 use selectors::attr::{AttrSelectorOperation, CaseSensitivity, NamespaceConstraint};
 use selectors::bloom::BloomFilter;
@@ -558,7 +558,7 @@ mod tests {
     use super::*;
 
     fn page() -> Document {
-        ab_html::parse_str(
+        perceo_html::parse_str(
             r#"<!doctype html><html><body>
             <nav id="top" class="bar main"><a href="/a">A</a><a>no href</a><span>s</span></nav>
             <main><p class="lead">one</p><p>two</p><p lang="en-GB" data-x="AbC">three</p>
@@ -677,7 +677,9 @@ mod tests {
 
     #[test]
     fn quirks_mode_matches_classes_and_ids_case_insensitively() {
-        let document = ab_html::parse_str("<p class='Lead' id='Intro'>x</p>").unwrap().document;
+        let document = perceo_html::parse_str("<p class='Lead' id='Intro'>x</p>")
+            .unwrap()
+            .document;
         assert_eq!(document.quirks_mode(), QuirksMode::Quirks);
         assert_eq!(select(&document, ".lead#intro"), ["p:x"]);
     }

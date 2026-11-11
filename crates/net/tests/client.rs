@@ -7,13 +7,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ab_net::{BlockReason, CertificateDer, Client, ClientConfig, NetError, Proxy, RequestOutcome, ResourceKind, Url};
 use bytes::Bytes;
 use http_body_util::Full;
 use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper::{Request, Response};
 use hyper_util::rt::{TokioExecutor, TokioIo};
+use perceo_net::{
+    BlockReason, CertificateDer, Client, ClientConfig, NetError, Proxy, RequestOutcome, ResourceKind, Url,
+};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
@@ -143,7 +145,7 @@ async fn bodies_are_decoded_whatever_the_server_chose() {
         Some("gzip, deflate, br, zstd")
     );
     let user_agent = server.header_of("/gzip", "user-agent").unwrap();
-    assert!(user_agent.contains("agent-browser/"), "{user_agent}");
+    assert!(user_agent.contains("perceo/"), "{user_agent}");
     assert!(server.header_of("/gzip", "accept").unwrap().starts_with("text/html"));
 }
 

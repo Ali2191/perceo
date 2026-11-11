@@ -13,9 +13,9 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ab_css::{stylesheet_links, StaticStyle, Viewport};
-use ab_dom::{Document, Namespace, NodeId};
-use ab_net::{Client, NetError, ResourceKind, Url};
+use perceo_css::{stylesheet_links, StaticStyle, Viewport};
+use perceo_dom::{Document, Namespace, NodeId};
+use perceo_net::{Client, NetError, ResourceKind, Url};
 
 /// How a page is loaded.
 #[derive(Debug, Clone)]
@@ -56,7 +56,7 @@ pub enum LoadError {
     },
     /// The document outgrew the DOM's limits.
     #[error(transparent)]
-    Html(#[from] ab_html::HtmlError),
+    Html(#[from] perceo_html::HtmlError),
 }
 
 /// Where the time of a load went, in milliseconds.
@@ -115,7 +115,9 @@ pub async fn load(client: &Arc<Client>, url: &Url, options: &LoadOptions) -> Res
     let started = Instant::now();
     let media_type = response.media_type().unwrap_or_else(|| String::from("text/html"));
     let parsed = match media_type.as_str() {
-        "text/html" | "application/xhtml+xml" => ab_html::parse_bytes(&response.body, response.charset().as_deref())?,
+        "text/html" | "application/xhtml+xml" => {
+            perceo_html::parse_bytes(&response.body, response.charset().as_deref())?
+        }
         // Text that is not HTML is shown as a browser shows it: preformatted.
         other if other.starts_with("text/") || other.ends_with("json") || other.ends_with("xml") => {
             plain_text_page(&response.body, response.charset().as_deref())?
@@ -165,8 +167,8 @@ pub async fn load(client: &Arc<Client>, url: &Url, options: &LoadOptions) -> Res
 }
 
 /// A document that shows `body` as preformatted text.
-fn plain_text_page(body: &[u8], charset: Option<&str>) -> Result<ab_html::Parsed, ab_html::HtmlError> {
-    let (encoding, _) = ab_html::encoding::sniff(body, charset);
+fn plain_text_page(body: &[u8], charset: Option<&str>) -> Result<perceo_html::Parsed, perceo_html::HtmlError> {
+    let (encoding, _) = perceo_html::encoding::sniff(body, charset);
     let (text, _) = encoding.decode_with_bom_removal(body);
     let mut html = String::with_capacity(text.len() + 32);
     html.push_str("<!doctype html><pre>");
@@ -178,7 +180,7 @@ fn plain_text_page(body: &[u8], charset: Option<&str>) -> Result<ab_html::Parsed
         }
     }
     html.push_str("</pre>");
-    ab_html::parse_str(&html)
+    perceo_html::parse_str(&html)
 }
 
 /// The URL relative links resolve against: the first `<base href>`, or the page's own.

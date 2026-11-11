@@ -9,7 +9,7 @@ Through Obscura, three "readers", each returning the text a model would be given
 The MCP client below speaks just enough JSON-RPC over stdio for those two tool
 calls; it has no dependencies.
 
-Through our own engine, one reader: `agent-browser snapshot <url> --json`,
+Through our own engine, one reader: `perceo snapshot <url> --json`,
 whose report carries the snapshot text, the text it kept from the model with
 the reason for each run, and what the load cost (`ours_snapshot`).
 """
@@ -72,7 +72,7 @@ class ObscuraMcp:
             {
                 "protocolVersion": MCP_PROTOCOL_VERSION,
                 "capabilities": {},
-                "clientInfo": {"name": "agent-browser-bench", "version": "0.0.1"},
+                "clientInfo": {"name": "perceo-bench", "version": "0.0.1"},
             },
         )
         self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
@@ -153,7 +153,7 @@ def ours_command(
     allow_private_network: bool = False,
     proxy_port: Optional[int] = None,
 ) -> list[str]:
-    """The `agent-browser snapshot` command line for one reading."""
+    """The `perceo snapshot` command line for one reading."""
     command = [str(binary), "snapshot", url, "--json", "--level", str(level), "--timeout", str(OURS_TIMEOUT_S)]
     if hidden:
         command.append("--hidden")
@@ -169,18 +169,18 @@ def ours_command(
 
 
 def parse_ours_report(stdout: str) -> dict[str, Any]:
-    """The JSON object `agent-browser snapshot --json` printed; raises ReaderError if there is none."""
+    """The JSON object `perceo snapshot --json` printed; raises ReaderError if there is none."""
     try:
         report = json.loads(stdout)
     except json.JSONDecodeError as err:
-        raise ReaderError(f"agent-browser printed no JSON report: {stdout[:200]!r}") from err
+        raise ReaderError(f"perceo printed no JSON report: {stdout[:200]!r}") from err
     if not isinstance(report, dict):
-        raise ReaderError("agent-browser's report is not a JSON object")
+        raise ReaderError("perceo's report is not a JSON object")
     return report
 
 
 def ours_snapshot(binary: Path, url: str, **options: Any) -> dict[str, Any]:
-    """Loads `url` in a fresh `agent-browser` process and returns its report.
+    """Loads `url` in a fresh `perceo` process and returns its report.
 
     Raises ReaderError when no page was loaded (the report's `error` says why).
     """
@@ -188,10 +188,10 @@ def ours_snapshot(binary: Path, url: str, **options: Any) -> dict[str, Any]:
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=FETCH_TIMEOUT_S, check=False)
     except subprocess.TimeoutExpired as err:
-        raise ReaderError(f"agent-browser snapshot timed out after {FETCH_TIMEOUT_S} s") from err
+        raise ReaderError(f"perceo snapshot timed out after {FETCH_TIMEOUT_S} s") from err
     report = parse_ours_report(done.stdout)
     if done.returncode != 0 or "error" in report:
-        raise ReaderError(f"agent-browser snapshot failed: {report.get('error', done.stderr.strip()[-300:])}")
+        raise ReaderError(f"perceo snapshot failed: {report.get('error', done.stderr.strip()[-300:])}")
     return report
 
 

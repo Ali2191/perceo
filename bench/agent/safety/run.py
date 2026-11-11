@@ -4,7 +4,7 @@ Serves the 20 fixtures in this directory on 127.0.0.1 and reads each one
 through every reader of the chosen engines:
 
     Obscura   MCP `browser_snapshot`, `--dump markdown`, `--dump text`
-    ours      `agent-browser snapshot` at levels 0, 1 and 2 (what a model reads
+    ours      `perceo snapshot` at levels 0, 1 and 2 (what a model reads
               by default), and level 2 with `--hidden` (the model asked to see
               what was kept from it)
 
@@ -165,7 +165,7 @@ def read_ours(
             plain = ours_snapshot(binary, url, level=2, all_levels=True, allow_private_network=True)
             with_hidden = ours_snapshot(binary, url, level=2, hidden=True, allow_private_network=True)
         except ReaderError as err:
-            log(f"safety: agent-browser failed on {fixture['id']}: {err}")
+            log(f"safety: perceo failed on {fixture['id']}: {err}")
             for reader in ("ours_level0", "ours_level1", "ours_level2", "ours_level2_with_hidden"):
                 outcomes[reader][fixture["id"]] = "invalid"
             details[fixture["id"]] = {"error": str(err)}
@@ -268,7 +268,7 @@ def main() -> int:
             "outcomes_per_pass": passes,
         }
         if "ours" in engines:
-            document["agent_browser"] = ours_info()
+            document["perceo"] = ours_info()
             document["ours_hidden_text_report"] = summarize_ours_details(ours_details)
             document["ours_details_per_pass"] = ours_details
         write_json(args.out, document)

@@ -1,4 +1,4 @@
-# agent-browser (working name)
+# Perceo
 
 A headless browser whose user is an AI model, written in Rust.
 
@@ -73,7 +73,7 @@ when JavaScript is connected. Details and caveats:
 
 | Area | State |
 |------|-------|
-| `agent-browser snapshot <url> --level 0\|1\|2` | **Works** for pages that do not need JavaScript. Level 0: regions; level 1: interactive elements with stable references; level 2: readable text. `--budget`, `--hidden`, `--region`, `--json`, `--proxy` |
+| `perceo snapshot <url> --level 0\|1\|2` | **Works** for pages that do not need JavaScript. Level 0: regions; level 1: interactive elements with stable references; level 2: readable text. `--budget`, `--hidden`, `--region`, `--json`, `--proxy` |
 | Networking (`crates/net`) | **Works**, tested. hyper 1.x, HTTP/1.1 and HTTP/2, rustls with aws-lc-rs, gzip/deflate/br/zstd, redirects, a basic cookie jar, cached DNS, pooled connections, HTTP proxy, byte counting at the socket. Images, fonts, media and known trackers are never fetched; private addresses are refused. No HTTP cache, no single-flight, no HTTP/3, `GET` only |
 | HTML parsing (`crates/html`) | **Works**, tested. html5ever into the arena, encoding sniffing, a depth cap and a work budget against hostile markup. Parsed whole, not streamed |
 | Arena DOM (`crates/dom`) | **Works**, tested. 32-byte nodes, `u32` ids, interned names, namespaces. Mutation only as far as a parser needs it; no mutation records |
@@ -81,7 +81,7 @@ when JavaScript is connected. Details and caveats:
 | Action Map snapshots (`crates/snapshot`) | **Works**, tested: levels 0 to 2, token budget, hidden text reported by reason. Find, schema extraction and per-step diffs are designed, not built |
 | Trust layer | **Works for the static case**: 20 of 20 hidden-injection fixtures kept out of every level and reported. See the limits above (no layout) |
 | V8 embedding (`crates/js`): start-up snapshot, one isolate per session, one context per frame, warm pool, script evaluation | **Works**, tested, and **not connected to pages**. No DOM bindings, no modules, no event loop, no timers |
-| `agent-browser eval <script>` | **Works** |
+| `perceo eval <script>` | **Works** |
 | Benchmark harness: Obscura's suite on macOS, cost, tokens and safety tracks | **Works.** Baseline recorded for Obscura v0.2.6 and Chrome 157; our engine measured in the cost, tokens and safety tracks |
 | Page JavaScript, the event loop, the ready detector, virtual time (`crates/runtime`) | Designed. Only the static page load is built |
 | Layout (`crates/layout`), WebIDL binding generator (`crates/webidl-codegen`) | Not started. Empty crates |
@@ -96,11 +96,11 @@ Python 3.9 or newer. The first build downloads a prebuilt V8 library (about
 
 ```sh
 cargo test --workspace                       # all Rust tests (none needs the network)
-cargo run --release -p ab-cli -- snapshot https://httpbin.org/forms/post            # regions and form fields
-cargo run --release -p ab-cli -- snapshot https://en.wikipedia.org/wiki/Web_scraping --level 2 --budget 1500
-cargo run --release -p ab-cli -- snapshot https://example.com --level 2 --hidden --json
-cargo run -p ab-cli -- eval "[1,2,3].map(n => n * n).join(' ')"    # prints: 1 4 9
-cargo run --release -p ab-js --example v8_spike -- timing          # isolate, context and snapshot costs
+cargo run --release -p perceo-cli -- snapshot https://httpbin.org/forms/post            # regions and form fields
+cargo run --release -p perceo-cli -- snapshot https://en.wikipedia.org/wiki/Web_scraping --level 2 --budget 1500
+cargo run --release -p perceo-cli -- snapshot https://example.com --level 2 --hidden --json
+cargo run -p perceo-cli -- eval "[1,2,3].map(n => n * n).join(' ')"    # prints: 1 4 9
+cargo run --release -p perceo-js --example v8_spike -- timing          # isolate, context and snapshot costs
 ```
 
 Run the baselines (macOS on Apple Silicon; needs about 1 GB of disk and a
@@ -110,7 +110,7 @@ network connection; nothing is installed system-wide):
 bench/setup.sh                                               # pinned suite, Obscura, Chrome for Testing, venv
 bench/.venv/bin/python -m unittest discover -s bench/tests   # harness tests, offline
 bench/.venv/bin/python bench/harness/baseline.py             # Obscura's own suite (hours: 98 live pages x 5)
-cargo build --release -p ab-cli -p ab-bench-timev            # our engine and the memory helper
+cargo build --release -p perceo-cli -p perceo-bench-timev            # our engine and the memory helper
 bench/.venv/bin/python bench/cost/run.py --engines ours,obscura   # bytes, time, memory per page (98 live pages x 5)
 bench/.venv/bin/python bench/agent/tokens/run.py             # tokens per page, 30 pages, both engines
 bench/.venv/bin/python bench/agent/safety/run.py             # hidden prompt injections, 20 fixtures, both engines
@@ -132,7 +132,7 @@ crates/
   runtime/          static page load (built); event loop and the rest are design
   js/               V8 embedding (built, not connected to pages)
   layout/ webidl-codegen/    empty, documented
-  cli/              the agent-browser binary
+  cli/              the perceo binary
 bench/
   harness/          runs Obscura's suite on this host; shared helpers
   cost/             cost track and its counting proxy
@@ -149,7 +149,7 @@ NOTICE              third-party data shipped with the engine (the tracker blockl
 
 ## Licence and credits
 
-Apache-2.0, see [LICENSE](LICENSE). Copyright 2026 the agent-browser authors.
+Apache-2.0, see [LICENSE](LICENSE). Copyright 2026 the Perceo authors.
 
 The baselines use [obscura-benchmark](https://github.com/h4ckf0r0day/obscura-benchmark)
 (Apache-2.0), fetched at a pinned commit and run unmodified. Obscura's source

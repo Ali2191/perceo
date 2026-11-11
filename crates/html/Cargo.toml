@@ -1,5 +1,5 @@
 [package]
-name = "ab-html"
+name = "perceo-html"
 description = "HTML parsing: html5ever tree builder writing into the arena DOM"
 version.workspace = true
 edition.workspace = true
@@ -12,7 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
-ab-dom = { workspace = true }
+perceo-dom = { workspace = true }
 encoding_rs = { workspace = true }
 html5ever = { workspace = true }
 thiserror = { workspace = true }

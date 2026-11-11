@@ -16,7 +16,7 @@ navigates to the page once and four agent-facing readings are taken from it:
 The two settings matter together: the default is cheap but drops most of a long
 page, the full reading has the content but costs what the page costs.
 
-Ours: a fresh `agent-browser snapshot --json --all-levels` process per reading
+Ours: a fresh `perceo snapshot --json --all-levels` process per reading
 of a page (a static load: no page JavaScript runs), giving:
 
     ours_l0              header + L0: regions and what they hold
@@ -191,7 +191,7 @@ def read_page_ours(url: str) -> tuple[dict[str, Optional[str]], dict[str, Any]]:
         }
         readings["ours_l2_budget_1500"] = ours_snapshot(ours_bin(), url, level=2, budget=OURS_BUDGET)["text"]
     except ReaderError as err:
-        log(f"tokens: agent-browser failed on {url}: {err}")
+        log(f"tokens: perceo failed on {url}: {err}")
     return readings, cost
 
 
@@ -392,7 +392,7 @@ def main() -> int:
         if "obscura" in engines:
             document["mcp_tool_definitions"] = tool_definition_tokens()
         if "ours" in engines:
-            document["agent_browser"] = ours_info()
+            document["perceo"] = ours_info()
         pages = []
         for index, page in enumerate(corpus, start=1):
             log(f"tokens: page {index} of {len(corpus)}: {page['id']}")

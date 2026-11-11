@@ -5,10 +5,10 @@ use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use ab_dom::{Document, DomError, NodeId};
 use html5ever::interface::{ElemName, ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::tendril::StrTendril;
 use html5ever::{ns, Attribute, LocalName, Namespace, QualName};
+use perceo_dom::{Document, DomError, NodeId};
 
 use crate::HtmlError;
 
@@ -33,11 +33,11 @@ impl ElemName for Name {
     }
 }
 
-/// Builds an [`ab_dom::Document`] from tree-builder callbacks.
+/// Builds an [`perceo_dom::Document`] from tree-builder callbacks.
 pub(crate) struct ArenaSink {
     document: RefCell<Document>,
     /// html5ever's atom for each of the document's own atoms that names an
-    /// element, indexed by `ab_dom::Atom::index`. The tree builder asks for
+    /// element, indexed by `perceo_dom::Atom::index`. The tree builder asks for
     /// element names constantly; this answers without hashing a string.
     local_names: RefCell<Vec<Option<LocalName>>>,
     /// The first arena limit hit, if any. A sink method cannot fail, so the
@@ -110,24 +110,24 @@ impl ArenaSink {
     }
 }
 
-fn dom_namespace(ns: &Namespace) -> ab_dom::Namespace {
+fn dom_namespace(ns: &Namespace) -> perceo_dom::Namespace {
     if *ns == ns!(html) {
-        ab_dom::Namespace::Html
+        perceo_dom::Namespace::Html
     } else if *ns == ns!(svg) {
-        ab_dom::Namespace::Svg
+        perceo_dom::Namespace::Svg
     } else if *ns == ns!(mathml) {
-        ab_dom::Namespace::MathMl
+        perceo_dom::Namespace::MathMl
     } else {
-        ab_dom::Namespace::Other
+        perceo_dom::Namespace::Other
     }
 }
 
-fn html5ever_namespace(ns: ab_dom::Namespace) -> Namespace {
+fn html5ever_namespace(ns: perceo_dom::Namespace) -> Namespace {
     match ns {
-        ab_dom::Namespace::Html => ns!(html),
-        ab_dom::Namespace::Svg => ns!(svg),
-        ab_dom::Namespace::MathMl => ns!(mathml),
-        ab_dom::Namespace::Other => ns!(),
+        perceo_dom::Namespace::Html => ns!(html),
+        perceo_dom::Namespace::Svg => ns!(svg),
+        perceo_dom::Namespace::MathMl => ns!(mathml),
+        perceo_dom::Namespace::Other => ns!(),
     }
 }
 
@@ -174,7 +174,7 @@ impl TreeSink for ArenaSink {
             .tag_atom(*target)
             .and_then(|atom| self.local_names.borrow().get(atom.index()).cloned().flatten());
         Name {
-            ns: html5ever_namespace(document.namespace(*target).unwrap_or(ab_dom::Namespace::Other)),
+            ns: html5ever_namespace(document.namespace(*target).unwrap_or(perceo_dom::Namespace::Other)),
             // Only elements are ever asked about; anything else gets the empty name.
             local: local.unwrap_or_default(),
         }
@@ -250,9 +250,9 @@ impl TreeSink for ArenaSink {
 
     fn set_quirks_mode(&self, mode: QuirksMode) {
         self.document.borrow_mut().set_quirks_mode(match mode {
-            QuirksMode::Quirks => ab_dom::QuirksMode::Quirks,
-            QuirksMode::LimitedQuirks => ab_dom::QuirksMode::LimitedQuirks,
-            QuirksMode::NoQuirks => ab_dom::QuirksMode::NoQuirks,
+            QuirksMode::Quirks => perceo_dom::QuirksMode::Quirks,
+            QuirksMode::LimitedQuirks => perceo_dom::QuirksMode::LimitedQuirks,
+            QuirksMode::NoQuirks => perceo_dom::QuirksMode::NoQuirks,
         });
     }
 
