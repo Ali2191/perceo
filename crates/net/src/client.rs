@@ -203,6 +203,13 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Largest set of HTTP/2 response headers accepted, in bytes.
+///
+/// hyper's default is 16 KiB, and a response over the limit fails as a stream
+/// "protocol error". Real sites exceed it (finance.yahoo.com sent 28.6 KB of
+/// headers, mostly a content security policy), so this is Chrome's limit.
+const MAX_RESPONSE_HEADER_BYTES: u32 = 256 * 1024;
+
 impl Client {
     /// Builds a client.
     ///
@@ -223,6 +230,7 @@ impl Client {
         let http = hyper_util::client::legacy::Client::builder(TokioExecutor::new())
             .pool_idle_timeout(Duration::from_secs(90))
             .pool_max_idle_per_host(6)
+            .http2_max_header_list_size(MAX_RESPONSE_HEADER_BYTES)
             .timer(TokioTimer::new())
             .pool_timer(TokioTimer::new())
             .build(Connector { state: Arc::new(state) });

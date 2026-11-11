@@ -3,6 +3,16 @@
 Problem, root cause, fix, how to spot it next time. Newest first. General
 tool and OS lessons live in `~/.claude/LESSONS.md`.
 
+- **finance.yahoo.com failed in all 5 passes of the recorded cost run with
+  `http2 error: stream error detected: unspecific protocol error detected`, while curl with the same
+  user agent got 200 over HTTP/2.**
+  Root cause: the response carries 28.6 KB of headers (a long content security policy) and hyper's HTTP/2
+  client refuses more than 16 KiB by default; h2 reports the oversized header block as a stream protocol
+  error, which says nothing about size. Fix: `MAX_RESPONSE_HEADER_BYTES` (256 KiB, Chrome's limit) in
+  `crates/net/src/client.rs` (test: `response_headers_larger_than_hypers_default_are_accepted`, which
+  fails with the same message without the fix). The recorded run of 2026-11-11 predates the fix. Spot it:
+  a "protocol error" from one host only; measure its headers with `curl -D - -o /dev/null`. (2026-11-11, S2)
+
 - **The first trial against live pages failed on MDN, docs.rs, PyPI, crates.io and doc.rust-lang.org with
   `cannot connect ...: 2a04:4e42:600::347: No route to host (os error 65)`, while Wikipedia loaded.**
   Root cause: this network has no IPv6 route. The connector took "the first four" addresses the resolver

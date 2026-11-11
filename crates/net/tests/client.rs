@@ -388,6 +388,10 @@ async fn oversized_and_exploding_bodies_are_refused() {
     assert!(matches!(outcome, Err(NetError::Decode(_))), "{outcome:?}");
 }
 
+/// Size of the one header `/large-headers` adds on the TLS server: more than
+/// hyper's default limit for a response's headers (16 KiB), as real sites send.
+const LARGE_HEADER_BYTES: usize = 48 * 1024;
+
 /// A TLS server for `localhost` that speaks HTTP/2 or HTTP/1.1, whichever ALPN chose.
 async fn tls_server(offer_h2: bool) -> (u16, CertificateDer<'static>) {
     let certified = rcgen::generate_simple_self_signed(vec![String::from("localhost")]).unwrap();
@@ -419,7 +423,12 @@ async fn tls_server(offer_h2: bool) -> (u16, CertificateDer<'static>) {
                 let is_h2 = tls.get_ref().1.alpn_protocol() == Some(b"h2");
                 let service = service_fn(|request: Request<Incoming>| async move {
                     let body = format!("secure {} {:?}", request.uri().path(), request.version());
-                    Ok::<_, Infallible>(respond(200, &[("content-type", "text/plain")], body))
+                    let policy = "x".repeat(LARGE_HEADER_BYTES);
+                    let mut headers = vec![("content-type", "text/plain")];
+                    if request.uri().path() == "/large-headers" {
+                        headers.push(("content-security-policy", &policy));
+                    }
+                    Ok::<_, Infallible>(respond(200, &headers, body))
                 });
                 if is_h2 {
                     let _ = hyper::server::conn::http2::Builder::new(TokioExecutor::new())
@@ -473,6 +482,20 @@ async fn https_negotiates_http2_and_verifies_the_certificate() {
         client.fetch(&by_address, ResourceKind::Document).await,
         Err(NetError::Tls { .. })
     ));
+}
+
+#[tokio::test]
+async fn response_headers_larger_than_hypers_default_are_accepted() {
+    for offer_h2 in [true, false] {
+        let (port, certificate) = tls_server(offer_h2).await;
+        let client = local_client(|config| config.extra_roots = vec![certificate.clone()]);
+        let url = Url::parse(&format!("https://localhost:{port}/large-headers")).unwrap();
+        let response = client.fetch(&url, ResourceKind::Document).await.unwrap();
+        assert_eq!(response.http2, offer_h2);
+        assert!(response.is_success());
+        let policy = response.headers.get("content-security-policy").unwrap();
+        assert_eq!(policy.len(), LARGE_HEADER_BYTES);
+    }
 }
 
 #[tokio::test]
