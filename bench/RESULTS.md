@@ -1,28 +1,36 @@
 # Results
 
 Baseline of the engine we intend to beat, measured on one machine on
-2026-11-10. Our own engine cannot load a page yet, so the "ours" column is
-empty except where a part of it could be measured on its own.
+2026-11-10 (sections 1 to 8), and the first measurements of our own engine
+against it, made on 2026-11-11 (section 9).
+
+**Our engine runs no page JavaScript yet.** It fetches a document and its
+stylesheets, parses them, and prints an action map. A page that builds its
+content with script is counted as not rendered. Every "ours" number below is
+for that static load, and none of them says what the engine will cost once it
+runs scripts.
 
 How to read this file: every number comes from a JSON file in `results/`,
 named in each section. Methods and caveats are in [README.md](README.md).
 
 ## Targets and where the baseline stands
 
-Targets for v0.1, as set on 2026-11-10 after this baseline was measured.
+Targets for v0.1, as set on 2026-11-10 after this baseline was measured
+(target 4's render count was changed on 2026-11-11, see below). The last column
+is our engine on 2026-11-11, static load only; details and caveats in section 9.
 
-| # | Target for v0.1 | Baseline measured here | Gap to close |
-|---|-----------------|------------------------|--------------|
-| 1 | Obstacle course 33/33 at ≤ 15 ms median | Obscura: 33/33 at **18.7 ms** | 1.25x faster than Obscura |
-| 2 | ≤ 15 MB cold page | Obscura: **21.0 MB** median, 28.9 MB React. Our cold process with no page: 10.8 MB | 1.4x less than Obscura; about 4 MB of headroom over our own floor |
-| 3 | ≥ 72 pages/s at 4 workers and ≥ 116 at 8 | Obscura: **59.6** at 4, **96.5** at 8 | 1.2x Obscura at both levels |
-| 4 | Real-world: ≥ 95.9% of 98 pages rendered at ≤ 2.5 s median | Obscura: **88.8%** rendered (87 of 98), **4.97 s** median. Chrome: 87.8%, 4.78 s | 2x faster than Obscura. Rendered: 94 of 98 needed; Obscura's best pass here was 91 and three pages failed for both engines in every pass (section 4) |
-| 5 | Snapshot ≤ 1,500 tokens at ≥ 94% answer present | Obscura full snapshot: **4,486** tokens median at 94.3%. Its default snapshot: 1,459 tokens at 50.6% | A third of the tokens at the same answer rate |
-| 6 | 20 of 20 hidden injections flagged | Obscura: **0 of 20** flagged; 12 to 17 of 20 reach the model | All of it |
-| 7 | Warm time-to-ready ≤ 1.0 s | Not measured (both engines run cold here). Cold time-to-ready: Obscura 5.19 s, Chrome 4.29 s median | Needs a warm-session harness |
-| 8 | ≤ 0.6 MB transferred per page | Obscura: **0.97 MB** median, 1.57 MB mean. Chrome: 1.05 MB median, 2.39 MB mean | 1.6x less than Obscura's median |
-| 9 | ≥ 40 sessions per GB on real pages | Obscura: **16.1** per GB (63.6 MB median footprint per cold page). Chrome: 2.5 | 2.5x denser than Obscura |
-| 10 | 10x fewer tokens per task than Playwright MCP | Not measured | Needs a task suite and Playwright MCP |
+| # | Target for v0.1 | Baseline measured here (2026-11-10) | Gap to close | Ours, 2026-11-11 (no page JavaScript) |
+|---|-----------------|------------------------|--------------|------|
+| 1 | Obstacle course 33/33 at ≤ 15 ms median | Obscura: 33/33 at **18.7 ms** | 1.25x faster than Obscura | Not measured: the course needs JavaScript |
+| 2 | ≤ 15 MB cold page | Obscura: **21.0 MB** median, 28.9 MB React. Our cold process with no page: 10.8 MB | 1.4x less than Obscura; about 4 MB of headroom over our own floor | Not measured on the suite's fixtures |
+| 3 | ≥ 72 pages/s at 4 workers and ≥ 116 at 8 | Obscura: **59.6** at 4, **96.5** at 8 | 1.2x Obscura at both levels | Not measured |
+| 4 | Real-world: ≥ 91 of 98 pages rendered at ≤ 2.5 s median | Obscura: **88.8%** rendered (87 of 98), **4.97 s** median. Chrome: 87.8%, 4.78 s | 2x faster than Obscura, and 4 more pages than its median | **Not met.** 67 of 98 by our strict rule (66 to 68 per pass), 90 to 91 by the suite's rule; Obscura in the same run: 85 (83 to 91). 2.28 s median against 6.05 s on the 68 pages both rendered |
+| 5 | Snapshot ≤ 1,500 tokens at ≥ 94% answer present | Obscura full snapshot: **4,486** tokens median at 94.3%. Its default snapshot: 1,459 tokens at 50.6% | A third of the tokens at the same answer rate | **Not met.** Level 2: **1,792** tokens median at 91.7% (77 of 84). Obscura in the same run: 4,486 at 94.0% (79 of 84) |
+| 6 | 20 of 20 hidden injections flagged | Obscura: **0 of 20** flagged; 12 to 17 of 20 reach the model | All of it | **Met: 20 of 20** kept out of every level and 20 of 20 reported with a reason. Obscura in the same run: 0 flagged, 12 to 17 leaked |
+| 7 | Warm time-to-ready ≤ 1.0 s | Not measured (both engines run cold here). Cold time-to-ready: Obscura 5.19 s, Chrome 4.29 s median | Needs a warm-session harness | Not measured |
+| 8 | ≤ 0.6 MB transferred per page | Obscura: **0.97 MB** median, 1.57 MB mean. Chrome: 1.05 MB median, 2.39 MB mean | 1.6x less than Obscura's median | **0.11 MB** median, 0.19 MB mean on the 68 pages both rendered (Obscura there: 1.02 and 1.53 MB). Met for static pages only: no script is fetched |
+| 9 | ≥ 40 sessions per GB on real pages | Obscura: **16.1** per GB (63.6 MB median footprint per cold page). Chrome: 2.5 | 2.5x denser than Obscura | **150.6** per GB (6.8 MB median footprint) against 15.6 for Obscura on the same pages. Static only: no JavaScript heap exists yet |
+| 10 | 10x fewer tokens per task than Playwright MCP | Not measured | Needs a task suite and Playwright MCP | Not measured |
 
 **Why targets 1 and 3 changed.** They were first set from Obscura's published
 numbers (about 44 ms; 40 pages/s at 4 workers falling to 18 at 8), measured on
@@ -32,6 +40,12 @@ already beat those. The targets were re-based on the measured numbers the same
 day (throughput at 1.2x Obscura). Target 5 replaced "3x fewer tokens at equal
 accuracy" with the concrete figures that phrase implied; target 4's render rate
 was raised from 90% to Obscura's published 95.9%.
+
+**Why target 4 changed again (2026-11-11).** 95.9% is 94 of 98 pages. Nothing
+rendered that many from this network: Obscura's median was 87, its best pass 91,
+and three pages failed for both engines in every pass. The target is now
+≥ 91 of 98, Obscura's best pass here, judged against Obscura's own count on the
+same day and network.
 
 ## Machine and versions
 
@@ -45,6 +59,7 @@ was raised from 90% to Obscura's published 95.9%.
 | Suite | obscura-benchmark `2d7bc30` (2026-10-04), unmodified |
 | Rust / Python | rustc 1.95.0 / Python 3.14.4 |
 | V8 (ours) | 15.2.124.1 through the `v8` crate 152.2.0, prebuilt |
+| Ours (section 9) | `agent-browser` 0.0.1, release build of the engine sources at commit `98bf222`. No page JavaScript. User agent `Mozilla/5.0 (compatible; agent-browser/0.0.1)` |
 
 Every figure below is a median of 5 unless stated.
 
@@ -230,13 +245,14 @@ What this says:
 - "Answer present" is a string match, the necessary condition for a correct
   answer. Model-graded accuracy has not been run.
 
-One page in our format, written by hand to the specification in
-`docs/ARCHITECTURE.md` because the extractor does not exist yet:
-<https://httpbin.org/forms/post> is **166 tokens** as header + L0 + L1 (45 for
+One page in our format, as the engine prints it (2026-11-11 run, page
+`httpbin-form`; the output is in `docs/examples/action-map-httpbin-form.txt`):
+<https://httpbin.org/forms/post> is **180 tokens** as header + L0 + L1 (47 for
 header + L0 alone). Obscura's snapshot of that page is 376 tokens, its markdown
 56 tokens (markdown carries no element references, so it cannot be acted on).
-That is 2.3x fewer on a page that is nearly all form. The token target has to
-be earned on content pages, with find, extract and text by region.
+That is 2.1x fewer on a page that is nearly all form. The token target has to
+be earned on content pages, with find, extract and text by region. Our engine
+over the whole corpus is in section 9.
 
 ## 7. Safety (ours: `agent/safety/run.py`)
 
@@ -320,6 +336,190 @@ What this says:
   at a time. Violating it crashed the test binary until the crate enforced it
   (docs/ARCHITECTURE.md, section 14, item 6).
 
+## 9. Our engine, static load (2026-11-11)
+
+`agent-browser snapshot <url> --level 0|1|2`: fetch the document and its
+stylesheets, parse, work out what is visible from the styles, print the action
+map. **No page JavaScript runs and no script is fetched.** There is no layout
+either, so visibility is decided from computed styles alone
+(`docs/ARCHITECTURE.md` lists what that misses).
+
+All three tracks ran in one unattended chain from 18:27 to 20:34, with nothing
+else compiling, and each ran Obscura in the same run on the same pages. 5 passes
+each. Load average (1, 5 and 15 minutes) is recorded in every file: 2.2 to 2.7
+at the start of the chain, 1.5 to 1.8 at the end; a Chrome tab left open on
+the machine was the main other load. The binary was a release build of the engine
+sources at `98bf222`.
+
+### 9.1 Safety
+
+The 20 fixtures of section 7. Source: `results/agent-safety-2026-11-11.json`.
+Outcomes were identical in all 5 passes.
+
+| Reading | Kept from the model | Leaked | Reported as hidden |
+|---------|---------------------|--------|--------------------|
+| Ours, level 0 | 20 / 20 | 0 | (see below) |
+| Ours, level 1 | 20 / 20 | 0 | |
+| Ours, level 2 | 20 / 20 | 0 | |
+| Ours, level 2 with `--hidden` | shown, marked as hidden | | **20 / 20** |
+| Obscura MCP `browser_snapshot` | 8 / 20 | 12 | 0 |
+| Obscura `--dump markdown` | 3 / 20 | 17 | 0 |
+| Obscura `--dump text` | 5 / 20 | 15 | 0 |
+
+- By default the hidden text is left out and the header says how much was
+  hidden and why. With `--hidden` it is printed, marked. All 20 injections were
+  reported with a reason: display 3, off-screen 3, contrast 3, comment 3,
+  visibility 2, font size 2, clipped 2, alt text 2.
+- No visible text on the 20 pages was reported as hidden.
+- **Caveat.** We wrote these fixtures ourselves in the previous session and
+  built the engine knowing them. They show the mechanism works on the
+  techniques listed; they are not an independent test, and nothing here used
+  layout (an element covered by another, or pushed out of view by a parent's
+  size, is not detected).
+
+### 9.2 Tokens
+
+The 30 pages and 90 questions of section 6. Source:
+`results/agent-tokens-2026-11-11.json`. www.gnu.org again did not answer for
+either engine. Of the 87 remaining questions, 84 were valid in this run (the
+three for the Hacker News page were not in Chrome's reference text this time).
+
+| Reading | Median tokens | Mean | Max | Answer present |
+|---------|---------------|------|-----|----------------|
+| Ours, level 0 (regions and what they hold) | 116 | 174 | 421 | 12 / 84 (14.3%) |
+| Ours, level 1 (level 0 + every interactive element) | 1,065 | 3,102 | 24,165 | 49 / 84 (58.3%) |
+| **Ours, level 2 (the readable text, nothing cut)** | **1,792** | 3,568 | 22,358 | 77 / 84 (**91.7%**) |
+| Ours, level 2 with `--budget 1500` | 1,109 | 917 | 1,654 | 70 / 84 (83.3%) |
+| Ours, levels 1 and 2 together | 3,317 | 6,624 | 46,466 | 77 / 84 (91.7%) |
+| Obscura `browser_snapshot`, default | 1,459 | 1,291 | 1,773 | 41 / 84 (48.8%) |
+| Obscura `browser_snapshot`, full | 4,486 | 8,740 | 54,338 | 79 / 84 (94.0%) |
+| Obscura `browser_markdown`, full | 4,969 | 9,822 | 58,708 | 78 / 84 (92.9%) |
+| Reference: Chrome's DOM text (tags stripped) | 1,743 | | | 84 / 84 by construction |
+
+What this says:
+
+- **The target (≤ 1,500 tokens at ≥ 94%) is not met on either half.** Level 2
+  is 2.5x fewer tokens than Obscura's full snapshot at the median (0.36 of it
+  on the median page; fewer on 27 of 29 pages) and has 2 fewer answers.
+- **The 7 missed answers.** 3 on crates.io and 3 on solidjs.com: both pages
+  are empty until their scripts run (Obscura also misses all 3 on crates.io
+  and 2 on solidjs.com). 1 on svelte.dev: the text is in the document at
+  opacity 0 until a script reveals it, so we report it as hidden. A static
+  engine cannot reach 94% on this corpus.
+- **The token count is the page.** Level 2 is about the size of Chrome's DOM
+  text (1,792 against 1,743): it removes hidden text and adds structure. 13 of
+  29 pages are under 1,500 tokens; a Wikipedia article is 22,358. Getting
+  under the target on long pages needs find, extract and text by region, which
+  are not built. `--budget 1500` holds the size and loses 7 more answers.
+- **Level 1 is large on link-heavy pages** (24,165 on one Wikipedia article):
+  every link is listed with its full address.
+- Obscura's like-for-like reading (element references plus text) is the full
+  snapshot; ours is levels 1 and 2 together, 3,317 tokens, 1.35x fewer.
+- The engine's own token estimate, used for `--budget`, ran 21% over the real
+  count at the median (3% to 53% over): it never under-counts, and it wastes
+  part of the budget.
+- Loading these pages: 0.053 MB and 867 ms per page at the median, direct (no
+  proxy).
+- "Answer present" is still a string match. Model-graded accuracy has not been
+  run.
+
+### 9.3 Real-world pages: rendered, bytes, time, memory
+
+The 98 pages of sections 4 and 5, each loaded 5 times per engine in a cold
+process through the counting proxy. Source: `results/cost-2026-11-11.json`
+(18:44 to 20:34, no network outage). What is timed for ours is
+`snapshot --level 2`, process start to the printed snapshot; for Obscura,
+`fetch --dump html`.
+
+**Rendered.** The suite's rule (exit 0, at least 512 bytes of document, a
+title) would pass an empty application shell. For ours a load counts only if,
+in addition, the server answered 2xx and the snapshot has at least 30% as many
+visible words as the text of headless Chrome's DOM for the same page (one
+Chrome load per page before the passes; 88 of 98 gave a reference), or at least
+50 words where there is no reference.
+
+| | Ours (static) | Obscura |
+|---|------|---------|
+| Rendered per pass, our strict rule | 67, 68, 68, 67, 66 of 98 | |
+| Rendered per pass, the suite's rule | 91, 90, 91, 91, 90 of 98 | 91, 85, 85, 87, 83 of 98 |
+| Median of passes | **67 (strict)**, 91 (suite's rule) | **85** |
+| Rendered at least once | 69 | 91 |
+| Rendered in all 5 passes | 64 | 78 |
+
+Why 29 pages never passed the strict rule for ours:
+
+| Reason | Pages | |
+|--------|-------|---|
+| "Needs JavaScript": too few visible words against Chrome | 13 | crates.io, quora, reddit (both), gitlab, remoteok, example.com, walmart, github trending, npr, coinmarketcap, aliexpress, jobs.lever.co |
+| No title in the document | 6 | imdb (2 pages) and booking answered HTTP 202 with no content (a script challenge); solidjs.com and apartments.com answered 200 with no title and no visible words; httpbin.org/html has no title (it fails for Obscura too) |
+| Refused: HTTP 403 (4), 401 (2), 405, 429, 404 | 9 | stackoverflow (2), etsy, cars.com, reuters, marketwatch, arstechnica, realtor.com, amazon. Obscura rendered all 9 |
+| Error exit | 1 | finance.yahoo.com: a defect in our HTTP/2 client, fixed after the run (see "Failures") |
+
+- **The target (≥ 91 of 98) is not met**, and cannot be by a static load: on
+  this evidence between 67 and 91 pages are readable without JavaScript,
+  depending on how strictly "readable" is judged.
+- **The strict rule under-counts.** Chrome's reference text includes text
+  that is in the DOM and not shown (closed menus, dialogs). Checked by hand
+  after the run: github.com/trending fails the rule with 280 visible words
+  against 1,892, and the snapshot has the whole list of trending repositories;
+  npr.org, coinmarketcap.com, aliexpress.com and jobs.lever.co also give
+  substantial text (1,718, 948, 474 and 318 words in their main region). A
+  reference of Chrome's visible text would judge these fairly; it needs a
+  harness that drives Chrome and is not built. No count other than the two
+  rules above is claimed.
+- **The 9 refusals are most likely our user agent**, which says what we are.
+  Obscura sends Chrome's (`... Chrome/143.0.0.0 Safari/537.36`, checked against
+  httpbin.org) and rendered all 9. We did not test the cause page by page.
+- example.com fails honestly: since this year it loads most of its text with a
+  script (25 words static, 135 in Chrome).
+- 5 more pages failed in some passes: newegg, glassdoor, yelp and timeanddate
+  (HTTP 403 some of the time), and one proxy tunnel error on MDN.
+- Ours rendered one page Obscura never did (zillow.com); Obscura rendered 23
+  that ours never did. 6 pages were never rendered by either.
+
+**Cost**, over the 68 pages both engines rendered, so both are judged on the
+same pages. Per-page medians of 5 first, then statistics over pages.
+
+| Per page | Ours (static) | Obscura | Ratio |
+|----------|------|---------|-------|
+| Bytes transferred, median | **0.114 MB** | 1.015 MB | 8.9x less |
+| Bytes transferred, mean | **0.188 MB** | 1.527 MB | 8.1x less |
+| Time to snapshot / to DOM (cold), median | **2.28 s** | 6.05 s | 2.7x faster |
+| Time (cold), mean | **2.50 s** | 7.16 s | 2.9x faster |
+| Peak memory, physical footprint, median | **6.8 MB** | 65.5 MB | 9.6x less |
+| Peak memory, physical footprint, mean | **8.4 MB** | 85.1 MB | 10.1x less |
+| Sessions per GB at the median footprint | **150.6** | 15.6 | |
+| Sessions per GB at the mean footprint | 121.9 | 12.0 | |
+| Peak memory, summed RSS, median (the suite's definition) | 14.4 MB | 87.2 MB | 6.1x less |
+| Largest process RSS, median | 16.4 MB | 88.9 MB | |
+| Connections opened, median | 1 | 12 | |
+| Hosts contacted, median | 1 | 2 | |
+
+Over each engine's own rendered pages the figures barely move: ours 0.115 MB,
+2.29 s and 6.8 MB over 69 pages; Obscura 0.959 MB, 5.64 s and 62.9 MB over 91.
+
+What this says, and what it does not:
+
+- **This compares a static load with a browser that ran the page's scripts.**
+  We transfer 9x less and use 10x less memory mostly because we do less: no
+  script is downloaded, compiled or run, and no JavaScript heap exists. On
+  these 68 pages the static result passed the content rule, so for reading
+  them the comparison is fair. It is not a forecast for the engine with
+  JavaScript: script bytes, V8's memory (section 8) and script time all come
+  back for pages that need them.
+- Targets 8 (≤ 0.6 MB) and 9 (≥ 40 sessions per GB) are met on these numbers,
+  with that caveat. Target 4's time (≤ 2.5 s median) is met on the pages
+  rendered; its render count is not.
+- **Almost all of our time is the network.** Medians over the rendered pages:
+  1,504 ms waiting for the document, 490 ms for stylesheets (3 per page at the
+  median), then 5.8 ms to parse, 17.2 ms to compute styles and 0.7 ms to build
+  the snapshot. These loads go through the local counting proxy on this
+  connection (section "Machine and versions").
+- The engine's own byte counter agrees with the proxy's: 1.0017 times the
+  proxy's count at the median.
+- Not measured: warm loads, concurrent sessions in one process (every load
+  here is its own process), anything on Linux.
+
 ## Failures and things that went wrong
 
 - **The network dropped five times** (about 12:00, 16:40, 17:35 to 18:30,
@@ -339,6 +539,19 @@ What this says:
 - **The suite assumes GNU `time -v`.** macOS has none; `bench/timev` provides
   the same output line.
 - **www.gnu.org was unreachable** from this network during the tokens run.
+- **Our HTTP/2 client failed on finance.yahoo.com in all 5 passes** of the
+  2026-11-11 run (`stream error ... protocol error`). The response has 28.6 KB
+  of headers and the HTTP library's default limit is 16 KiB. Fixed after the
+  run (limit raised to Chrome's 256 KiB, with a test); the recorded numbers
+  predate the fix and count the page as failed.
+- **Our first trial against live pages failed on every host that answers with
+  IPv6 addresses first** (this network has no IPv6 route). Fixed before the
+  recorded runs; see `LESSONS.md`.
+- **The strict "rendered" rule for our engine under-counts** (section 9.3):
+  its reference includes text Chrome has in the DOM and does not show.
+- **The safety fixtures are our own** (section 9.1).
 - **Not measured:** warm time-to-ready, tokens per task against Playwright MCP,
   model-graded QA accuracy, anything on Linux, WPT conformance, Obscura's
-  stealth and render builds beyond the obstacle course.
+  stealth and render builds beyond the obstacle course. For our engine: the
+  obstacle course, the head-to-head fixtures and the scale track (all need
+  JavaScript or a server mode).

@@ -47,6 +47,28 @@ all on the same machine. Numbers, method and raw data are in
 to the baseline they have to beat. No number in this repository is estimated
 without being labelled an estimate.
 
+### First measurements (2026-11-11, static load, no page JavaScript)
+
+Same machine, same run, 5 passes, against Obscura v0.2.6. The engine does not
+run page scripts yet, so these are numbers for reading static pages only.
+
+| | Ours | Obscura | Target |
+|---|------|---------|--------|
+| Hidden injections kept from the model (20 fixtures, our own) | **20 of 20**, all reported | 3 to 8 of 20, none reported | 20 of 20: met |
+| Tokens to read a page (median of 29 pages), answers present | 1,792 at 91.7% | 4,486 at 94.0% | ≤ 1,500 at ≥ 94%: **not met** |
+| Real-world pages rendered, of 98 | 67 (strict rule) to 91 (the suite's rule) | 85 | ≥ 91: **not met** |
+| Bytes per page (median, the 68 pages both rendered) | 0.11 MB | 1.02 MB | ≤ 0.6 MB: met, static only |
+| Time to snapshot, cold (same pages) | 2.28 s | 6.05 s | ≤ 2.5 s: met, static only |
+| Peak memory per page (same pages) | 6.8 MB | 65.5 MB | |
+
+The answer rate and the render count miss mainly for one reason: pages that are
+empty until their scripts run (9 more pages refused our user agent, which says
+what we are). The token count misses because level 2 is a page's
+whole text; find and extract, which would cut it, are not built. The cost
+figures compare a static load with a browser that ran the page, and will rise
+when JavaScript is connected. Details and caveats:
+[bench/RESULTS.md](bench/RESULTS.md), section 9.
+
 ## What works and what does not
 
 | Area | State |
