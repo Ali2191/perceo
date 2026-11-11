@@ -58,124 +58,124 @@
     "javascript": "none: pages are loaded statically, no page script is fetched or run"
   },
   "summary": {
-    "pages": 5,
-    "pages_with_reference": 5,
-    "questions": 15,
-    "questions_valid": 15,
+    "pages": 30,
+    "pages_with_reference": 29,
+    "questions": 90,
+    "questions_valid": 84,
     "reference": {
-      "dom_tokens_median": 134049,
-      "text_tokens_median": 6919
+      "dom_tokens_median": 36057,
+      "text_tokens_median": 1743
     },
     "readings": {
       "snapshot_default": {
-        "pages_read": 5,
-        "tokens_median": 1549,
-        "tokens_mean": 1601.0,
-        "tokens_min": 1520,
-        "tokens_max": 1767,
-        "tokens_total": 8006,
-        "answers_present": 3,
-        "answers_asked": 15,
-        "answers_present_pct": 20.0
+        "pages_read": 29,
+        "tokens_median": 1459,
+        "tokens_mean": 1291.0,
+        "tokens_min": 21,
+        "tokens_max": 1773,
+        "tokens_total": 37428,
+        "answers_present": 41,
+        "answers_asked": 84,
+        "answers_present_pct": 48.8
       },
       "snapshot_full": {
-        "pages_read": 5,
-        "tokens_median": 14826,
-        "tokens_mean": 21096.0,
-        "tokens_min": 6473,
+        "pages_read": 29,
+        "tokens_median": 4486,
+        "tokens_mean": 8740.0,
+        "tokens_min": 21,
         "tokens_max": 54338,
-        "tokens_total": 105478,
-        "answers_present": 15,
-        "answers_asked": 15,
-        "answers_present_pct": 100.0
+        "tokens_total": 253446,
+        "answers_present": 79,
+        "answers_asked": 84,
+        "answers_present_pct": 94.0
       },
       "markdown_default": {
-        "pages_read": 5,
-        "tokens_median": 1329,
-        "tokens_mean": 1334.0,
-        "tokens_min": 1280,
-        "tokens_max": 1415,
-        "tokens_total": 6669,
-        "answers_present": 0,
-        "answers_asked": 15,
-        "answers_present_pct": 0.0
+        "pages_read": 29,
+        "tokens_median": 1019,
+        "tokens_mean": 1051.0,
+        "tokens_min": 0,
+        "tokens_max": 2415,
+        "tokens_total": 30493,
+        "answers_present": 44,
+        "answers_asked": 84,
+        "answers_present_pct": 52.4
       },
       "markdown_full": {
-        "pages_read": 5,
-        "tokens_median": 15390,
-        "tokens_mean": 23136.0,
-        "tokens_min": 6557,
+        "pages_read": 29,
+        "tokens_median": 4969,
+        "tokens_mean": 9822.0,
+        "tokens_min": 0,
         "tokens_max": 58708,
-        "tokens_total": 115679,
-        "answers_present": 15,
-        "answers_asked": 15,
-        "answers_present_pct": 100.0
+        "tokens_total": 284842,
+        "answers_present": 78,
+        "answers_asked": 84,
+        "answers_present_pct": 92.9
       },
       "ours_l0": {
-        "pages_read": 5,
-        "tokens_median": 383,
-        "tokens_mean": 366.0,
-        "tokens_min": 297,
+        "pages_read": 29,
+        "tokens_median": 116,
+        "tokens_mean": 174.0,
+        "tokens_min": 25,
         "tokens_max": 421,
-        "tokens_total": 1828,
-        "answers_present": 0,
-        "answers_asked": 15,
-        "answers_present_pct": 0.0
+        "tokens_total": 5045.0,
+        "answers_present": 12,
+        "answers_asked": 84,
+        "answers_present_pct": 14.3
       },
       "ours_l1": {
-        "pages_read": 5,
-        "tokens_median": 4913,
-        "tokens_mean": 8536.0,
-        "tokens_min": 2957,
+        "pages_read": 29,
+        "tokens_median": 1065,
+        "tokens_mean": 3102.0,
+        "tokens_min": 28,
         "tokens_max": 24165,
-        "tokens_total": 42679,
-        "answers_present": 12,
-        "answers_asked": 15,
-        "answers_present_pct": 80.0
+        "tokens_total": 89945.0,
+        "answers_present": 49,
+        "answers_asked": 84,
+        "answers_present_pct": 58.3
       },
       "ours_l2": {
-        "pages_read": 5,
-        "tokens_median": 5507,
-        "tokens_mean": 7975.0,
-        "tokens_min": 2237,
+        "pages_read": 29,
+        "tokens_median": 1792,
+        "tokens_mean": 3568.0,
+        "tokens_min": 25,
         "tokens_max": 22358,
-        "tokens_total": 39874,
-        "answers_present": 15,
-        "answers_asked": 15,
-        "answers_present_pct": 100.0
+        "tokens_total": 103483.0,
+        "answers_present": 77,
+        "answers_asked": 84,
+        "answers_present_pct": 91.7
       },
       "ours_l1_and_l2": {
-        "pages_read": 5,
-        "tokens_median": 9971,
-        "tokens_mean": 16455.0,
-        "tokens_min": 5140,
+        "pages_read": 29,
+        "tokens_median": 3317,
+        "tokens_mean": 6624.0,
+        "tokens_min": 31,
         "tokens_max": 46466,
-        "tokens_total": 82275,
-        "answers_present": 15,
-        "answers_asked": 15,
-        "answers_present_pct": 100.0
+        "tokens_total": 192097.0,
+        "answers_present": 77,
+        "answers_asked": 84,
+        "answers_present_pct": 91.7
       },
       "ours_l2_budget_1500": {
-        "pages_read": 5,
-        "tokens_median": 1288,
-        "tokens_mean": 1335.0,
-        "tokens_min": 1237,
-        "tokens_max": 1596,
-        "tokens_total": 6675,
-        "answers_present": 10,
-        "answers_asked": 15,
-        "answers_present_pct": 66.7
+        "pages_read": 29,
+        "tokens_median": 1109,
+        "tokens_mean": 917.0,
+        "tokens_min": 25,
+        "tokens_max": 1654,
+        "tokens_total": 26590.0,
+        "answers_present": 70,
+        "answers_asked": 84,
+        "answers_present_pct": 83.3
       }
     },
     "ours_load": {
-      "pages_loaded": 5,
-      "bytes_per_page_median_mb": 0.084,
-      "bytes_per_page_mean_mb": 0.102,
-      "ms_per_page_median": 917.7,
-      "l2_estimate_over_actual_median": 1.192,
+      "pages_loaded": 29,
+      "bytes_per_page_median_mb": 0.053,
+      "bytes_per_page_mean_mb": 0.075,
+      "ms_per_page_median": 866.6,
+      "l2_estimate_over_actual_median": 1.214,
       "l2_estimate_over_actual_range": [
-        1.155,
-        1.214
+        1.026,
+        1.531
       ]
     }
   },
@@ -1059,6 +1059,4412 @@
         "hidden_runs": 161,
         "l2_estimate_over_actual": 1.155
       }
+    },
+    {
+      "id": "wikipedia-http2",
+      "url": "https://en.wikipedia.org/wiki/HTTP/2",
+      "category": "reference",
+      "reference_ok": true,
+      "reference_dom_tokens": 206650,
+      "reference_text_tokens": 8884,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1543,
+          "chars": 4162,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1543,
+            1543,
+            1543,
+            1543,
+            1543
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 23928,
+          "chars": 71161,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            23928,
+            23928,
+            23928,
+            23928,
+            23928
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1327,
+          "chars": 4033,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1327,
+            1327,
+            1327,
+            1327,
+            1327
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 23379,
+          "chars": 79583,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            23379,
+            23379,
+            23379,
+            23379,
+            23379
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 390,
+          "chars": 1145,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            390,
+            390,
+            390,
+            390,
+            390
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 11338,
+          "chars": 33305,
+          "answers": [
+            true,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            11338,
+            11338,
+            11338,
+            11338,
+            11338
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 9174,
+          "chars": 31995,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            9174,
+            9174,
+            9174,
+            9174,
+            9174
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 20458,
+          "chars": 65123,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            20458,
+            20458,
+            20458,
+            20458,
+            20458
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1376,
+          "chars": 5554,
+          "answers": [
+            true,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1376,
+            1376,
+            1376,
+            1376,
+            1376
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 106054,
+        "ms": 888.2,
+        "hidden_runs": 267,
+        "l2_estimate_over_actual": 1.124
+      }
+    },
+    {
+      "id": "python-asyncio",
+      "url": "https://docs.python.org/3/library/asyncio.html",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 8625,
+      "reference_text_tokens": 1365,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1491,
+          "chars": 4149,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1491,
+            1491,
+            1491,
+            1491,
+            1491
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 2802,
+          "chars": 9289,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2802,
+            2802,
+            2802,
+            2802,
+            2802
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1086,
+          "chars": 4032,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1086,
+            1086,
+            1086,
+            1086,
+            1086
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 2420,
+          "chars": 9021,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2420,
+            2420,
+            2420,
+            2420,
+            2420
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 180,
+          "chars": 519,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            180,
+            180,
+            180,
+            180,
+            180
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 913,
+          "chars": 3000,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            913,
+            913,
+            913,
+            913,
+            913
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 957,
+          "chars": 4037,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            957,
+            957,
+            957,
+            957,
+            957
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 1816,
+          "chars": 6848,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1816,
+            1816,
+            1816,
+            1816,
+            1816
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 957,
+          "chars": 4037,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            957,
+            957,
+            957,
+            957,
+            957
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 19749,
+        "ms": 726.8,
+        "hidden_runs": 13,
+        "l2_estimate_over_actual": 1.28
+      }
+    },
+    {
+      "id": "mdn-html",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 30016,
+      "reference_text_tokens": 2533,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1453,
+          "chars": 4194,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1453,
+            1453,
+            1453,
+            1453,
+            1453
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 9464,
+          "chars": 30934,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            9464,
+            9464,
+            9464,
+            9464,
+            9464
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 762,
+          "chars": 4033,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            762,
+            762,
+            762,
+            762,
+            762
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 10855,
+          "chars": 43307,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            10855,
+            10855,
+            10855,
+            10855,
+            10855
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 299,
+          "chars": 860,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            299,
+            299,
+            299,
+            299,
+            299
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 1810,
+          "chars": 5769,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1810,
+            1810,
+            1810,
+            1810,
+            1810
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 1792,
+          "chars": 8294,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1792,
+            1792,
+            1792,
+            1792,
+            1792
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 3555,
+          "chars": 13882,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            3555,
+            3555,
+            3555,
+            3555,
+            3555
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1240,
+          "chars": 5697,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1240,
+            1240,
+            1240,
+            1240,
+            1240
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 54519,
+        "ms": 789.0,
+        "hidden_runs": 626,
+        "l2_estimate_over_actual": 1.272
+      }
+    },
+    {
+      "id": "mdn-queryselector",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Document/querySelector",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 27700,
+      "reference_text_tokens": 1671,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1459,
+          "chars": 4228,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1459,
+            1459,
+            1459,
+            1459,
+            1459
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 7837,
+          "chars": 27018,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            7837,
+            7837,
+            7837,
+            7837,
+            7837
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 762,
+          "chars": 4033,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            762,
+            762,
+            762,
+            762,
+            762
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 8242,
+          "chars": 35592,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            8242,
+            8242,
+            8242,
+            8242,
+            8242
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 378,
+          "chars": 1131,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            378,
+            378,
+            378,
+            378,
+            378
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 3161,
+          "chars": 10372,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            3161,
+            3161,
+            3161,
+            3161,
+            3161
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 2662,
+          "chars": 10036,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2662,
+            2662,
+            2662,
+            2662,
+            2662
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 5770,
+          "chars": 20193,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            5770,
+            5770,
+            5770,
+            5770,
+            5770
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1043,
+          "chars": 4450,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1043,
+            1043,
+            1043,
+            1043,
+            1043
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 56780,
+        "ms": 837.0,
+        "hidden_runs": 409,
+        "l2_estimate_over_actual": 1.277
+      }
+    },
+    {
+      "id": "rust-book-ownership",
+      "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 36057,
+      "reference_text_tokens": 6707,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1156,
+          "chars": 4159,
+          "answers": [
+            true,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1156,
+            1156,
+            1156,
+            1156,
+            1156
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 6670,
+          "chars": 27887,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            6670,
+            6670,
+            6670,
+            6670,
+            6670
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1239,
+          "chars": 4033,
+          "answers": [
+            true,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1239,
+            1239,
+            1239,
+            1239,
+            1239
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 9759,
+          "chars": 38600,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            9759,
+            9759,
+            9759,
+            9759,
+            9759
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 108,
+          "chars": 360,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            108,
+            108,
+            108,
+            108,
+            108
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 384,
+          "chars": 1271,
+          "answers": [
+            true,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            384,
+            384,
+            384,
+            384,
+            384
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 5683,
+          "chars": 25590,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            5683,
+            5683,
+            5683,
+            5683,
+            5683
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 6009,
+          "chars": 26651,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            6009,
+            6009,
+            6009,
+            6009,
+            6009
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1318,
+          "chars": 6215,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1318,
+            1318,
+            1318,
+            1318,
+            1318
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 45456,
+        "ms": 262.2,
+        "hidden_runs": 53,
+        "l2_estimate_over_actual": 1.205
+      }
+    },
+    {
+      "id": "rfc-9111",
+      "url": "https://www.rfc-editor.org/rfc/rfc9111.html",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 74357,
+      "reference_text_tokens": 17335,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1773,
+          "chars": 4173,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            1773,
+            1773,
+            1773,
+            1773,
+            1773
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 35204,
+          "chars": 115526,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            35204,
+            35204,
+            35204,
+            35204,
+            35204
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 984,
+          "chars": 4034,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            984,
+            984,
+            984,
+            984,
+            984
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 30682,
+          "chars": 113002,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            30682,
+            30682,
+            30682,
+            30682,
+            30682
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 132,
+          "chars": 367,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            132,
+            132,
+            132,
+            132,
+            132
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 7085,
+          "chars": 17536,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            7085,
+            7085,
+            7085,
+            7085,
+            7085
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 17574,
+          "chars": 76982,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            17574,
+            17574,
+            17574,
+            17574,
+            17574
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 24608,
+          "chars": 94346,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            24608,
+            24608,
+            24608,
+            24608,
+            24608
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1654,
+          "chars": 5540,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1654,
+            1654,
+            1654,
+            1654,
+            1654
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 52532,
+        "ms": 623.8,
+        "hidden_runs": 387,
+        "l2_estimate_over_actual": 1.244
+      }
+    },
+    {
+      "id": "docs-rs-tokio",
+      "url": "https://docs.rs/tokio/latest/tokio/",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 15430,
+      "reference_text_tokens": 3958,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1672,
+          "chars": 4155,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1672,
+            1672,
+            1672,
+            1672,
+            1672
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 7366,
+          "chars": 26086,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            7366,
+            7366,
+            7366,
+            7366,
+            7366
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1019,
+          "chars": 4033,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1019,
+            1019,
+            1019,
+            1019,
+            1019
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 6673,
+          "chars": 27960,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            6673,
+            6673,
+            6673,
+            6673,
+            6673
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 115,
+          "chars": 320,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            115,
+            115,
+            115,
+            115,
+            115
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 1065,
+          "chars": 3367,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1065,
+            1065,
+            1065,
+            1065,
+            1065
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 3740,
+          "chars": 17224,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            3740,
+            3740,
+            3740,
+            3740,
+            3740
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 4753,
+          "chars": 20427,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            4753,
+            4753,
+            4753,
+            4753,
+            4753
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1220,
+          "chars": 5590,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1220,
+            1220,
+            1220,
+            1220,
+            1220
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 80175,
+        "ms": 884.8,
+        "hidden_runs": 93,
+        "l2_estimate_over_actual": 1.247
+      }
+    },
+    {
+      "id": "nodejs-about",
+      "url": "https://nodejs.org/en/about",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 113774,
+      "reference_text_tokens": 1230,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1455,
+          "chars": 4157,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1455,
+            1455,
+            1455,
+            1455,
+            1455
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 3332,
+          "chars": 11803,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            3332,
+            3332,
+            3332,
+            3332,
+            3332
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1003,
+          "chars": 4032,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1003,
+            1003,
+            1003,
+            1003,
+            1003
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 2047,
+          "chars": 8385,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2047,
+            2047,
+            2047,
+            2047,
+            2047
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 135,
+          "chars": 399,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            135,
+            135,
+            135,
+            135,
+            135
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 1412,
+          "chars": 4817,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1412,
+            1412,
+            1412,
+            1412,
+            1412
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 1202,
+          "chars": 5562,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1202,
+            1202,
+            1202,
+            1202,
+            1202
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 2569,
+          "chars": 10225,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2569,
+            2569,
+            2569,
+            2569,
+            2569
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1109,
+          "chars": 5016,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1109,
+            1109,
+            1109,
+            1109,
+            1109
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 74077,
+        "ms": 761.8,
+        "hidden_runs": 108,
+        "l2_estimate_over_actual": 1.332
+      }
+    },
+    {
+      "id": "sqlite-about",
+      "url": "https://www.sqlite.org/about.html",
+      "category": "docs",
+      "reference_ok": true,
+      "reference_dom_tokens": 2437,
+      "reference_text_tokens": 801,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1244,
+          "chars": 4092,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1244,
+            1244,
+            1244,
+            1244,
+            1244
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 1790,
+          "chars": 6805,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1790,
+            1790,
+            1790,
+            1790,
+            1790
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 950,
+          "chars": 4032,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            950,
+            950,
+            950,
+            950,
+            950
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 1296,
+          "chars": 5539,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1296,
+            1296,
+            1296,
+            1296,
+            1296
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 53,
+          "chars": 181,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            53,
+            53,
+            53,
+            53,
+            53
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 600,
+          "chars": 2007,
+          "answers": [
+            true,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            600,
+            600,
+            600,
+            600,
+            600
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 877,
+          "chars": 4299,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            877,
+            877,
+            877,
+            877,
+            877
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 1441,
+          "chars": 6172,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1441,
+            1441,
+            1441,
+            1441,
+            1441
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 877,
+          "chars": 4299,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            877,
+            877,
+            877,
+            877,
+            877
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 25907,
+        "ms": 2006.1,
+        "hidden_runs": 8,
+        "l2_estimate_over_actual": 1.259
+      }
+    },
+    {
+      "id": "apache-license-2",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "category": "legal",
+      "reference_ok": true,
+      "reference_dom_tokens": 8900,
+      "reference_text_tokens": 2444,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1508,
+          "chars": 4206,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            1508,
+            1508,
+            1508,
+            1508,
+            1508
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 4486,
+          "chars": 17973,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            4486,
+            4486,
+            4486,
+            4486,
+            4486
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 741,
+          "chars": 4033,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            741,
+            741,
+            741,
+            741,
+            741
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 4075,
+          "chars": 20893,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            4075,
+            4075,
+            4075,
+            4075,
+            4075
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 138,
+          "chars": 442,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            138,
+            138,
+            138,
+            138,
+            138
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 823,
+          "chars": 2957,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            823,
+            823,
+            823,
+            823,
+            823
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 2556,
+          "chars": 12582,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2556,
+            2556,
+            2556,
+            2556,
+            2556
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 3317,
+          "chars": 15316,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            3317,
+            3317,
+            3317,
+            3317,
+            3317
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1207,
+          "chars": 5799,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            1207,
+            1207,
+            1207,
+            1207,
+            1207
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 47649,
+        "ms": 776.1,
+        "hidden_runs": 62,
+        "l2_estimate_over_actual": 1.33
+      }
+    },
+    {
+      "id": "gnu-gpl-3",
+      "url": "https://www.gnu.org/licenses/gpl-3.0.html",
+      "category": "legal",
+      "reference_ok": false,
+      "reference_dom_tokens": null,
+      "reference_text_tokens": null,
+      "questions_valid": [
+        false,
+        false,
+        false
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 0,
+          "tokens": null,
+          "chars": null,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 0,
+          "tokens": null,
+          "chars": null,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 0,
+          "tokens": null,
+          "chars": null,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 0,
+          "tokens": null,
+          "chars": null,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 0,
+          "tokens": null,
+          "chars": null,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 0,
+          "tokens": null,
+          "chars": null,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 0,
+          "tokens": null,
+          "chars": null,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 0,
+          "tokens": null,
+          "chars": null,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 0,
+          "tokens": null,
+          "chars": null,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            null,
+            null,
+            null,
+            null,
+            null
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 0,
+        "status": null,
+        "bytes": null,
+        "ms": null,
+        "hidden_runs": null,
+        "l2_estimate_over_actual": null
+      }
+    },
+    {
+      "id": "example-com",
+      "url": "https://example.com/",
+      "category": "simple",
+      "reference_ok": true,
+      "reference_dom_tokens": 759,
+      "reference_text_tokens": 333,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 357,
+          "chars": 1000,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            357,
+            357,
+            357,
+            357,
+            357
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 357,
+          "chars": 1000,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            357,
+            357,
+            357,
+            357,
+            357
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 342,
+          "chars": 959,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            342,
+            342,
+            342,
+            342,
+            342
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 342,
+          "chars": 959,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            342,
+            342,
+            342,
+            342,
+            342
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 31,
+          "chars": 112,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            31,
+            31,
+            31,
+            31,
+            31
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 34,
+          "chars": 115,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            34,
+            34,
+            34,
+            34,
+            34
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 55,
+          "chars": 258,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            55,
+            55,
+            55,
+            55,
+            55
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 68,
+          "chars": 283,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            68,
+            68,
+            68,
+            68,
+            68
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 55,
+          "chars": 258,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            55,
+            55,
+            55,
+            55,
+            55
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 8786,
+        "ms": 3434.0,
+        "hidden_runs": 0,
+        "l2_estimate_over_actual": 1.273
+      }
+    },
+    {
+      "id": "iana-reserved",
+      "url": "https://www.iana.org/domains/reserved",
+      "category": "simple",
+      "reference_ok": true,
+      "reference_dom_tokens": 3100,
+      "reference_text_tokens": 647,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1385,
+          "chars": 4113,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1385,
+            1385,
+            1385,
+            1385,
+            1385
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 1644,
+          "chars": 5390,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1644,
+            1644,
+            1644,
+            1644,
+            1644
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1066,
+          "chars": 4032,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1066,
+            1066,
+            1066,
+            1066,
+            1066
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 1374,
+          "chars": 5494,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1374,
+            1374,
+            1374,
+            1374,
+            1374
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 99,
+          "chars": 308,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            99,
+            99,
+            99,
+            99,
+            99
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 679,
+          "chars": 2267,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            679,
+            679,
+            679,
+            679,
+            679
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 846,
+          "chars": 3184,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            846,
+            846,
+            846,
+            846,
+            846
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 1487,
+          "chars": 5309,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1487,
+            1487,
+            1487,
+            1487,
+            1487
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 846,
+          "chars": 3184,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            846,
+            846,
+            846,
+            846,
+            846
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 29126,
+        "ms": 661.8,
+        "hidden_runs": 1,
+        "l2_estimate_over_actual": 1.175
+      }
+    },
+    {
+      "id": "httpbin-html",
+      "url": "https://httpbin.org/html",
+      "category": "simple",
+      "reference_ok": true,
+      "reference_dom_tokens": 883,
+      "reference_text_tokens": 836,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 849,
+          "chars": 3635,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            849,
+            849,
+            849,
+            849,
+            849
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 849,
+          "chars": 3635,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            849,
+            849,
+            849,
+            849,
+            849
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 839,
+          "chars": 3614,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            839,
+            839,
+            839,
+            839,
+            839
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 839,
+          "chars": 3614,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            839,
+            839,
+            839,
+            839,
+            839
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 43,
+          "chars": 134,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            43,
+            43,
+            43,
+            43,
+            43
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 46,
+          "chars": 137,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            46,
+            46,
+            46,
+            46,
+            46
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 865,
+          "chars": 3689,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            865,
+            865,
+            865,
+            865,
+            865
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 890,
+          "chars": 3745,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            890,
+            890,
+            890,
+            890,
+            890
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 865,
+          "chars": 3689,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            865,
+            865,
+            865,
+            865,
+            865
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 8996,
+        "ms": 1063.1,
+        "hidden_runs": 0,
+        "l2_estimate_over_actual": 1.08
+      }
+    },
+    {
+      "id": "httpbin-form",
+      "url": "https://httpbin.org/forms/post",
+      "category": "form",
+      "reference_ok": true,
+      "reference_dom_tokens": 433,
+      "reference_text_tokens": 32,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 376,
+          "chars": 1303,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            376,
+            376,
+            376,
+            376,
+            376
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 376,
+          "chars": 1303,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            376,
+            376,
+            376,
+            376,
+            376
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 56,
+          "chars": 276,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            56,
+            56,
+            56,
+            56,
+            56
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 56,
+          "chars": 276,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            56,
+            56,
+            56,
+            56,
+            56
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 47,
+          "chars": 159,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            47,
+            47,
+            47,
+            47,
+            47
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 180,
+          "chars": 566,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            180,
+            180,
+            180,
+            180,
+            180
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 80,
+          "chars": 300,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            80,
+            80,
+            80,
+            80,
+            80
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 232,
+          "chars": 759,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            232,
+            232,
+            232,
+            232,
+            232
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 80,
+          "chars": 300,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            80,
+            80,
+            80,
+            80,
+            80
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 6635,
+        "ms": 2203.3,
+        "hidden_runs": 1,
+        "l2_estimate_over_actual": 1.2
+      }
+    },
+    {
+      "id": "pypi-requests",
+      "url": "https://pypi.org/project/requests/",
+      "category": "packages",
+      "reference_ok": true,
+      "reference_dom_tokens": 100154,
+      "reference_text_tokens": 6535,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1500,
+          "chars": 4157,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1500,
+            1500,
+            1500,
+            1500,
+            1500
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 18358,
+          "chars": 52334,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            18358,
+            18360,
+            18358,
+            18358,
+            18360
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1260,
+          "chars": 4034,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            1260,
+            1260,
+            1260,
+            1260,
+            1260
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 29201,
+          "chars": 111057,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            29201,
+            29201,
+            29201,
+            29201,
+            29201
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 228,
+          "chars": 662,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            228,
+            228,
+            228,
+            228,
+            228
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 8770,
+          "chars": 24385,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            8770,
+            8770,
+            8770,
+            8770,
+            8770
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 6914,
+          "chars": 19771,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            6915,
+            6914,
+            6914,
+            6914,
+            6914
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 15637,
+          "chars": 43996,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            15638,
+            15637,
+            15637,
+            15637,
+            15637
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1524,
+          "chars": 5455,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1524,
+            1524,
+            1524,
+            1524,
+            1524
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 66424,
+        "ms": 855.4,
+        "hidden_runs": 100,
+        "l2_estimate_over_actual": 1.066
+      }
+    },
+    {
+      "id": "crates-io-serde",
+      "url": "https://crates.io/crates/serde",
+      "category": "packages",
+      "reference_ok": true,
+      "reference_dom_tokens": 11502,
+      "reference_text_tokens": 683,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 21,
+          "chars": 77,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            21,
+            21,
+            21,
+            21,
+            21
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 21,
+          "chars": 77,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            21,
+            21,
+            21,
+            21,
+            21
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 0,
+          "chars": 0,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 0,
+          "chars": 0,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 33,
+          "chars": 121,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            33,
+            33,
+            33,
+            33,
+            33
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 36,
+          "chars": 124,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            36,
+            36,
+            36,
+            36,
+            36
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 33,
+          "chars": 121,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            33,
+            33,
+            33,
+            33,
+            33
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 39,
+          "chars": 127,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            39,
+            39,
+            39,
+            39,
+            39
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 33,
+          "chars": 121,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            33,
+            33,
+            33,
+            33,
+            33
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 23824,
+        "ms": 1437.8,
+        "hidden_runs": 0,
+        "l2_estimate_over_actual": 1.152
+      }
+    },
+    {
+      "id": "github-linux",
+      "url": "https://github.com/torvalds/linux",
+      "category": "packages",
+      "reference_ok": true,
+      "reference_dom_tokens": 137826,
+      "reference_text_tokens": 3046,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1381,
+          "chars": 4199,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            1381,
+            1381,
+            1381,
+            1381,
+            1381
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 5656,
+          "chars": 20262,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            5656,
+            5656,
+            5656,
+            5656,
+            5656
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 990,
+          "chars": 4033,
+          "answers": [
+            false,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            990,
+            990,
+            990,
+            990,
+            990
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 4848,
+          "chars": 18536,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            4848,
+            4848,
+            4848,
+            4848,
+            4848
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 200,
+          "chars": 588,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            200,
+            200,
+            200,
+            200,
+            200
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 1228,
+          "chars": 3861,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1228,
+            1228,
+            1228,
+            1228,
+            1228
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 1673,
+          "chars": 7318,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1673,
+            1673,
+            1673,
+            1673,
+            1673
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 2835,
+          "chars": 10952,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2835,
+            2835,
+            2835,
+            2835,
+            2835
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 356,
+          "chars": 1098,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            356,
+            356,
+            356,
+            356,
+            356
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 652941,
+        "ms": 1544.8,
+        "hidden_runs": 172,
+        "l2_estimate_over_actual": 1.531
+      }
+    },
+    {
+      "id": "hn-item-1",
+      "url": "https://news.ycombinator.com/item?id=1",
+      "category": "community",
+      "reference_ok": true,
+      "reference_dom_tokens": 457,
+      "reference_text_tokens": 19,
+      "questions_valid": [
+        false,
+        false,
+        false
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 736,
+          "chars": 1859,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            736,
+            736,
+            736,
+            736,
+            736
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 736,
+          "chars": 1859,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            736,
+            736,
+            736,
+            736,
+            736
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 537,
+          "chars": 1401,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            537,
+            537,
+            537,
+            537,
+            537
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 537,
+          "chars": 1401,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            537,
+            537,
+            537,
+            537,
+            537
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 67,
+          "chars": 199,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            67,
+            67,
+            67,
+            67,
+            67
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 483,
+          "chars": 1294,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            483,
+            483,
+            483,
+            483,
+            483
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 192,
+          "chars": 606,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            192,
+            192,
+            192,
+            192,
+            192
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 641,
+          "chars": 1780,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            641,
+            641,
+            641,
+            641,
+            641
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 192,
+          "chars": 606,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            192,
+            192,
+            192,
+            192,
+            192
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 12317,
+        "ms": 1747.8,
+        "hidden_runs": 0,
+        "l2_estimate_over_actual": 1.026
+      }
+    },
+    {
+      "id": "lobsters-about",
+      "url": "https://lobste.rs/about",
+      "category": "community",
+      "reference_ok": true,
+      "reference_dom_tokens": 7221,
+      "reference_text_tokens": 3219,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1623,
+          "chars": 4146,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1623,
+            1623,
+            1623,
+            1623,
+            1623
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 5222,
+          "chars": 21039,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            5222,
+            5222,
+            5222,
+            5222,
+            5222
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 933,
+          "chars": 4033,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            933,
+            933,
+            933,
+            933,
+            933
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 4999,
+          "chars": 20986,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            4999,
+            4999,
+            4999,
+            4999,
+            4999
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 100,
+          "chars": 279,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            100,
+            100,
+            100,
+            100,
+            100
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 1578,
+          "chars": 5053,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1578,
+            1578,
+            1578,
+            1578,
+            1578
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 3343,
+          "chars": 16247,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            3343,
+            3343,
+            3343,
+            3343,
+            3343
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 4890,
+          "chars": 21185,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            4890,
+            4890,
+            4890,
+            4890,
+            4890
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1179,
+          "chars": 5649,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1179,
+            1179,
+            1179,
+            1179,
+            1179
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 31168,
+        "ms": 1366.8,
+        "hidden_runs": 1,
+        "l2_estimate_over_actual": 1.228
+      }
+    },
+    {
+      "id": "react-dev",
+      "url": "https://react.dev/",
+      "category": "framework-home",
+      "reference_ok": true,
+      "reference_dom_tokens": 107423,
+      "reference_text_tokens": 1743,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1401,
+          "chars": 4129,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            1401,
+            1401,
+            1401,
+            1401,
+            1401
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 3636,
+          "chars": 13907,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            3636,
+            3636,
+            3636,
+            3636,
+            3636
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1017,
+          "chars": 4033,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1017,
+            1017,
+            1017,
+            1017,
+            1017
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 4969,
+          "chars": 16023,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            4969,
+            4969,
+            4969,
+            4969,
+            4969
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 98,
+          "chars": 277,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            98,
+            98,
+            98,
+            98,
+            98
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 3571,
+          "chars": 8992,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            3571,
+            3571,
+            3571,
+            3571,
+            3571
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 1937,
+          "chars": 8321,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1937,
+            1937,
+            1937,
+            1937,
+            1937
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 5468,
+          "chars": 17180,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            5468,
+            5468,
+            5468,
+            5468,
+            5468
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 1330,
+          "chars": 5498,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1330,
+            1330,
+            1330,
+            1330,
+            1330
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 72885,
+        "ms": 679.7,
+        "hidden_runs": 39,
+        "l2_estimate_over_actual": 1.255
+      }
+    },
+    {
+      "id": "vuejs-org",
+      "url": "https://vuejs.org/",
+      "category": "framework-home",
+      "reference_ok": true,
+      "reference_dom_tokens": 34814,
+      "reference_text_tokens": 410,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1613,
+          "chars": 4178,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            1613,
+            1613,
+            1613,
+            1613,
+            1613
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 2464,
+          "chars": 7220,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2464,
+            2464,
+            2464,
+            2464,
+            2464
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1173,
+          "chars": 4032,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1173,
+            1173,
+            1173,
+            1173,
+            1173
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 1453,
+          "chars": 5056,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1453,
+            1453,
+            1453,
+            1453,
+            1453
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 116,
+          "chars": 375,
+          "answers": [
+            true,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            116,
+            116,
+            116,
+            116,
+            116
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 795,
+          "chars": 2635,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            795,
+            795,
+            795,
+            795,
+            795
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 399,
+          "chars": 1581,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            399,
+            399,
+            399,
+            399,
+            399
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 1140,
+          "chars": 4021,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1140,
+            1140,
+            1140,
+            1140,
+            1140
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 399,
+          "chars": 1581,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            399,
+            399,
+            399,
+            399,
+            399
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 55852,
+        "ms": 487.2,
+        "hidden_runs": 402,
+        "l2_estimate_over_actual": 1.288
+      }
+    },
+    {
+      "id": "svelte-dev",
+      "url": "https://svelte.dev/",
+      "category": "framework-home",
+      "reference_ok": true,
+      "reference_dom_tokens": 39617,
+      "reference_text_tokens": 581,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1662,
+          "chars": 4168,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1662,
+            1662,
+            1662,
+            1662,
+            1662
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 2663,
+          "chars": 7278,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2663,
+            2663,
+            2663,
+            2663,
+            2663
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 2241,
+          "chars": 4033,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2241,
+            2241,
+            2241,
+            2241,
+            2241
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 14660,
+          "chars": 25163,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            14660,
+            14660,
+            14660,
+            14660,
+            14660
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 109,
+          "chars": 333,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            109,
+            109,
+            109,
+            109,
+            109
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 411,
+          "chars": 1332,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            411,
+            411,
+            411,
+            411,
+            411
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 273,
+          "chars": 1163,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            273,
+            273,
+            273,
+            273,
+            273
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 629,
+          "chars": 2308,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            629,
+            629,
+            629,
+            629,
+            629
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 273,
+          "chars": 1163,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            273,
+            273,
+            273,
+            273,
+            273
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 57007,
+        "ms": 572.7,
+        "hidden_runs": 187,
+        "l2_estimate_over_actual": 1.165
+      }
+    },
+    {
+      "id": "solidjs-com",
+      "url": "https://www.solidjs.com/",
+      "category": "framework-home",
+      "reference_ok": true,
+      "reference_dom_tokens": 39980,
+      "reference_text_tokens": 674,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 441,
+          "chars": 1370,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            441,
+            441,
+            19,
+            441,
+            441
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 441,
+          "chars": 1370,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            441,
+            441,
+            19,
+            441,
+            441
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 2415,
+          "chars": 4032,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            2415,
+            2415,
+            0,
+            2415,
+            2415
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 3930,
+          "chars": 7137,
+          "answers": [
+            false,
+            false,
+            true
+          ],
+          "tokens_per_run": [
+            3930,
+            3930,
+            0,
+            3930,
+            3930
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 5,
+          "tokens": 25,
+          "chars": 84,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            25,
+            25,
+            25,
+            25,
+            25
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 5,
+          "tokens": 28,
+          "chars": 87,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            28,
+            28,
+            28,
+            28,
+            28
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 5,
+          "tokens": 25,
+          "chars": 84,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            25,
+            25,
+            25,
+            25,
+            25
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 5,
+          "tokens": 31,
+          "chars": 90,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            31,
+            31,
+            31,
+            31,
+            31
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 5,
+          "tokens": 25,
+          "chars": 84,
+          "answers": [
+            false,
+            false,
+            false
+          ],
+          "tokens_per_run": [
+            25,
+            25,
+            25,
+            25,
+            25
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 5,
+        "status": 200,
+        "bytes": 23154,
+        "ms": 1359.6,
+        "hidden_runs": 0,
+        "l2_estimate_over_actual": 1.2
+      }
+    },
+    {
+      "id": "nextjs-org",
+      "url": "https://nextjs.org/",
+      "category": "framework-home",
+      "reference_ok": true,
+      "reference_dom_tokens": 92113,
+      "reference_text_tokens": 832,
+      "questions_valid": [
+        true,
+        true,
+        true
+      ],
+      "readings": {
+        "snapshot_default": {
+          "ok_runs": 5,
+          "tokens": 1323,
+          "chars": 4164,
+          "answers": [
+            false,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1323,
+            1323,
+            1323,
+            1323,
+            1323
+          ]
+        },
+        "snapshot_full": {
+          "ok_runs": 5,
+          "tokens": 2666,
+          "chars": 9725,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2666,
+            2666,
+            2666,
+            2666,
+            2666
+          ]
+        },
+        "markdown_default": {
+          "ok_runs": 5,
+          "tokens": 1082,
+          "chars": 4032,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            1082,
+            1082,
+            1082,
+            1082,
+            1082
+          ]
+        },
+        "markdown_full": {
+          "ok_runs": 5,
+          "tokens": 2527,
+          "chars": 8981,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            2527,
+            2527,
+            2527,
+            2527,
+            2527
+          ]
+        },
+        "ours_l0": {
+          "ok_runs": 4,
+          "tokens": 93.0,
+          "chars": 299.0,
+          "answers": [
+            true,
+            true,
+            false
+          ],
+          "tokens_per_run": [
+            93,
+            null,
+            93,
+            93,
+            93
+          ]
+        },
+        "ours_l1": {
+          "ok_runs": 4,
+          "tokens": 836.0,
+          "chars": 3241.0,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            836,
+            null,
+            836,
+            836,
+            836
+          ]
+        },
+        "ours_l2": {
+          "ok_runs": 4,
+          "tokens": 757.0,
+          "chars": 3552.0,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            757,
+            null,
+            757,
+            757,
+            757
+          ]
+        },
+        "ours_l1_and_l2": {
+          "ok_runs": 4,
+          "tokens": 1539.0,
+          "chars": 6609.0,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            1539,
+            null,
+            1539,
+            1539,
+            1539
+          ]
+        },
+        "ours_l2_budget_1500": {
+          "ok_runs": 4,
+          "tokens": 757.0,
+          "chars": 3552.0,
+          "answers": [
+            true,
+            true,
+            true
+          ],
+          "tokens_per_run": [
+            757,
+            null,
+            757,
+            757,
+            757
+          ]
+        }
+      },
+      "ours_load": {
+        "loads": 4,
+        "status": 200.0,
+        "bytes": 134052.0,
+        "ms": 572.0,
+        "hidden_runs": 143.0,
+        "l2_estimate_over_actual": 1.284
+      }
     }
+  ],
+  "finished_at": "2026-11-11T18:44:14+05:00",
+  "load_after": [
+    1.83,
+    2.09,
+    2.23
   ]
 }
