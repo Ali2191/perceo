@@ -1,7 +1,7 @@
-"""Cost track: what a page costs to load, for Obscura and headless Chrome.
+"""Cost track: what a page costs to load, for Obscura, headless Chrome and our own engine.
 
 For every URL in the real-world corpus (the suite's realworld/sites.txt) and
-each engine, one cold process loads the page through a local counting proxy:
+each chosen engine, one cold process loads the page through a local counting proxy:
 
     bytes transferred   every byte through the proxy, both directions, TLS
                         overhead included (what a proxy provider bills)
@@ -15,9 +15,24 @@ each engine, one cold process loads the page through a local counting proxy:
     sessions per GB     1024 / median peak footprint, one page per session
                         (also given for summed RSS)
 
-A load counts as rendered by the suite's own rule: exit 0, at least 512 bytes
-of DOM and a non-empty <title>. Each URL is loaded `--runs` times per engine
-(default 5); per-URL medians come first, corpus statistics are taken over them.
+A load by Obscura or Chrome counts as rendered by the suite's own rule: exit 0,
+at least 512 bytes of DOM and a non-empty <title>. Each URL is loaded `--runs`
+times per engine (default 5); per-URL medians come first, corpus statistics are
+taken over them.
+
+Our engine (`ours`) loads pages statically: it runs no page JavaScript and does
+not fetch scripts. What is timed is `agent-browser snapshot --level 2`: process
+start to the printed snapshot. The suite's rule would count a page that is an
+empty shell until its scripts run, so for `ours` a load counts as rendered only
+if, in addition, the server answered 2xx and the snapshot has real content:
+
+    visible words >= 30% of the words in headless Chrome's DOM text of the same
+    page (one reference load per URL before the passes), or
+    visible words >= 50 where Chrome gave no reference.
+
+A page that fails this is recorded as "needs javascript" with both word counts.
+The lenient count (the suite's rule alone) is recorded too. For `ours` the
+engine's own byte counter is recorded next to the proxy's.
 
 A failed load triggers a connectivity check; if the network is down the run
 waits for it and repeats that load, so an outage never becomes a data point.
@@ -26,12 +41,13 @@ Not measured here: warm (cached, second-visit) time-to-ready. Both engines run
 a fresh process per page in this track, so every load is cold.
 
 Usage:
-    bench/.venv/bin/python bench/cost/run.py [--runs 5] [--limit N] [--sites FILE]
+    bench/.venv/bin/python bench/cost/run.py [--runs 5] [--limit N] [--sites FILE] [--engines obscura,chrome,ours]
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import signal
@@ -47,6 +63,8 @@ import psutil
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from agent.readers import ours_command  # noqa: E402
+from agent.tokens.run import chrome_reference, dom_text  # noqa: E402
 from cost.proxy import CountingProxy, Snapshot  # noqa: E402
 from harness.footprint import phys_footprint  # noqa: E402
 from harness.netcheck import NetworkDown, online, wait_until_online  # noqa: E402
@@ -62,6 +80,8 @@ from harness.common import (  # noqa: E402
     median,
     now_iso,
     obscura_bin,
+    ours_bin,
+    ours_info,
     timev_bin,
     today,
     write_json,
@@ -72,6 +92,9 @@ SAMPLE_INTERVAL_S = 0.03
 TUNNEL_DRAIN_S = 0.25
 MIN_DOC_BYTES = 512  # the suite's threshold for "rendered"
 TOP_HOSTS_KEPT = 8
+# The static-load rule for our engine (see the module docstring).
+MIN_SHARE_OF_REFERENCE_WORDS = 0.3
+MIN_WORDS_WITHOUT_REFERENCE = 50
 
 _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.S | re.I)
 _MAX_RSS = re.compile(r"Maximum resident set size \(kbytes\): (\d+)")
@@ -145,7 +168,81 @@ def chrome_command(url: str, proxy_port: int) -> list[str]:
     ]
 
 
-ENGINES: dict[str, Callable[[str, int], list[str]]] = {"obscura": obscura_command, "chrome": chrome_command}
+def ours_engine_command(url: str, proxy_port: int) -> list[str]:
+    """Our static load and level 2 snapshot, as JSON, through the proxy."""
+    return ours_command(ours_bin(), url, level=2, proxy_port=proxy_port)
+
+
+ENGINES: dict[str, Callable[[str, int], list[str]]] = {
+    "obscura": obscura_command,
+    "chrome": chrome_command,
+    "ours": ours_engine_command,
+}
+DEFAULT_ENGINES = ("obscura", "chrome")
+
+
+def judge_ours(
+    returncode: Optional[int], timed_out: bool, stdout: str, reference_words: Optional[int]
+) -> dict[str, Any]:
+    """Applies the static-load rule to one `agent-browser snapshot --json` run.
+
+    Returns `ok`, `why` (empty when ok), `suite_rule_ok` (the lenient count) and
+    the fields read from the report.
+    """
+    try:
+        report = json.loads(stdout)
+    except json.JSONDecodeError:
+        report = {}
+    if not isinstance(report, dict):
+        report = {}
+    status = report.get("status")
+    title = re.sub(r"\s+", " ", report.get("title") or "").strip()[:80]
+    words = (report.get("stats") or {}).get("words") or 0
+    document_bytes = (report.get("page") or {}).get("document_bytes") or 0
+    suite_rule_ok = not timed_out and returncode == 0 and document_bytes >= MIN_DOC_BYTES and bool(title)
+    if reference_words:
+        enough_words = words > 0 and words >= MIN_SHARE_OF_REFERENCE_WORDS * reference_words
+    else:
+        enough_words = words >= MIN_WORDS_WITHOUT_REFERENCE
+    if timed_out:
+        why = "timeout"
+    elif returncode != 0:
+        why = f"exit {returncode}: {str(report.get('error', ''))[:120]}"
+    elif not isinstance(status, int) or not 200 <= status < 300:
+        why = f"http {status}"
+    elif document_bytes < MIN_DOC_BYTES:
+        why = "empty"
+    elif not title:
+        why = "no title"
+    elif not enough_words:
+        against = f"{reference_words} in Chrome" if reference_words else "no Chrome reference"
+        why = f"needs javascript ({words} visible words; {against})"
+    else:
+        why = ""
+    transfer = report.get("transfer") or {}
+    return {
+        "ok": not why,
+        "why": why,
+        "suite_rule_ok": suite_rule_ok,
+        "status": status,
+        "title": title,
+        "words": words,
+        "dom_bytes": document_bytes,
+        "own_bytes": transfer.get("bytes_total"),
+        "own_connections": transfer.get("connections"),
+        "timing_ms": report.get("timing_ms"),
+        "stylesheets_loaded": (report.get("page") or {}).get("stylesheets_loaded"),
+        "hidden_runs": (report.get("stats") or {}).get("hidden_runs"),
+    }
+
+
+def reference_words(url: str) -> Optional[int]:
+    """Words in headless Chrome's DOM text of `url`; None if Chrome did not render it."""
+    dom = chrome_reference(url)
+    if dom is None and not online():
+        wait_until_online()
+        dom = chrome_reference(url)
+    return len(dom_text(dom).split()) if dom else None
 
 
 def load_sites(path: Path) -> list[str]:
@@ -222,8 +319,11 @@ def split_bytes(snapshot: Snapshot, engine: str) -> tuple[int, int, int]:
     return down, up, service
 
 
-def measure(engine: str, url: str, proxy: CountingProxy) -> dict[str, Any]:
-    """Loads `url` once in a cold `engine` process and returns one sample."""
+def measure(engine: str, url: str, proxy: CountingProxy, chrome_words: Optional[int] = None) -> dict[str, Any]:
+    """Loads `url` once in a cold `engine` process and returns one sample.
+
+    `chrome_words` is the reference word count used to judge our engine's loads.
+    """
     command = [str(timev_bin()), *ENGINES[engine](url, proxy.port)]
     proxy.reset()
     started = time.monotonic()
@@ -247,20 +347,27 @@ def measure(engine: str, url: str, proxy: CountingProxy) -> dict[str, Any]:
     snapshot = proxy.snapshot()
 
     html = stdout.decode("utf-8", errors="replace")
-    title_match = _TITLE.search(html)
-    title = re.sub(r"\s+", " ", title_match.group(1)).strip()[:80] if title_match else ""
     rss_match = _MAX_RSS.search(stderr.decode("utf-8", errors="replace"))
-    ok = not timed_out and process.returncode == 0 and len(html) >= MIN_DOC_BYTES and bool(title)
-    if ok:
-        why = ""
-    elif timed_out:
-        why = "timeout"
-    elif process.returncode != 0:
-        why = f"exit {process.returncode}"
-    elif len(html) < MIN_DOC_BYTES:
-        why = "empty"
+    extra: dict[str, Any] = {}
+    if engine == "ours":
+        verdict = judge_ours(process.returncode, timed_out, html, chrome_words)
+        ok, why, title, dom_bytes = verdict["ok"], verdict["why"], verdict["title"], verdict["dom_bytes"]
+        extra = {key: verdict[key] for key in verdict if key not in ("ok", "why", "title", "dom_bytes")}
     else:
-        why = "no title"
+        title_match = _TITLE.search(html)
+        title = re.sub(r"\s+", " ", title_match.group(1)).strip()[:80] if title_match else ""
+        dom_bytes = len(html)
+        ok = not timed_out and process.returncode == 0 and dom_bytes >= MIN_DOC_BYTES and bool(title)
+        if ok:
+            why = ""
+        elif timed_out:
+            why = "timeout"
+        elif process.returncode != 0:
+            why = f"exit {process.returncode}"
+        elif dom_bytes < MIN_DOC_BYTES:
+            why = "empty"
+        else:
+            why = "no title"
 
     down, up, service = split_bytes(snapshot, engine)
     top_hosts = sorted(snapshot.hosts.items(), key=lambda item: -(item[1].bytes_down + item[1].bytes_up))
@@ -268,8 +375,9 @@ def measure(engine: str, url: str, proxy: CountingProxy) -> dict[str, Any]:
         "ok": ok,
         "why": why,
         "ms": round(elapsed_ms, 1),
-        "dom_bytes": len(html),
+        "dom_bytes": dom_bytes,
         "title": title,
+        **extra,
         "bytes_down": down,
         "bytes_up": up,
         "browser_service_bytes": service,
@@ -294,6 +402,8 @@ def per_url_medians(samples: Sequence[dict[str, Any]]) -> Optional[dict[str, Any
         return None
     return {
         "rendered": len(ok),
+        "words": median((s.get("words") for s in ok), 0),
+        "own_bytes": median((s.get("own_bytes") for s in ok), 0),
         "bytes": median((s["bytes_down"] + s["bytes_up"] for s in ok), 0),
         "ms": median(s["ms"] for s in ok),
         "peak_tree_footprint_mb": median(s["peak_tree_footprint_mb"] for s in ok),
@@ -333,24 +443,58 @@ def corpus_stats(per_url: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
 
 def summarize(pages: Sequence[dict[str, Any]]) -> dict[str, Any]:
-    """Per-engine corpus statistics, over all rendered pages and over the pages both engines rendered."""
+    """Per-engine corpus statistics, over all rendered pages and over the pages every engine rendered."""
+    engines = list(pages[0]["samples"]) if pages else []
     medians = {
-        engine: {page["url"]: per_url_medians(page["samples"][engine]) for page in pages} for engine in ENGINES
+        engine: {page["url"]: per_url_medians(page["samples"][engine]) for page in pages} for engine in engines
     }
     rendered = {engine: {url for url, row in rows.items() if row} for engine, rows in medians.items()}
     both = set.intersection(*rendered.values()) if rendered else set()
-    summary: dict[str, Any] = {"pages_in_corpus": len(pages), "rendered_by_both": len(both), "engines": {}}
+    passes = max((len(page["samples"][engine]) for page in pages for engine in engines), default=0)
+    summary: dict[str, Any] = {"pages_in_corpus": len(pages), "rendered_by_all_engines": len(both), "engines": {}}
     for engine, rows in medians.items():
         service = [
             sample["browser_service_bytes"] for page in pages for sample in page["samples"][engine] if sample["ok"]
         ]
+        # How many pages each pass rendered: the figure the real-world track reports.
+        per_pass = [
+            sum(1 for page in pages if len(page["samples"][engine]) > index and page["samples"][engine][index]["ok"])
+            for index in range(passes)
+        ]
         summary["engines"][engine] = {
             "rendered_at_least_once": len(rendered[engine]),
+            "rendered_per_pass": per_pass,
+            "rendered_median_of_passes": median(per_pass, 1),
             "over_own_rendered_pages": corpus_stats([rows[url] for url in sorted(rendered[engine])]),
-            "over_pages_rendered_by_both": corpus_stats([rows[url] for url in sorted(both)]),
+            "over_pages_rendered_by_all_engines": corpus_stats([rows[url] for url in sorted(both)]),
             "browser_service_bytes_per_load_median": median(service, 0),
             "never_rendered": sorted(set(rows) - rendered[engine]),
         }
+        if engine == "ours":
+            lenient = [
+                sum(
+                    1
+                    for page in pages
+                    if len(page["samples"][engine]) > index and page["samples"][engine][index].get("suite_rule_ok")
+                )
+                for index in range(passes)
+            ]
+            reasons: dict[str, int] = {}
+            for page in pages:
+                # One reason per page that never rendered: that of its last load.
+                samples = page["samples"][engine]
+                if samples and not any(sample["ok"] for sample in samples):
+                    reason = re.sub(r" \(.*\)$", "", samples[-1]["why"].split(":")[0])
+                    reasons[reason] = reasons.get(reason, 0) + 1
+            own = [rows[url]["own_bytes"] for url in sorted(rendered[engine]) if rows[url]["own_bytes"]]
+            proxied = [rows[url]["bytes"] for url in sorted(rendered[engine]) if rows[url]["own_bytes"]]
+            summary["engines"][engine].update(
+                rendered_per_pass_by_the_suite_rule_alone=lenient,
+                never_rendered_by_reason=dict(sorted(reasons.items())),
+                own_counter_over_proxy_counter_median=(
+                    median((a / b for a, b in zip(own, proxied) if b), 4) if own else None
+                ),
+            )
     return summary
 
 
@@ -360,15 +504,24 @@ def main() -> int:
     parser.add_argument("--limit", type=int, help="only the first N URLs (for a quick check)")
     parser.add_argument("--sites", type=Path, default=SUITE_DIR / "realworld" / "sites.txt")
     parser.add_argument("--out", type=Path, default=RESULTS_DIR / f"cost-{today()}.json")
+    parser.add_argument(
+        "--engines",
+        default=",".join(DEFAULT_ENGINES),
+        help=f"comma-separated, from: {', '.join(ENGINES)} (default: {','.join(DEFAULT_ENGINES)})",
+    )
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
+    engines = [name.strip() for name in args.engines.split(",") if name.strip()]
+    if not engines or any(name not in ENGINES for name in engines) or len(set(engines)) != len(engines):
+        parser.error(f"--engines must name some of: {', '.join(ENGINES)}")
 
     try:
         sites = load_sites(args.sites)[: args.limit]
         document: dict[str, Any] = {
-            "schema": 1,
+            "schema": 2,
             "generated_by": "bench/cost/run.py",
+            "engines": engines,
             "date": today(),
             "started_at": now_iso(),
             "machine": machine_info(),
@@ -377,13 +530,24 @@ def main() -> int:
                 "doc": (__doc__ or "").strip().split("\n\nUsage:")[0],
                 "runs_per_url": args.runs,
                 "page_timeout_s": PAGE_TIMEOUT_S,
-                "commands": {name: build("<url>", 0) for name, build in ENGINES.items()},
+                "commands": {name: ENGINES[name]("<url>", 0) for name in engines},
                 "chrome_service_hosts_excluded": sorted(CHROME_SERVICE_HOSTS),
             },
             "load_before": load_average(),
         }
-        pages = [{"url": url, "samples": {engine: [] for engine in ENGINES}} for url in sites]
+        pages: list[dict[str, Any]] = [{"url": url, "samples": {engine: [] for engine in engines}} for url in sites]
         outages = 0
+        if "ours" in engines:
+            document["agent_browser"] = ours_info()
+            document["method"]["static_rule"] = {
+                "min_share_of_chrome_reference_words": MIN_SHARE_OF_REFERENCE_WORDS,
+                "min_words_without_reference": MIN_WORDS_WITHOUT_REFERENCE,
+            }
+            log(f"cost: Chrome reference word counts for {len(sites)} pages")
+            wait_until_online()
+            for page in pages:
+                page["chrome_reference_words"] = reference_words(page["url"])
+            document.update(reference_finished_at=now_iso(), load_after_reference=load_average())
         proxy = CountingProxy()
         proxy.start()
         try:
@@ -391,15 +555,17 @@ def main() -> int:
                 log(f"cost: pass {run + 1} of {args.runs} over {len(sites)} pages")
                 wait_until_online()
                 for page in pages:
-                    for engine in ENGINES:
-                        sample = measure(engine, page["url"], proxy)
+                    for engine in engines:
+                        chrome_words = page.get("chrome_reference_words")
+                        sample = measure(engine, page["url"], proxy, chrome_words)
                         if not sample["ok"] and not online():
                             # The load failed because the network is down, not because of the
                             # page or the engine: wait, then take the sample again.
                             outages += 1
                             wait_until_online()
-                            sample = measure(engine, page["url"], proxy)
+                            sample = measure(engine, page["url"], proxy, chrome_words)
                         page["samples"][engine].append(sample)
+                document.setdefault("load_per_pass", []).append(load_average())
                 document.update(
                     passes_completed=run + 1,
                     network_outages_waited_out=outages,
