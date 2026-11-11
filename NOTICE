@@ -1,0 +1,25 @@
+agent-browser (working name)
+Copyright 2026 the agent-browser authors
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes the following third-party data.
+
+--------------------------------------------------------------------------
+Tracker and ad-server blocklist
+--------------------------------------------------------------------------
+
+File:      crates/net/data/anudeep-adservers.txt (42,531 hosts, unmodified)
+Used by:   crates/net (compiled into the binary as a table of host hashes by
+           crates/net/build.rs; see crates/net/src/trackers.rs)
+Source:    Anudeep's Blacklist, adservers.txt
+           https://github.com/anudeepND/blacklist
+           https://raw.githubusercontent.com/anudeepND/blacklist/master/adservers.txt
+Version:   upstream commit 5179d7e164f3ec5b7ebb368071303fadc53e59e8
+           (2025-12-27), retrieved 2026-11-11
+SHA-256:   4cbe4ca57d726b9964f5b782cc7c211243cd7f7fa4b5947af3a2b3ec3560477e
+Licence:   MIT, Copyright (c) 2018 Anudeep ND <anudeep@protonmail.com>
+           Full text: crates/net/data/anudeep-adservers.LICENSE
+
+Rust crates this product links against are listed with their versions in
+Cargo.lock; each is distributed under its own licence.

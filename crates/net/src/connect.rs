@@ -1,0 +1,620 @@
+//! Opening connections: DNS, the private-network guard, TCP, an optional HTTP
+//! proxy, TLS with ALPN, and byte counting at the socket.
+
+use std::future::Future;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::task::{Context, Poll};
+use std::time::Duration;
+
+use hickory_resolver::TokioResolver;
+use http::Uri;
+use hyper_util::client::legacy::connect::{Connected, Connection};
+use hyper_util::rt::TokioIo;
+use rustls::pki_types::ServerName;
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, ReadBuf};
+use tokio::net::TcpStream;
+use tokio_rustls::client::TlsStream;
+use tokio_rustls::TlsConnector;
+
+use crate::error::NetError;
+
+/// At most this many resolved addresses are tried for one connection.
+const MAX_ADDRESSES_TRIED: usize = 4;
+/// A proxy's reply to `CONNECT` must fit in this many bytes.
+const MAX_PROXY_REPLY_BYTES: usize = 8192;
+
+/// Bytes and connections of one client, counted where a proxy provider counts
+/// them: at the TCP socket, in both directions, TLS and HTTP framing included.
+#[derive(Debug, Default)]
+pub(crate) struct Counters {
+    pub(crate) sent: AtomicU64,
+    pub(crate) received: AtomicU64,
+    pub(crate) connections: AtomicU64,
+    pub(crate) dns_lookups: AtomicU64,
+}
+
+/// An HTTP proxy (`http://[user:password@]host:port`). HTTPS requests are
+/// tunnelled with `CONNECT`; plain HTTP requests are sent to it in absolute form.
+#[derive(Clone, PartialEq, Eq)]
+pub struct Proxy {
+    pub(crate) host: String,
+    pub(crate) port: u16,
+    /// The ready-made `Proxy-Authorization` value, if the URL had credentials.
+    pub(crate) authorization: Option<String>,
+}
+
+impl std::fmt::Debug for Proxy {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let credentials = if self.authorization.is_some() {
+            "<credentials>@"
+        } else {
+            ""
+        };
+        write!(formatter, "Proxy(http://{credentials}{}:{})", self.host, self.port)
+    }
+}
+
+impl Proxy {
+    /// Parses a proxy URL. Only `http://` proxies are supported.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the URL is not `http://host[:port]`. The message never echoes the URL,
+    /// which may contain a password.
+    pub fn parse(proxy_url: &str) -> Result<Self, NetError> {
+        let invalid = |message: &str| NetError::Setup(format!("invalid proxy URL: {message}"));
+        let url = url::Url::parse(proxy_url).map_err(|_| invalid("not a URL"))?;
+        if url.scheme() != "http" {
+            return Err(invalid("only http:// proxies are supported"));
+        }
+        let host = url.host_str().ok_or_else(|| invalid("no host"))?;
+        let host = host.trim_start_matches('[').trim_end_matches(']').to_owned();
+        let authorization = (!url.username().is_empty()).then(|| {
+            let user = percent_decode(url.username());
+            let password = percent_decode(url.password().unwrap_or(""));
+            format!("Basic {}", base64(format!("{user}:{password}").as_bytes()))
+        });
+        Ok(Self {
+            host,
+            port: url.port().unwrap_or(80),
+            authorization,
+        })
+    }
+}
+
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        let hex = (bytes[at] == b'%')
+            .then(|| text.get(at + 1..at + 3))
+            .flatten()
+            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
+        match hex {
+            Some(byte) => {
+                out.push(byte);
+                at += 3;
+            }
+            None => {
+                out.push(bytes[at]);
+                at += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn base64(data: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
+    for chunk in data.chunks(3) {
+        let group = u32::from(chunk[0]) << 16
+            | u32::from(chunk.get(1).copied().unwrap_or(0)) << 8
+            | u32::from(chunk.get(2).copied().unwrap_or(0));
+        for position in 0..4 {
+            if position <= chunk.len() {
+                out.push(ALPHABET[(group >> (18 - 6 * position) & 0x3f) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// True for addresses that only make sense inside a private network or on the
+/// machine itself. A page must not be able to make the engine talk to them.
+pub(crate) fn is_private(address: IpAddr) -> bool {
+    match address {
+        IpAddr::V4(v4) => is_private_v4(v4),
+        IpAddr::V6(v6) => {
+            if let Some(mapped) = v6.to_ipv4_mapped() {
+                return is_private_v4(mapped);
+            }
+            let segments = v6.segments();
+            // NAT64 (64:ff9b::/96) carries an IPv4 address in its last 32 bits.
+            if segments[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
+                return is_private_v4(Ipv4Addr::from((u32::from(segments[6]) << 16) | u32::from(segments[7])));
+            }
+            v6 == Ipv6Addr::LOCALHOST
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || segments[0] & 0xfe00 == 0xfc00 // unique local fc00::/7
+                || segments[0] & 0xffc0 == 0xfe80 // link-local fe80::/10
+                || segments[0] & 0xffc0 == 0xfec0 // site-local (deprecated) fec0::/10
+                || (segments[0] == 0x2001 && segments[1] == 0x0db8) // documentation
+        }
+    }
+}
+
+fn is_private_v4(v4: Ipv4Addr) -> bool {
+    let [a, b, c, _] = v4.octets();
+    v4.is_private()
+        || v4.is_loopback()
+        || v4.is_link_local()
+        || v4.is_broadcast()
+        || v4.is_unspecified()
+        || v4.is_multicast()
+        || v4.is_documentation()
+        || a == 0 // "this network"
+        || (a == 100 && (64..128).contains(&b)) // carrier-grade NAT 100.64/10
+        || (a == 192 && b == 0 && c == 0) // IETF protocol assignments 192.0.0/24
+        || (a == 198 && (b == 18 || b == 19)) // benchmarking 198.18/15
+        || a >= 240 // reserved
+}
+
+/// Everything a connection attempt needs. Shared by all clones of the connector.
+pub(crate) struct ConnectorState {
+    /// `None` if the system resolver configuration could not be read; the
+    /// reason is kept and reported on the first lookup that needs it.
+    pub(crate) resolver: Result<TokioResolver, String>,
+    pub(crate) tls: TlsConnector,
+    pub(crate) counters: Arc<Counters>,
+    pub(crate) connect_timeout: Duration,
+    pub(crate) allow_private_network: bool,
+    pub(crate) proxy: Option<Proxy>,
+}
+
+/// The connector hyper's pool calls when it needs a new connection.
+#[derive(Clone)]
+pub(crate) struct Connector {
+    pub(crate) state: Arc<ConnectorState>,
+}
+
+impl tower_service::Service<Uri> for Connector {
+    type Response = Conn;
+    type Error = NetError;
+    type Future = Pin<Box<dyn Future<Output = Result<Conn, NetError>> + Send>>;
+
+    fn poll_ready(&mut self, _context: &mut Context<'_>) -> Poll<Result<(), NetError>> {
+        Poll::Ready(Ok(()))
+    }
+
+    fn call(&mut self, destination: Uri) -> Self::Future {
+        let state = Arc::clone(&self.state);
+        Box::pin(async move {
+            let limit = state.connect_timeout;
+            match tokio::time::timeout(limit, state.connect(destination)).await {
+                Ok(outcome) => outcome,
+                Err(_) => Err(NetError::Timeout {
+                    phase: "connect",
+                    seconds: limit.as_secs(),
+                }),
+            }
+        })
+    }
+}
+
+impl ConnectorState {
+    async fn connect(&self, destination: Uri) -> Result<Conn, NetError> {
+        let is_https = destination.scheme_str() == Some("https");
+        let host = destination.host().unwrap_or_default();
+        let host = host.trim_start_matches('[').trim_end_matches(']').to_owned();
+        let port = destination.port_u16().unwrap_or(if is_https { 443 } else { 80 });
+
+        let (stream, proxied) = match &self.proxy {
+            Some(proxy) => {
+                // The proxy is configuration, not page input: it may be local.
+                let mut stream = self.dial(&proxy.host, proxy.port, false).await?;
+                if !self.allow_private_network && host.parse::<IpAddr>().is_ok_and(is_private) {
+                    // The proxy resolves names, so only literal addresses can be checked here.
+                    return Err(NetError::PrivateAddress { host });
+                }
+                if is_https {
+                    open_tunnel(&mut stream, &host, port, proxy.authorization.as_deref()).await?;
+                }
+                (stream, !is_https)
+            }
+            None => (self.dial(&host, port, !self.allow_private_network).await?, false),
+        };
+
+        if !is_https {
+            return Ok(Conn {
+                io: TokioIo::new(Stream::Plain(stream)),
+                is_h2: false,
+                proxied,
+            });
+        }
+        let name = ServerName::try_from(host.clone()).map_err(|err| NetError::Tls {
+            host: host.clone(),
+            message: err.to_string(),
+        })?;
+        let tls = self.tls.connect(name, stream).await.map_err(|err| NetError::Tls {
+            host: host.clone(),
+            message: err.to_string(),
+        })?;
+        let is_h2 = tls.get_ref().1.alpn_protocol() == Some(b"h2");
+        Ok(Conn {
+            io: TokioIo::new(Stream::Tls(Box::new(tls))),
+            is_h2,
+            proxied: false,
+        })
+    }
+
+    /// Resolves `host` and opens a TCP connection to the first address that accepts.
+    async fn dial(&self, host: &str, port: u16, refuse_private: bool) -> Result<CountingStream, NetError> {
+        let addresses = self.resolve(host).await?;
+        let allowed: Vec<IpAddr> = addresses
+            .into_iter()
+            .filter(|address| !(refuse_private && is_private(*address)))
+            .take(MAX_ADDRESSES_TRIED)
+            .collect();
+        if allowed.is_empty() {
+            // Checked on the addresses actually dialled, so a name that
+            // resolves to a private address does not pass either.
+            return Err(NetError::PrivateAddress { host: host.to_owned() });
+        }
+        let mut last_error = String::new();
+        for address in allowed {
+            match TcpStream::connect(SocketAddr::new(address, port)).await {
+                Ok(stream) => {
+                    // Small writes (TLS records, HTTP/2 frames) should not wait for Nagle.
+                    let _ = stream.set_nodelay(true);
+                    self.counters.connections.fetch_add(1, Ordering::Relaxed);
+                    return Ok(CountingStream {
+                        inner: stream,
+                        counters: Arc::clone(&self.counters),
+                    });
+                }
+                Err(err) => last_error = format!("{address}: {err}"),
+            }
+        }
+        Err(NetError::Connect {
+            host: host.to_owned(),
+            message: last_error,
+        })
+    }
+
+    async fn resolve(&self, host: &str) -> Result<Vec<IpAddr>, NetError> {
+        if let Ok(address) = host.parse::<IpAddr>() {
+            return Ok(vec![address]);
+        }
+        let dns_error = |message: String| NetError::Dns {
+            host: host.to_owned(),
+            message,
+        };
+        let resolver = self.resolver.as_ref().map_err(|reason| dns_error(reason.clone()))?;
+        self.counters.dns_lookups.fetch_add(1, Ordering::Relaxed);
+        let found = resolver
+            .lookup_ip(host)
+            .await
+            .map_err(|err| dns_error(err.to_string()))?;
+        let addresses: Vec<IpAddr> = found.iter().collect();
+        if addresses.is_empty() {
+            return Err(dns_error(String::from("no addresses")));
+        }
+        Ok(addresses)
+    }
+}
+
+/// Asks the proxy for a tunnel to `host:port` and consumes its reply.
+async fn open_tunnel(
+    stream: &mut CountingStream,
+    host: &str,
+    port: u16,
+    authorization: Option<&str>,
+) -> Result<(), NetError> {
+    let authority = if host.contains(':') {
+        format!("[{host}]:{port}")
+    } else {
+        format!("{host}:{port}")
+    };
+    let mut request = format!("CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\n");
+    if let Some(value) = authorization {
+        request.push_str(&format!("Proxy-Authorization: {value}\r\n"));
+    }
+    request.push_str("\r\n");
+    let io_error = |err: std::io::Error| NetError::Proxy(format!("the connection to the proxy failed: {err}"));
+    stream.write_all(request.as_bytes()).await.map_err(io_error)?;
+
+    // Read byte by byte up to the blank line: nothing after it may be consumed,
+    // because the next bytes belong to the TLS handshake.
+    let mut reply = Vec::with_capacity(128);
+    while !reply.ends_with(b"\r\n\r\n") {
+        if reply.len() >= MAX_PROXY_REPLY_BYTES {
+            return Err(NetError::Proxy(String::from(
+                "the proxy's reply to CONNECT is too long",
+            )));
+        }
+        reply.push(stream.read_u8().await.map_err(io_error)?);
+    }
+    let status_line = reply.split(|byte| *byte == b'\r').next().unwrap_or_default();
+    let status_line = String::from_utf8_lossy(status_line);
+    let status = status_line.split(' ').nth(1).unwrap_or_default();
+    if status != "200" {
+        return Err(NetError::Proxy(format!("the proxy refused the tunnel: {status_line}")));
+    }
+    Ok(())
+}
+
+/// A TCP stream that adds every byte read and written to the client's counters.
+pub(crate) struct CountingStream {
+    inner: TcpStream,
+    counters: Arc<Counters>,
+}
+
+impl AsyncRead for CountingStream {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffer: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        let before = buffer.filled().len();
+        let outcome = Pin::new(&mut self.inner).poll_read(context, buffer);
+        let read = buffer.filled().len() - before;
+        self.counters.received.fetch_add(read as u64, Ordering::Relaxed);
+        outcome
+    }
+}
+
+impl AsyncWrite for CountingStream {
+    fn poll_write(mut self: Pin<&mut Self>, context: &mut Context<'_>, data: &[u8]) -> Poll<std::io::Result<usize>> {
+        let outcome = Pin::new(&mut self.inner).poll_write(context, data);
+        if let Poll::Ready(Ok(written)) = &outcome {
+            self.counters.sent.fetch_add(*written as u64, Ordering::Relaxed);
+        }
+        outcome
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(context)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(context)
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffers: &[std::io::IoSlice<'_>],
+    ) -> Poll<std::io::Result<usize>> {
+        let outcome = Pin::new(&mut self.inner).poll_write_vectored(context, buffers);
+        if let Poll::Ready(Ok(written)) = &outcome {
+            self.counters.sent.fetch_add(*written as u64, Ordering::Relaxed);
+        }
+        outcome
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.inner.is_write_vectored()
+    }
+}
+
+/// A connection's byte stream: plain TCP, or TLS over it.
+pub(crate) enum Stream {
+    Plain(CountingStream),
+    Tls(Box<TlsStream<CountingStream>>),
+}
+
+impl AsyncRead for Stream {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffer: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_read(context, buffer),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_read(context, buffer),
+        }
+    }
+}
+
+impl AsyncWrite for Stream {
+    fn poll_write(self: Pin<&mut Self>, context: &mut Context<'_>, data: &[u8]) -> Poll<std::io::Result<usize>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_write(context, data),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_write(context, data),
+        }
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_flush(context),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_flush(context),
+        }
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_shutdown(context),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_shutdown(context),
+        }
+    }
+
+    fn poll_write_vectored(
+        self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffers: &[std::io::IoSlice<'_>],
+    ) -> Poll<std::io::Result<usize>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_write_vectored(context, buffers),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_write_vectored(context, buffers),
+        }
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        match self {
+            Self::Plain(stream) => stream.is_write_vectored(),
+            Self::Tls(stream) => stream.is_write_vectored(),
+        }
+    }
+}
+
+/// What the connector hands to hyper: the stream plus what was negotiated.
+pub(crate) struct Conn {
+    io: TokioIo<Stream>,
+    is_h2: bool,
+    proxied: bool,
+}
+
+impl Connection for Conn {
+    fn connected(&self) -> Connected {
+        let connected = Connected::new().proxy(self.proxied);
+        if self.is_h2 {
+            connected.negotiated_h2()
+        } else {
+            connected
+        }
+    }
+}
+
+impl hyper::rt::Read for Conn {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffer: hyper::rt::ReadBufCursor<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.io).poll_read(context, buffer)
+    }
+}
+
+impl hyper::rt::Write for Conn {
+    fn poll_write(mut self: Pin<&mut Self>, context: &mut Context<'_>, data: &[u8]) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.io).poll_write(context, data)
+    }
+
+    fn poll_flush(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.io).poll_flush(context)
+    }
+
+    fn poll_shutdown(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.io).poll_shutdown(context)
+    }
+
+    fn poll_write_vectored(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffers: &[std::io::IoSlice<'_>],
+    ) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.io).poll_write_vectored(context, buffers)
+    }
+
+    fn is_write_vectored(&self) -> bool {
+        self.io.is_write_vectored()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn private_and_special_addresses_are_recognised() {
+        for address in [
+            "127.0.0.1",
+            "10.1.2.3",
+            "172.16.0.1",
+            "172.31.255.255",
+            "192.168.1.1",
+            "169.254.169.254",
+            "100.64.0.1",
+            "0.0.0.0",
+            "0.1.2.3",
+            "255.255.255.255",
+            "224.0.0.1",
+            "198.18.0.1",
+            "192.0.0.8",
+            "192.0.2.1",
+            "240.0.0.1",
+            "::1",
+            "::",
+            "fe80::1",
+            "fc00::1",
+            "fd12:3456::1",
+            "ff02::1",
+            "::ffff:127.0.0.1",
+            "::ffff:10.0.0.1",
+            "64:ff9b::7f00:1",
+            "2001:db8::1",
+        ] {
+            assert!(is_private(address.parse().unwrap()), "{address}");
+        }
+        for address in [
+            "1.1.1.1",
+            "8.8.8.8",
+            "93.184.216.34",
+            "172.32.0.1",
+            "100.128.0.1",
+            "198.20.0.1",
+            "2606:4700:4700::1111",
+            "::ffff:8.8.8.8",
+            "64:ff9b::808:808",
+        ] {
+            assert!(!is_private(address.parse().unwrap()), "{address}");
+        }
+    }
+
+    #[test]
+    fn proxy_urls_are_parsed_and_credentials_never_printed() {
+        let plain = Proxy::parse("http://127.0.0.1:8080").unwrap();
+        assert_eq!(
+            (plain.host.as_str(), plain.port, &plain.authorization),
+            ("127.0.0.1", 8080, &None)
+        );
+        assert_eq!(Proxy::parse("http://proxy.example").unwrap().port, 80);
+        assert_eq!(Proxy::parse("http://[::1]:3128").unwrap().host, "::1");
+
+        let with_login = Proxy::parse("http://user%40corp:p%3Ass%20word@proxy.example:3128").unwrap();
+        // base64("user@corp:p:ss word")
+        assert_eq!(
+            with_login.authorization.as_deref(),
+            Some("Basic dXNlckBjb3JwOnA6c3Mgd29yZA==")
+        );
+        let printed = format!("{with_login:?}");
+        assert_eq!(printed, "Proxy(http://<credentials>@proxy.example:3128)");
+
+        for bad in [
+            "https://proxy.example",
+            "socks5://proxy.example:1080",
+            "proxy.example:8080",
+            "http://",
+        ] {
+            let message = Proxy::parse(bad).unwrap_err().to_string();
+            assert!(message.contains("invalid proxy URL"), "{bad}: {message}");
+        }
+        let secret = Proxy::parse("ftp://user:hunter2@proxy.example")
+            .unwrap_err()
+            .to_string();
+        assert!(!secret.contains("hunter2"), "{secret}");
+    }
+
+    #[test]
+    fn base64_matches_the_rfc_test_vectors() {
+        for (input, expected) in [
+            ("", ""),
+            ("f", "Zg=="),
+            ("fo", "Zm8="),
+            ("foo", "Zm9v"),
+            ("foob", "Zm9vYg=="),
+            ("fooba", "Zm9vYmE="),
+            ("foobar", "Zm9vYmFy"),
+        ] {
+            assert_eq!(base64(input.as_bytes()), expected);
+        }
+    }
+}
