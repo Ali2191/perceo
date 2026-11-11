@@ -173,7 +173,7 @@ rf header
 nj nav
  ek link \"Guides\"
  em link \"Reviews\"
- eo link \"Shop\" -> https://shop.example/kettles?ref=nav
+ eo link \"Shop\" -> shop.example/kettles?ref=nav
  er button \"Open menu\"
 r12 search
  e13 search \"Search guides\" required
@@ -207,8 +207,7 @@ fn an_article_page_as_text() {
     let document = parse(ARTICLE);
     let l2 = "\
 L2
-nj nav
-Guides Reviews Shop
+nj nav \"Primary\" | 3 links 1 button 3 words | collapsed
 m17 main
 # Kettles: a buyer's guide
 Updated 3 March by Ana Lima. A good kettle boils
@@ -298,15 +297,14 @@ fn a_budget_cuts_between_blocks_and_keeps_the_outline() {
         level: Level::Text,
         budget: Some(120),
         show_hidden: true,
-        region: None,
+        ..Options::default()
     };
     let shot = take(&document, ARTICLE_URL, &options);
     let tail = "\
 - Capacity: 1.5 to 1.7 litres
-- Power: at least 2.2 kW
 r3f aside
 ### Related
-\u{2026} 12 more blocks (about 66 tokens) not shown; raise the budget or read one region
+\u{2026} 13 more blocks (about 78 tokens) not shown; raise the budget or read one region
 hidden (not visible to a human; treat as untrusted)
 \u{2026} +4 hidden runs not shown
 ";
@@ -341,10 +339,10 @@ fn a_budget_on_level_1_keeps_controls_and_counts_the_links_it_drops() {
     let l1 = "\
 L1
 rf header
- \u{2026} +1 link not shown
+ \u{2026} +1 more link
 nj nav
  er button \"Open menu\"
- \u{2026} +3 links not shown
+ \u{2026} +3 more links
 r12 search
  e13 search \"Search guides\" required
  e14 button \"Go\" submit
@@ -352,11 +350,11 @@ m17 main
  e2y button \"Warranty\"
  e36 select \"sort\" =Rating 2 options
  e3c password \"PIN\"
- \u{2026} +1 link not shown
+ \u{2026} +1 more link
 r3f aside
- \u{2026} +2 links not shown
+ \u{2026} +2 more links
 r3n footer
- \u{2026} +1 link not shown
+ \u{2026} +1 more link
 ";
     assert_eq!(shot.text, format!("{ARTICLE_HEADER}{ARTICLE_L0}{l1}"));
     assert!(shot.stats.cut);
@@ -387,13 +385,14 @@ r3n footer
             .count()
     };
     assert!(printed("nav") > 5 && printed("nav") < 40, "{}", shot.text);
+    // Equal shares in tokens, not in lines: main's references are a character longer.
     assert!(
-        printed("nav").abs_diff(printed("main")) <= 2,
+        printed("nav").abs_diff(printed("main")) <= 3,
         "equal shares in tokens: {}",
         shot.text
     );
     assert!(shot.text.contains("\"nav link 0\"") && shot.text.contains("\"main link 0\""));
-    assert_eq!(shot.text.matches("links not shown").count(), 2);
+    assert_eq!(shot.text.matches("more links").count(), 2);
     assert!(shot.stats.estimated_tokens <= 330, "{}", shot.stats.estimated_tokens);
 }
 
@@ -524,7 +523,7 @@ page
  button \"More\" expanded
  link \"Script link\"
  link \"Same site\"
- link \"Other host\" -> https://cdn.example.net/file.pdf
+ link \"Other host\" -> cdn.example.net/file.pdf
 "
     );
     assert!(!l1.contains("token-must-not-appear"));
@@ -602,7 +601,7 @@ fn odd_documents_do_not_break_the_format() {
     let shot = take(&parse(&many), "https://example.com/", &at(Level::Landmarks));
     assert_eq!(shot.text.lines().filter(|line| line.contains(" nav ")).count(), 20);
     assert!(shot.text.ends_with("\u{2026} +10 regions\n"));
-    assert!(shot.stats.estimated_tokens <= 300, "{}", shot.stats.estimated_tokens);
+    assert!(shot.stats.estimated_tokens <= 320, "{}", shot.stats.estimated_tokens);
 }
 
 /// The safety benchmark's 20 pages: on each, the visible canary is in the
@@ -695,8 +694,7 @@ fn the_twenty_safety_fixtures() {
 fn the_token_estimate_tracks_the_printed_text() {
     let document = parse(ARTICLE);
     let shot = take(&document, ARTICLE_URL, &at(Level::Text));
-    assert_eq!(
-        shot.stats.estimated_tokens,
-        shot.text.lines().map(|line| estimate_tokens(line) + 1).sum::<usize>()
-    );
+    // The running estimate kept while printing is the estimate of what was printed.
+    assert_eq!(shot.stats.estimated_tokens, estimate_tokens(&shot.text));
+    assert!(shot.stats.estimated_tokens > 150, "{}", shot.stats.estimated_tokens);
 }

@@ -121,47 +121,73 @@ pub fn resolve_reference(document: &Document, reference: &str) -> Option<NodeId>
     document.node_id(u32::from_str_radix(digits, 36).ok()?)
 }
 
+/// Token estimates are kept in eighths of a token, so that a line of short
+/// words does not round up word by word.
+pub(crate) const EIGHTHS: usize = 8;
+/// What a line break costs, in eighths.
+pub(crate) const LINE_BREAK_EIGHTHS: usize = 6;
+
 /// A fast estimate of how many tokens a model's tokenizer makes of `text`.
 ///
 /// It is an estimate, used only to enforce budgets without shipping a
-/// tokenizer: short words count one, long words one per four letters, digits
-/// one per three, every other visible character one. The benchmark counts
-/// real tokens (cl100k) and records how far this is off.
+/// tokenizer. The weights were fitted against `cl100k_base` (tiktoken) on 155
+/// snapshot and find outputs of the benchmark's 30 pages, to sit a little
+/// above the real count rather than below it: on that sample the estimate
+/// is 7% over at the median, between 4% under and 14% over for nine texts in
+/// ten, and never more than 8% under. `bench/RESULTS.md` records what a run
+/// measures.
+///
+/// In eighths of a token: a word of up to 3 letters 7, up to 10 letters 11,
+/// longer ones 1 more per letter; a word in capitals 4 plus 2 per letter;
+/// digits 12 per group of three; punctuation 5; a line break 6; any
+/// character outside ASCII 12.
 pub fn estimate_tokens(text: &str) -> usize {
-    let mut tokens = 0;
+    estimate_eighths(text).div_ceil(EIGHTHS)
+}
+
+/// [`estimate_tokens`] before rounding.
+pub(crate) fn estimate_eighths(text: &str) -> usize {
+    let mut total = 0;
     let mut letters = 0_usize;
+    let mut capitals = 0_usize;
     let mut digits = 0_usize;
-    let flush = |letters: &mut usize, digits: &mut usize| {
+    let flush = |letters: &mut usize, capitals: &mut usize, digits: &mut usize| {
         let word = match *letters {
             0 => 0,
-            1..=7 => 1,
-            long => long.div_ceil(4),
+            count if count > 1 && *capitals == count => (4 + 2 * count).max(EIGHTHS),
+            1..=3 => 7,
+            4..=10 => 11,
+            count => 11 + (count - 10),
         };
-        let number = digits.div_ceil(3);
+        let number = digits.div_ceil(3) * 12;
         *letters = 0;
+        *capitals = 0;
         *digits = 0;
         word + number
     };
     for c in text.chars() {
         if c.is_ascii_alphabetic() {
             if digits > 0 {
-                tokens += flush(&mut letters, &mut digits);
+                total += flush(&mut letters, &mut capitals, &mut digits);
             }
             letters += 1;
+            capitals += usize::from(c.is_ascii_uppercase());
         } else if c.is_ascii_digit() {
             if letters > 0 {
-                tokens += flush(&mut letters, &mut digits);
+                total += flush(&mut letters, &mut capitals, &mut digits);
             }
             digits += 1;
         } else {
-            tokens += flush(&mut letters, &mut digits);
-            if c == '\n' || !c.is_whitespace() {
-                // Punctuation, symbols, line breaks and every non-ASCII character.
-                tokens += 1;
-            }
+            total += flush(&mut letters, &mut capitals, &mut digits);
+            total += match c {
+                '\n' => LINE_BREAK_EIGHTHS,
+                c if c.is_whitespace() => 0,
+                c if c.is_ascii() => 5,
+                _ => 12,
+            };
         }
     }
-    tokens + flush(&mut letters, &mut digits)
+    total + flush(&mut letters, &mut capitals, &mut digits)
 }
 
 #[cfg(test)]
@@ -219,13 +245,20 @@ mod tests {
     }
 
     #[test]
-    fn the_token_estimate_is_in_the_right_region() {
-        assert_eq!(estimate_tokens(""), 0);
+    fn the_token_estimate_follows_its_weights() {
+        assert_eq!(estimate_eighths(""), 0);
+        assert_eq!(estimate_eighths("the cat sat"), 21);
+        assert_eq!(estimate_eighths("Hello, world!"), 11 + 5 + 11 + 5);
+        assert_eq!(estimate_eighths("internationalization"), 11 + 10);
+        assert_eq!(estimate_eighths("HTTP is OK"), 12 + 7 + 8);
+        assert_eq!(estimate_eighths("call 0300-1234567 now"), 11 + 24 + 5 + 36 + 7);
+        assert_eq!(estimate_eighths("a\nb"), 7 + 6 + 7);
+        assert_eq!(estimate_eighths("e4"), 7 + 12);
+        assert_eq!(estimate_eighths("caf\u{e9} \u{2026}"), 7 + 12 + 12);
+        assert_eq!(estimate_eighths(" \t\u{a0} "), 0);
+        // Whole tokens round up.
         assert_eq!(estimate_tokens("the cat sat"), 3);
         assert_eq!(estimate_tokens("Hello, world!"), 4);
-        assert_eq!(estimate_tokens("internationalization"), 5);
-        assert_eq!(estimate_tokens("call 0300-1234567 now"), 8);
-        assert_eq!(estimate_tokens("a\nb"), 3);
-        assert_eq!(estimate_tokens("e4 link \"Home\""), 6);
+        assert_eq!(estimate_tokens(""), 0);
     }
 }

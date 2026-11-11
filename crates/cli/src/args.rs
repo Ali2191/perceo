@@ -7,18 +7,36 @@ pub(crate) const USAGE: &str = "\
 perceo: a headless browser for AI agents (early development)
 
 Usage:
-  perceo snapshot <url> [options]   Load a page and print what a model should read
-  perceo eval <script>              Run a script in a fresh V8 context and print its value
-  perceo --version                  Print the version and the V8 version
-  perceo --help                     Print this help
+  perceo snapshot <url> [options]            Load a page and print what a model should read
+  perceo find <url> <query>... [options]     Load a page and print only what matches each query
+  perceo extract <url> --schema <json|@file> Load a page and fill a JSON schema from it
+  perceo eval <script>                       Run a script in a fresh V8 context and print its value
+  perceo --version                           Print the version and the V8 version
+  perceo --help                              Print this help
 
 Snapshot options:
   --level 0|1|2            0 landmarks; 1 landmarks and interactive elements (default); 2 text
   --budget <tokens>        Stop at about this many tokens (estimated) and say what was left out
   --hidden                 Also print text a human would not see, marked, in its own section
-  --region <ref>           Only the region or element with this reference (from an earlier snapshot)
+  --region <ref>           Only the region or element with this reference (from an earlier snapshot),
+                           in full: every link, navigation expanded
+  --links <n|all>          Level 1 prints at most n links per region and counts the rest (default 20)
+  --expand-nav             Level 2 prints the text of navigation regions (default: one line each)
   --json                   Print one JSON object: the snapshot, counts, bytes, timings, requests
-  --all-levels             With --json: also include the text of all three levels (one fetch)
+  --all-levels             With --json: also include the text of all three levels, and of level 2
+                           with navigation expanded (one fetch)
+
+Find options:
+  --budget <tokens>        Stop at about this many tokens per query (default 1000)
+  --region <ref>           Search only inside this region or element
+  --json                   Print one JSON object: per query the text and the hits, plus the load report
+
+Extract options:
+  --schema <json|@file>    The schema: an object with properties; each property may give a type,
+                           a CSS `selector`, an `attribute`, a `description`, and `items` for arrays
+  --json                   Wrap the result in the load report (bytes, timings, requests)
+
+Options for every command that loads a page:
   --proxy <url>            Send everything through this HTTP proxy (http://[user:pass@]host:port);
                            or set PERCEO_PROXY, which keeps credentials out of the process list
   --allow-private-network  Allow private, loopback and link-local addresses (refused by default)
@@ -30,21 +48,62 @@ Snapshot options:
 Pages are loaded statically: no page JavaScript runs yet, and images, fonts, media and
 known trackers are never fetched. See README.md for what works.";
 
-/// What `snapshot` was asked to do.
+/// How to load the page, whatever is done with it afterwards.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct SnapshotArgs {
+pub(crate) struct LoadArgs {
     pub(crate) url: String,
-    pub(crate) level: Level,
-    pub(crate) budget: Option<usize>,
-    pub(crate) hidden: bool,
-    pub(crate) region: Option<String>,
-    pub(crate) json: bool,
-    pub(crate) all_levels: bool,
     pub(crate) proxy: Option<String>,
     pub(crate) allow_private_network: bool,
     pub(crate) stylesheets: bool,
     pub(crate) timeout_seconds: u64,
     pub(crate) user_agent: Option<String>,
+}
+
+impl Default for LoadArgs {
+    fn default() -> Self {
+        Self {
+            url: String::new(),
+            proxy: None,
+            allow_private_network: false,
+            stylesheets: true,
+            timeout_seconds: 30,
+            user_agent: None,
+        }
+    }
+}
+
+/// What `snapshot` was asked to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct SnapshotArgs {
+    pub(crate) load: LoadArgs,
+    pub(crate) level: Level,
+    pub(crate) budget: Option<usize>,
+    pub(crate) hidden: bool,
+    pub(crate) region: Option<String>,
+    /// `None`: the default cap; `Some(None)`: every link; `Some(Some(n))`: n per region.
+    pub(crate) links: Option<Option<usize>>,
+    pub(crate) expand_navigation: bool,
+    pub(crate) json: bool,
+    pub(crate) all_levels: bool,
+}
+
+/// What `find` was asked to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct FindArgs {
+    pub(crate) load: LoadArgs,
+    pub(crate) queries: Vec<String>,
+    pub(crate) budget: Option<usize>,
+    pub(crate) region: Option<String>,
+    pub(crate) json: bool,
+}
+
+/// What `extract` was asked to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ExtractArgs {
+    pub(crate) load: LoadArgs,
+    /// The schema as JSON text, or `@path` of a file holding it.
+    pub(crate) schema: String,
+    pub(crate) json: bool,
 }
 
 /// What the command line asked for.
@@ -54,6 +113,8 @@ pub(crate) enum Command {
     Version,
     Eval(String),
     Snapshot(SnapshotArgs),
+    Find(FindArgs),
+    Extract(ExtractArgs),
 }
 
 /// Parses the arguments after the program name.
@@ -66,74 +127,157 @@ pub(crate) fn parse(args: &[String]) -> Result<Command, String> {
         [command] if command == "eval" => Err(String::from("eval needs a script argument")),
         [command, ..] if command == "eval" => Err(String::from("eval takes exactly one script argument")),
         [command, rest @ ..] if command == "snapshot" => parse_snapshot(rest).map(Command::Snapshot),
+        [command, rest @ ..] if command == "find" => parse_find(rest).map(Command::Find),
+        [command, rest @ ..] if command == "extract" => parse_extract(rest).map(Command::Extract),
         [other, ..] => Err(format!("unknown command or option: {other}")),
     }
 }
 
+type Rest<'a> = std::slice::Iter<'a, String>;
+
+fn value_of(option: &str, what: &str, rest: &mut Rest<'_>) -> Result<String, String> {
+    rest.next().cloned().ok_or_else(|| format!("{option} needs {what}"))
+}
+
+fn budget_of(option: &str, rest: &mut Rest<'_>) -> Result<usize, String> {
+    let given = value_of(option, "a number of tokens", rest)?;
+    let tokens: usize = given
+        .parse()
+        .map_err(|_| format!("--budget must be a number of tokens, not {given:?}"))?;
+    if tokens == 0 {
+        return Err(String::from("--budget must be at least 1"));
+    }
+    Ok(tokens)
+}
+
+/// Handles an option every page-loading command takes. `Ok(false)`: not one of them.
+fn load_option(option: &str, rest: &mut Rest<'_>, load: &mut LoadArgs) -> Result<bool, String> {
+    match option {
+        "--timeout" => {
+            let given = value_of(option, "a number of seconds", rest)?;
+            load.timeout_seconds = given
+                .parse()
+                .ok()
+                .filter(|seconds| (1..=600).contains(seconds))
+                .ok_or_else(|| format!("--timeout must be 1 to 600 seconds, not {given:?}"))?;
+        }
+        "--proxy" => load.proxy = Some(value_of(option, "a proxy URL", rest)?),
+        "--user-agent" => load.user_agent = Some(value_of(option, "honest, chrome or a string", rest)?),
+        "--allow-private-network" => load.allow_private_network = true,
+        "--no-stylesheets" => load.stylesheets = false,
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
 fn parse_snapshot(args: &[String]) -> Result<SnapshotArgs, String> {
     let mut parsed = SnapshotArgs {
-        url: String::new(),
+        load: LoadArgs::default(),
         level: Level::Interactive,
         budget: None,
         hidden: false,
         region: None,
+        links: None,
+        expand_navigation: false,
         json: false,
         all_levels: false,
-        proxy: None,
-        allow_private_network: false,
-        stylesheets: true,
-        timeout_seconds: 30,
-        user_agent: None,
     };
     let mut url = None;
-    let mut args = args.iter();
-    while let Some(arg) = args.next() {
-        let mut value = |what: &str| args.next().cloned().ok_or_else(|| format!("{arg} needs {what}"));
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if load_option(arg, &mut rest, &mut parsed.load)? {
+            continue;
+        }
         match arg.as_str() {
             "--level" => {
-                let given = value("a level: 0, 1 or 2")?;
+                let given = value_of(arg, "a level: 0, 1 or 2", &mut rest)?;
                 parsed.level = given
                     .parse()
                     .ok()
                     .and_then(Level::from_number)
                     .ok_or_else(|| format!("--level must be 0, 1 or 2, not {given:?}"))?;
             }
-            "--budget" => {
-                let given = value("a number of tokens")?;
-                let tokens: usize = given
-                    .parse()
-                    .map_err(|_| format!("--budget must be a number of tokens, not {given:?}"))?;
-                if tokens == 0 {
-                    return Err(String::from("--budget must be at least 1"));
-                }
-                parsed.budget = Some(tokens);
+            "--budget" => parsed.budget = Some(budget_of(arg, &mut rest)?),
+            "--links" => {
+                let given = value_of(arg, "a number of links or `all`", &mut rest)?;
+                parsed.links = Some(match given.as_str() {
+                    "all" => None,
+                    number => Some(
+                        number
+                            .parse()
+                            .map_err(|_| format!("--links must be a number or `all`, not {given:?}"))?,
+                    ),
+                });
             }
-            "--timeout" => {
-                let given = value("a number of seconds")?;
-                parsed.timeout_seconds = given
-                    .parse()
-                    .ok()
-                    .filter(|seconds| (1..=600).contains(seconds))
-                    .ok_or_else(|| format!("--timeout must be 1 to 600 seconds, not {given:?}"))?;
-            }
-            "--region" => parsed.region = Some(value("a reference such as m3")?),
-            "--proxy" => parsed.proxy = Some(value("a proxy URL")?),
-            "--user-agent" => parsed.user_agent = Some(value("honest, chrome or a string")?),
+            "--region" => parsed.region = Some(value_of(arg, "a reference such as m3", &mut rest)?),
             "--hidden" => parsed.hidden = true,
+            "--expand-nav" => parsed.expand_navigation = true,
             "--json" => parsed.json = true,
             "--all-levels" => parsed.all_levels = true,
-            "--allow-private-network" => parsed.allow_private_network = true,
-            "--no-stylesheets" => parsed.stylesheets = false,
             option if option.starts_with('-') => return Err(format!("unknown snapshot option: {option}")),
             _ if url.is_some() => return Err(format!("snapshot takes one URL; unexpected argument {arg:?}")),
             _ => url = Some(arg.clone()),
         }
     }
-    parsed.url = url.ok_or_else(|| String::from("snapshot needs a URL"))?;
+    parsed.load.url = url.ok_or_else(|| String::from("snapshot needs a URL"))?;
     if parsed.all_levels && !parsed.json {
         return Err(String::from("--all-levels only makes sense with --json"));
     }
     Ok(parsed)
+}
+
+fn parse_find(args: &[String]) -> Result<FindArgs, String> {
+    let mut parsed = FindArgs {
+        load: LoadArgs::default(),
+        queries: Vec::new(),
+        budget: None,
+        region: None,
+        json: false,
+    };
+    let mut url = None;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if load_option(arg, &mut rest, &mut parsed.load)? {
+            continue;
+        }
+        match arg.as_str() {
+            "--budget" => parsed.budget = Some(budget_of(arg, &mut rest)?),
+            "--region" => parsed.region = Some(value_of(arg, "a reference such as m3", &mut rest)?),
+            "--json" => parsed.json = true,
+            option if option.starts_with("--") => return Err(format!("unknown find option: {option}")),
+            _ if url.is_none() => url = Some(arg.clone()),
+            _ if arg.trim().is_empty() => return Err(String::from("a find query must not be empty")),
+            _ => parsed.queries.push(arg.clone()),
+        }
+    }
+    parsed.load.url = url.ok_or_else(|| String::from("find needs a URL and a query"))?;
+    if parsed.queries.is_empty() {
+        return Err(String::from("find needs at least one query after the URL"));
+    }
+    Ok(parsed)
+}
+
+fn parse_extract(args: &[String]) -> Result<ExtractArgs, String> {
+    let mut load = LoadArgs::default();
+    let mut schema = None;
+    let mut json = false;
+    let mut url = None;
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if load_option(arg, &mut rest, &mut load)? {
+            continue;
+        }
+        match arg.as_str() {
+            "--schema" => schema = Some(value_of(arg, "a JSON schema or @file", &mut rest)?),
+            "--json" => json = true,
+            option if option.starts_with('-') => return Err(format!("unknown extract option: {option}")),
+            _ if url.is_some() => return Err(format!("extract takes one URL; unexpected argument {arg:?}")),
+            _ => url = Some(arg.clone()),
+        }
+    }
+    load.url = url.ok_or_else(|| String::from("extract needs a URL"))?;
+    let schema = schema.ok_or_else(|| String::from("extract needs --schema"))?;
+    Ok(ExtractArgs { load, schema, json })
 }
 
 #[cfg(test)]
@@ -173,17 +317,22 @@ mod tests {
     #[test]
     fn snapshot_defaults_are_level_1_with_the_cost_first_policy() {
         let parsed = snapshot(&["https://example.com/"]).unwrap();
-        assert_eq!(parsed.url, "https://example.com/");
+        assert_eq!(parsed.load.url, "https://example.com/");
         assert_eq!(parsed.level, Level::Interactive);
         assert_eq!(
             (parsed.budget, parsed.hidden, parsed.json, parsed.region.as_deref()),
             (None, false, false, None)
         );
         assert_eq!(
-            (parsed.allow_private_network, parsed.stylesheets, parsed.timeout_seconds),
+            (
+                parsed.load.allow_private_network,
+                parsed.load.stylesheets,
+                parsed.load.timeout_seconds
+            ),
             (false, true, 30)
         );
-        assert_eq!((parsed.proxy, parsed.user_agent), (None, None));
+        assert_eq!((parsed.load.proxy, parsed.load.user_agent), (None, None));
+        assert_eq!((parsed.links, parsed.expand_navigation), (None, false));
     }
 
     #[test]
@@ -209,11 +358,11 @@ mod tests {
         ])
         .unwrap();
         assert_eq!((parsed.level, parsed.budget), (Level::Text, Some(1500)));
-        assert!(parsed.hidden && parsed.json && parsed.allow_private_network && !parsed.stylesheets);
+        assert!(parsed.hidden && parsed.json && parsed.load.allow_private_network && !parsed.load.stylesheets);
         assert_eq!(parsed.region.as_deref(), Some("m3"));
-        assert_eq!(parsed.proxy.as_deref(), Some("http://127.0.0.1:8080"));
+        assert_eq!(parsed.load.proxy.as_deref(), Some("http://127.0.0.1:8080"));
         assert_eq!(
-            (parsed.timeout_seconds, parsed.user_agent.as_deref()),
+            (parsed.load.timeout_seconds, parsed.load.user_agent.as_deref()),
             (5, Some("probe/1"))
         );
         assert_eq!(snapshot(&["--level", "0", "x"]).unwrap().level, Level::Landmarks);
@@ -238,6 +387,70 @@ mod tests {
             (&["a", "--all-levels"], "only makes sense with --json"),
         ] {
             let message = snapshot(given).unwrap_err();
+            assert!(message.contains(expected), "{given:?}: {message}");
+        }
+    }
+
+    #[test]
+    fn links_and_navigation_can_be_opened_up() {
+        assert_eq!(snapshot(&["x", "--links", "all"]).unwrap().links, Some(None));
+        assert_eq!(snapshot(&["x", "--links", "5"]).unwrap().links, Some(Some(5)));
+        assert!(snapshot(&["x", "--expand-nav"]).unwrap().expand_navigation);
+        assert!(snapshot(&["x", "--links", "few"])
+            .unwrap_err()
+            .contains("a number or `all`"));
+    }
+
+    #[test]
+    fn find_takes_a_url_then_queries() {
+        let Command::Find(parsed) = parse(&args(&[
+            "find",
+            "example.com",
+            "delivery time",
+            "--budget",
+            "300",
+            "who wrote it",
+            "--json",
+            "--user-agent",
+            "chrome",
+        ]))
+        .unwrap() else {
+            panic!("not a find command");
+        };
+        assert_eq!(parsed.load.url, "example.com");
+        assert_eq!(parsed.queries, ["delivery time", "who wrote it"]);
+        assert_eq!((parsed.budget, parsed.json), (Some(300), true));
+        assert_eq!(parsed.load.user_agent.as_deref(), Some("chrome"));
+        for (given, expected) in [
+            (&["find"][..], "needs a URL"),
+            (&["find", "example.com"], "at least one query"),
+            (&["find", "example.com", " "], "must not be empty"),
+            (&["find", "example.com", "q", "--level", "2"], "unknown find option"),
+        ] {
+            let message = parse(&args(given)).unwrap_err();
+            assert!(message.contains(expected), "{given:?}: {message}");
+        }
+    }
+
+    #[test]
+    fn extract_takes_a_url_and_a_schema() {
+        let Command::Extract(parsed) =
+            parse(&args(&["extract", "example.com", "--schema", "{}", "--timeout", "9"])).unwrap()
+        else {
+            panic!("not an extract command");
+        };
+        assert_eq!(
+            (parsed.load.url.as_str(), parsed.schema.as_str()),
+            ("example.com", "{}")
+        );
+        assert_eq!((parsed.load.timeout_seconds, parsed.json), (9, false));
+        for (given, expected) in [
+            (&["extract", "example.com"][..], "needs --schema"),
+            (&["extract", "--schema", "{}"], "needs a URL"),
+            (&["extract", "a", "b", "--schema", "{}"], "takes one URL"),
+            (&["extract", "a", "--schema"], "--schema needs"),
+        ] {
+            let message = parse(&args(given)).unwrap_err();
             assert!(message.contains(expected), "{given:?}: {message}");
         }
     }

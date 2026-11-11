@@ -44,18 +44,30 @@ pub(crate) enum ItemClass {
 #[derive(Debug)]
 pub(crate) struct Item {
     pub(crate) id: NodeId,
+    /// Position among items and blocks together, in document order.
+    pub(crate) order: u32,
     pub(crate) landmark: usize,
     /// Indexes into [`Page::groups`], outermost first.
     pub(crate) groups: Vec<usize>,
     pub(crate) class: ItemClass,
     /// The line without its reference: kind, quoted name, state, constraints.
     pub(crate) line: String,
+    /// The accessible name, as printed (cut, unquoted).
+    pub(crate) name: String,
+    /// For a link: where it goes, resolved, without a fragment unless the
+    /// fragment is all that distinguishes it from this page. Two links of one
+    /// region with the same destination are one choice for an agent.
+    pub(crate) destination: Option<String>,
 }
 
 /// A run of readable text: a paragraph, a heading, a list item, a table row.
 #[derive(Debug)]
 pub(crate) struct Block {
     pub(crate) landmark: usize,
+    /// Position among items and blocks together, in document order.
+    pub(crate) order: u32,
+    /// The element the block's first text sits in.
+    pub(crate) anchor: NodeId,
     pub(crate) is_heading: bool,
     pub(crate) text: String,
 }
@@ -171,6 +183,8 @@ struct Analyser<'a> {
     skipping: Option<NodeId>,
 
     block: String,
+    /// The element holding the first visible text of the open block.
+    block_anchor: Option<NodeId>,
     block_is_preformatted: bool,
     heading: Option<(NodeId, u8)>,
     /// Open lists: the element, and the next number for an ordered one.
@@ -184,6 +198,8 @@ struct Analyser<'a> {
     /// element. Text joins it if it is hidden for the same reason inside that element.
     open_hidden: Option<(usize, &'static str, NodeId)>,
     alts_used_as_names: HashSet<NodeId>,
+    /// The next [`Item::order`] or [`Block::order`].
+    next_order: u32,
 }
 
 /// Analyses the subtree at `root` (the document node for a whole page).
@@ -248,6 +264,7 @@ pub(crate) fn analyse(document: &Document, visibility: &dyn Visibility, url: Opt
         group_stack: Vec::new(),
         skipping: None,
         block: String::new(),
+        block_anchor: None,
         block_is_preformatted: false,
         heading: None,
         lists: Vec::new(),
@@ -257,6 +274,7 @@ pub(crate) fn analyse(document: &Document, visibility: &dyn Visibility, url: Opt
         at_boundary: false,
         open_hidden: None,
         alts_used_as_names: HashSet::new(),
+        next_order: 0,
     };
     analyser.walk(root);
     analyser.flush_block();
@@ -312,6 +330,12 @@ impl<'a> Analyser<'a> {
             }
             Ok(NodeKind::Document) | Err(_) => {}
         }
+    }
+
+    fn take_order(&mut self) -> u32 {
+        let order = self.next_order;
+        self.next_order += 1;
+        order
     }
 
     fn hidden(&self, element: NodeId) -> Option<HiddenReason> {
@@ -407,7 +431,8 @@ impl<'a> Analyser<'a> {
                 self.page.groups.push(label);
             }
             if let Some((class, kind)) = self.classify(id, tag) {
-                let line = self.describe(id, tag, class, kind);
+                let (line, name) = self.describe(id, tag, class, kind);
+                let destination = (class == ItemClass::Link).then(|| self.link_destination(id)).flatten();
                 let landmark = self.landmark_stack.last().copied().unwrap_or(0);
                 let counts = &mut self.page.landmarks[landmark];
                 match class {
@@ -415,12 +440,16 @@ impl<'a> Analyser<'a> {
                     ItemClass::Field => counts.fields += 1,
                     ItemClass::Button => counts.buttons += 1,
                 }
+                let order = self.take_order();
                 self.page.items.push(Item {
                     id,
+                    order,
                     landmark,
                     groups: self.group_stack.iter().map(|(_, group)| *group).collect(),
                     class,
                     line,
+                    name,
+                    destination,
                 });
             }
         }
@@ -515,6 +544,7 @@ impl<'a> Analyser<'a> {
         if text.chars().any(|c| !c.is_whitespace() && !is_invisible(c)) {
             self.at_boundary = false;
             self.open_hidden = None;
+            self.block_anchor.get_or_insert(anchor);
         }
     }
 
@@ -565,6 +595,7 @@ impl<'a> Analyser<'a> {
 
     fn flush_block(&mut self) {
         let preformatted = std::mem::take(&mut self.block_is_preformatted);
+        let anchor = self.block_anchor.take();
         let text = if preformatted {
             self.block.trim_matches('\n').trim_end()
         } else {
@@ -579,6 +610,11 @@ impl<'a> Analyser<'a> {
             line.push_str("> ");
         }
         let heading = self.heading.map(|(_, level)| level);
+        let anchor = self
+            .heading
+            .map(|(element, _)| element)
+            .or(anchor)
+            .unwrap_or(self.page.landmarks[self.landmark_stack.last().copied().unwrap_or(0)].id);
         if let Some(level) = heading {
             for _ in 0..level {
                 line.push('#');
@@ -599,8 +635,11 @@ impl<'a> Analyser<'a> {
         if let (Some(label), true, true) = (label_candidate, landmark.label.is_empty(), landmark.role != "form") {
             landmark.label = quoted(&label);
         }
+        let order = self.take_order();
         self.page.blocks.push(Block {
             landmark: landmark_index,
+            order,
+            anchor,
             is_heading: heading.is_some(),
             text: line,
         });
@@ -902,8 +941,9 @@ impl<'a> Analyser<'a> {
         self.attribute(id, "title").map(collapsed).unwrap_or_default()
     }
 
-    /// The printed line of an interactive element, without its reference.
-    fn describe(&mut self, id: NodeId, tag: &str, class: ItemClass, kind: &'static str) -> String {
+    /// The printed line of an interactive element, without its reference, and
+    /// the name in it.
+    fn describe(&mut self, id: NodeId, tag: &str, class: ItemClass, kind: &'static str) -> (String, String) {
         let name = self.name(id, tag, class);
         // "Telephone:" names the field "Telephone".
         let name = truncated(name.trim_end_matches([':', ' ']), MAX_NAME_CHARS);
@@ -1015,28 +1055,118 @@ impl<'a> Analyser<'a> {
                 line.push_str(&target);
             }
         }
-        line
+        (line, name)
     }
 
-    /// Where a link goes, when that is somewhere other than this site.
-    fn link_target(&self, id: NodeId) -> Option<String> {
+    fn resolve_href(&self, id: NodeId) -> Option<Url> {
         let href = self.attribute(id, "href")?.trim();
-        let resolved = match &self.base {
-            Some(base) => base.join(href).ok()?,
-            None => Url::parse(href).ok()?,
-        };
+        match &self.base {
+            Some(base) => base.join(href).ok(),
+            None => Url::parse(href).ok(),
+        }
+    }
+
+    /// The key two links share when they lead to the same place.
+    fn link_destination(&self, id: NodeId) -> Option<String> {
+        let mut resolved = self.resolve_href(id)?;
+        if resolved.scheme() == "javascript" {
+            return None;
+        }
+        strip_tracking(&mut resolved);
+        let same_page = self.base.as_ref().is_some_and(|base| {
+            base.host_str() == resolved.host_str() && base.path() == resolved.path() && base.query() == resolved.query()
+        });
+        if !same_page {
+            resolved.set_fragment(None);
+        }
+        Some(resolved.into())
+    }
+
+    /// Where a link goes, when that is somewhere other than this site, in
+    /// its shortest unambiguous form (see [`short_target`]). A link within
+    /// the site prints no target: an agent follows it by its reference.
+    fn link_target(&self, id: NodeId) -> Option<String> {
+        let resolved = self.resolve_href(id)?;
         match resolved.scheme() {
             "http" | "https" => {
                 let host = resolved.host_str()?.to_ascii_lowercase();
                 if self.page_host.as_deref() == Some(host.as_str()) {
                     return None;
                 }
-                let mut target = resolved;
-                target.set_fragment(None);
-                Some(truncated(target.as_str(), MAX_TARGET_CHARS))
+                Some(truncated(&short_target(resolved), MAX_TARGET_CHARS))
             }
             "javascript" => None,
             _ => Some(truncated(resolved.as_str(), MAX_TARGET_CHARS)),
         }
     }
+}
+
+/// Query parameters that identify a campaign or a click, not a page. They are
+/// removed from printed targets and ignored when comparing destinations.
+fn is_tracking_parameter(name: &str) -> bool {
+    const EXACT: [&str; 24] = [
+        "fbclid",
+        "gclid",
+        "gclsrc",
+        "gbraid",
+        "wbraid",
+        "dclid",
+        "msclkid",
+        "yclid",
+        "twclid",
+        "ttclid",
+        "igshid",
+        "mc_cid",
+        "mc_eid",
+        "_ga",
+        "_gl",
+        "_hsenc",
+        "_hsmi",
+        "mkt_tok",
+        "li_fat_id",
+        "s_kwcid",
+        "vero_id",
+        "oly_anon_id",
+        "oly_enc_id",
+        "ref_src",
+    ];
+    let name = name.to_ascii_lowercase();
+    name.starts_with("utm_") || EXACT.contains(&name.as_str())
+}
+
+fn strip_tracking(url: &mut Url) {
+    if url.query().is_none() {
+        return;
+    }
+    let kept: Vec<(String, String)> = url
+        .query_pairs()
+        .filter(|(name, _)| !is_tracking_parameter(name))
+        .map(|(name, value)| (name.into_owned(), value.into_owned()))
+        .collect();
+    if kept.len() == url.query_pairs().count() {
+        return; // Nothing to remove: leave the query exactly as the page wrote it.
+    }
+    if kept.is_empty() {
+        url.set_query(None);
+    } else {
+        url.query_pairs_mut().clear().extend_pairs(kept);
+    }
+}
+
+/// An `http(s)` address as short as it can be and still be followed:
+/// `https://` is implied (`http://` is kept, because it is the exception),
+/// tracking parameters and the fragment are gone, and a bare host has no
+/// trailing slash. `https://shop.example/kettles?utm_source=x#top` prints as
+/// `shop.example/kettles`.
+fn short_target(mut url: Url) -> String {
+    url.set_fragment(None);
+    strip_tracking(&mut url);
+    let text = url.as_str();
+    let text = text.strip_prefix("https://").unwrap_or(text);
+    let text = if url.path() == "/" && url.query().is_none() {
+        text.trim_end_matches('/')
+    } else {
+        text
+    };
+    text.to_owned()
 }

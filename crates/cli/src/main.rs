@@ -1,8 +1,9 @@
 //! `perceo`: the command-line entry point.
 //!
-//! Two commands do real work: `snapshot` loads a page statically (no page
-//! JavaScript yet) and prints what a model should read, and `eval` runs a
-//! script in V8. The two are not connected yet, and there are no protocol
+//! Three commands load a page statically (no page JavaScript yet):
+//! `snapshot` prints what a model should read, `find` prints only what
+//! matches a query, and `extract` fills a JSON schema. `eval` runs a script
+//! in V8. Pages and V8 are not connected yet, and there are no protocol
 //! servers.
 
 use std::process::ExitCode;
@@ -11,6 +12,9 @@ use std::process::ExitCode;
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 mod args;
+mod extract;
+mod find;
+mod load;
 mod snapshot;
 
 use args::{parse, Command, USAGE};
@@ -51,22 +55,26 @@ fn main() -> ExitCode {
                 }
             }
         }
-        Ok(Command::Snapshot(arguments)) => {
-            let outcome = snapshot::run(&arguments);
-            // A closed pipe (`| head`) is not worth a panic.
-            let _ = std::io::Write::write_all(&mut std::io::stdout().lock(), outcome.stdout.as_bytes());
-            if let Some(message) = outcome.stderr {
-                eprintln!("perceo: {message}");
-            }
-            if outcome.success {
-                ExitCode::SUCCESS
-            } else {
-                ExitCode::FAILURE
-            }
-        }
+        Ok(Command::Snapshot(arguments)) => finish(snapshot::run(&arguments)),
+        Ok(Command::Find(arguments)) => finish(find::run(&arguments)),
+        Ok(Command::Extract(arguments)) => finish(extract::run(&arguments)),
         Err(message) => {
             eprintln!("perceo: {message}\n\n{USAGE}");
             ExitCode::from(2)
         }
+    }
+}
+
+/// Prints what a page-loading command produced and turns it into an exit code.
+fn finish(outcome: load::Outcome) -> ExitCode {
+    // A closed pipe (`| head`) is not worth a panic.
+    let _ = std::io::Write::write_all(&mut std::io::stdout().lock(), outcome.stdout.as_bytes());
+    if let Some(message) = outcome.stderr {
+        eprintln!("perceo: {message}");
+    }
+    if outcome.success {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
     }
 }

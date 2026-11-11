@@ -28,10 +28,20 @@
 //! * **A budget cuts at a boundary and says so.** Text is cut between blocks
 //!   and the headings after the cut are still listed; links beyond a region's
 //!   share are counted, not printed.
+//! * **Links are choices, not addresses.** At level 1 two links of a region
+//!   that lead to the same place print once, a region prints at most
+//!   [`DEFAULT_MAX_LINKS`] of them and counts the rest, and a target is
+//!   printed only when it leaves the site, in its shortest form.
+//! * **Navigation is not content.** At level 2 a `nav` region is one line
+//!   saying what it holds; its reference expands it.
 //!
-//! Not built yet, though the design has them: find, schema extraction, and
-//! per-step diffs.
+//! Two ways to not read the page at all: [`find`] returns the few lines that
+//! match a query, and [`extract`] fills a JSON schema from the page.
+//!
+//! Not built yet, though the design has it: per-step diffs.
 
+mod extract;
+mod find;
 mod page;
 mod text;
 
@@ -39,8 +49,15 @@ use perceo_css::Visibility;
 use perceo_dom::{Document, NodeId};
 use url::Url;
 
+use std::collections::{HashMap, HashSet};
+
+pub use extract::{extract, ExtractError, Extraction};
+pub use find::{find, FindOptions, Found, Hit};
 use page::{ItemClass, Page};
 pub use text::{estimate_tokens, resolve_reference};
+
+/// How many links of one region level 1 prints before it counts the rest.
+pub const DEFAULT_MAX_LINKS: usize = 20;
 
 /// The format version printed on the first line. Changes when a reader would
 /// have to parse the output differently.
@@ -74,7 +91,7 @@ impl Level {
 }
 
 /// What to print.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct Options {
     /// The level.
     pub level: Level,
@@ -83,8 +100,28 @@ pub struct Options {
     /// Also print the text a human does not see, in a `hidden` section, each
     /// run with its reason.
     pub show_hidden: bool,
-    /// Print only this subtree (a landmark from L0, or any element).
+    /// Print only this subtree (a landmark from L0, or any element). Asking
+    /// for a region is asking for all of it: its links are not capped and its
+    /// navigation is not collapsed.
     pub region: Option<NodeId>,
+    /// Level 1 prints at most this many links per region and counts the rest;
+    /// `None` prints every link.
+    pub max_links: Option<usize>,
+    /// Level 2 prints the text of navigation regions instead of one line each.
+    pub expand_navigation: bool,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            level: Level::default(),
+            budget: None,
+            show_hidden: false,
+            region: None,
+            max_links: Some(DEFAULT_MAX_LINKS),
+            expand_navigation: false,
+        }
+    }
 }
 
 /// One run of text that is in the page but not shown to a human.
@@ -159,13 +196,15 @@ pub fn snapshot(document: &Document, visibility: &dyn Visibility, url: &str, opt
         if page.title.is_empty() { "-" } else { &page.title }
     ));
     out.line(&trust_line(&hidden));
+    let whole_region = options.region.is_some();
     match options.level {
         Level::Landmarks => landmarks(&page, &mut out),
         Level::Interactive => {
             landmarks(&page, &mut out);
-            interactive(&page, &mut out);
+            let max_links = options.max_links.filter(|_| !whole_region);
+            interactive(&page, max_links, &mut out);
         }
-        Level::Text => text_blocks(&page, &mut out),
+        Level::Text => text_blocks(&page, options.expand_navigation || whole_region, &mut out),
     }
     if options.show_hidden && !hidden.is_empty() {
         hidden_section(&hidden, &mut out);
@@ -178,7 +217,7 @@ pub fn snapshot(document: &Document, visibility: &dyn Visibility, url: &str, opt
         buttons: page.landmarks.iter().map(|landmark| landmark.buttons).sum(),
         words: page.landmarks.iter().map(|landmark| landmark.words).sum(),
         hidden_runs: hidden.len(),
-        estimated_tokens: out.tokens,
+        estimated_tokens: out.tokens(),
         cut: out.cut,
     };
     Snapshot {
@@ -192,7 +231,8 @@ pub fn snapshot(document: &Document, visibility: &dyn Visibility, url: &str, opt
 /// The text being built, with a running token estimate.
 struct Output {
     text: String,
-    tokens: usize,
+    /// The estimate so far, in eighths of a token.
+    eighths: usize,
     budget: Option<usize>,
     cut: bool,
 }
@@ -201,26 +241,32 @@ impl Output {
     fn new(budget: Option<usize>) -> Self {
         Self {
             text: String::new(),
-            tokens: 0,
+            eighths: 0,
             budget,
             cut: false,
         }
     }
 
+    /// What a line and its line break cost, in eighths of a token.
     fn cost(line: &str) -> usize {
-        estimate_tokens(line) + 1 // the line break
+        text::estimate_eighths(line) + text::LINE_BREAK_EIGHTHS
+    }
+
+    /// The estimated tokens so far.
+    fn tokens(&self) -> usize {
+        self.eighths.div_ceil(text::EIGHTHS)
     }
 
     /// Appends a line unconditionally.
     fn line(&mut self, line: &str) {
         self.text.push_str(line);
         self.text.push('\n');
-        self.tokens += Self::cost(line);
+        self.eighths += Self::cost(line);
     }
 
     /// True if `line` still fits in `limit` tokens (always, without a budget).
     fn fits(&self, line: &str, limit: Option<usize>) -> bool {
-        limit.is_none_or(|limit| self.tokens + Self::cost(line) <= limit)
+        limit.is_none_or(|limit| self.eighths + Self::cost(line) <= limit * text::EIGHTHS)
     }
 }
 
@@ -259,6 +305,20 @@ fn counted(count: usize, singular: &str) -> Option<String> {
     }
 }
 
+/// What a region holds: `3 links 1 field 1 button 24 words`.
+fn contents(landmark: &page::Landmark) -> String {
+    let counts: Vec<String> = [
+        counted(landmark.links, "link"),
+        counted(landmark.fields, "field"),
+        counted(landmark.buttons, "button"),
+        counted(landmark.words, "word"),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    counts.join(" ")
+}
+
 /// L0: `f2 form POST /post | 11 fields 1 button`
 fn landmarks(page: &Page, out: &mut Output) {
     out.line("L0");
@@ -269,17 +329,8 @@ fn landmarks(page: &Page, out: &mut Output) {
             line.push(' ');
             line.push_str(&landmark.label);
         }
-        let counts: Vec<String> = [
-            counted(landmark.links, "link"),
-            counted(landmark.fields, "field"),
-            counted(landmark.buttons, "button"),
-            counted(landmark.words, "word"),
-        ]
-        .into_iter()
-        .flatten()
-        .collect();
         line.push_str(" | ");
-        line.push_str(&counts.join(" "));
+        line.push_str(&contents(landmark));
         out.line(&line);
     }
     if with_content.len() > MAX_LANDMARK_LINES {
@@ -291,19 +342,51 @@ fn landmarks(page: &Page, out: &mut Output) {
     }
 }
 
+/// For every link that repeats an earlier destination in its region, the
+/// index of the item that stands for it. The stand-in is the first of them
+/// that has a name (an icon link and a text link to the same article are one
+/// choice, and the text names it).
+fn duplicate_links(page: &Page) -> HashSet<usize> {
+    let mut chosen: HashMap<(usize, &str), usize> = HashMap::new();
+    let mut duplicates = HashSet::new();
+    for (index, item) in page.items.iter().enumerate() {
+        let (ItemClass::Link, Some(destination)) = (item.class, item.destination.as_deref()) else {
+            continue;
+        };
+        match chosen.entry((item.landmark, destination)) {
+            std::collections::hash_map::Entry::Vacant(slot) => {
+                slot.insert(index);
+            }
+            std::collections::hash_map::Entry::Occupied(mut slot) => {
+                let earlier = *slot.get();
+                if page.items[earlier].name.is_empty() && !item.name.is_empty() {
+                    duplicates.insert(earlier);
+                    slot.insert(index);
+                } else {
+                    duplicates.insert(index);
+                }
+            }
+        }
+    }
+    duplicates
+}
+
 /// L1: interactive elements under their region and group, in document order.
 ///
-/// With a budget, fields and buttons are always printed (they are few and
-/// they are what a task acts on); what is left of the budget is shared
-/// equally between the regions that have links.
-fn interactive(page: &Page, out: &mut Output) {
+/// Links that repeat a destination within their region are printed once.
+/// `max_links` caps the links of each region; with a budget, fields and
+/// buttons are always printed (they are few and they are what a task acts
+/// on) and what is left of the budget is shared equally between the regions
+/// that have links. Links left out either way are counted on one line.
+fn interactive(page: &Page, max_links: Option<usize>, out: &mut Output) {
     out.line("L1");
+    let duplicates = duplicate_links(page);
     let link_allowance = out.budget.map(|budget| {
         let fixed: usize = page
             .items
             .iter()
             .filter(|item| item.class != ItemClass::Link)
-            .map(|item| Output::cost(&item.line) + 2)
+            .map(|item| Output::cost(&item.line) + 2 * text::EIGHTHS)
             .sum();
         let regions_with_links = page
             .landmarks
@@ -311,17 +394,18 @@ fn interactive(page: &Page, out: &mut Output) {
             .filter(|landmark| landmark.links > 0)
             .count()
             .max(1);
-        budget.saturating_sub(out.tokens + fixed) / regions_with_links
+        (budget * text::EIGHTHS).saturating_sub(out.eighths + fixed) / regions_with_links
     });
 
     let mut current_landmark = usize::MAX;
     let mut open_groups: &[usize] = &[];
     let mut links_spent = 0;
+    let mut links_printed = 0;
     let mut links_omitted = 0;
     let finish_region = |out: &mut Output, omitted: &mut usize| {
         if *omitted > 0 {
             out.line(&format!(
-                " \u{2026} +{} {} not shown",
+                " \u{2026} +{} more {}",
                 *omitted,
                 if *omitted == 1 { "link" } else { "links" }
             ));
@@ -329,7 +413,10 @@ fn interactive(page: &Page, out: &mut Output) {
             *omitted = 0;
         }
     };
-    for item in &page.items {
+    for (index, item) in page.items.iter().enumerate() {
+        if duplicates.contains(&index) {
+            continue;
+        }
         if item.landmark != current_landmark {
             finish_region(out, &mut links_omitted);
             let landmark = &page.landmarks[item.landmark];
@@ -341,16 +428,20 @@ fn interactive(page: &Page, out: &mut Output) {
             current_landmark = item.landmark;
             open_groups = &[];
             links_spent = 0;
+            links_printed = 0;
         }
         let indent = " ".repeat(1 + item.groups.len());
         let line = format!("{indent}{} {}", text::reference('e', item.id), item.line);
         if item.class == ItemClass::Link {
             let cost = Output::cost(&line);
-            if link_allowance.is_some_and(|allowance| links_spent + cost > allowance) {
+            let over_cap = max_links.is_some_and(|cap| links_printed >= cap);
+            let over_budget = link_allowance.is_some_and(|allowance| links_spent + cost > allowance);
+            if over_cap || over_budget {
                 links_omitted += 1;
                 continue;
             }
             links_spent += cost;
+            links_printed += 1;
         }
         // Print the headers of the groups this element is the first to enter.
         let shared = open_groups
@@ -373,26 +464,43 @@ fn interactive(page: &Page, out: &mut Output) {
 
 /// L2: text blocks, with a marker line wherever the region changes.
 ///
+/// A navigation region is one line (`n3 nav "Docs" | 42 links 180 words |
+/// collapsed`) unless `expand_navigation`: its text is link names, which
+/// level 1 lists, and asking for the region by its reference prints it.
+///
 /// With a budget, blocks are printed until it is spent; after that only
 /// headings are (up to a quarter over), so the model sees what it did not
 /// read and can ask for a region.
-fn text_blocks(page: &Page, out: &mut Output) {
+fn text_blocks(page: &Page, expand_navigation: bool, out: &mut Output) {
     out.line("L2");
     let budget = out.budget;
     let outline_limit = budget.map(|budget| budget + budget / 4);
     let mut current_landmark = usize::MAX;
     let mut past_budget = false;
     let mut omitted_blocks = 0;
-    let mut omitted_tokens = 0;
+    let mut omitted_eighths = 0;
     for block in &page.blocks {
+        let landmark = &page.landmarks[block.landmark];
+        if landmark.role == "nav" && !expand_navigation {
+            if block.landmark != current_landmark {
+                let mut line = format!("{} nav", text::reference(landmark.prefix, landmark.id));
+                if !landmark.label.is_empty() {
+                    line.push(' ');
+                    line.push_str(&landmark.label);
+                }
+                line.push_str(&format!(" | {} | collapsed", contents(landmark)));
+                out.line(&line);
+                current_landmark = block.landmark;
+            }
+            continue;
+        }
         past_budget |= !out.fits(&block.text, budget);
         if past_budget && !(block.is_heading && out.fits(&block.text, outline_limit)) {
             omitted_blocks += 1;
-            omitted_tokens += Output::cost(&block.text);
+            omitted_eighths += Output::cost(&block.text);
             continue;
         }
         if block.landmark != current_landmark {
-            let landmark = &page.landmarks[block.landmark];
             out.line(&format!(
                 "{} {}",
                 text::reference(landmark.prefix, landmark.id),
@@ -404,8 +512,9 @@ fn text_blocks(page: &Page, out: &mut Output) {
     }
     if omitted_blocks > 0 {
         out.line(&format!(
-            "\u{2026} {omitted_blocks} more {} (about {omitted_tokens} tokens) not shown; raise the budget or read one region",
-            if omitted_blocks == 1 { "block" } else { "blocks" }
+            "\u{2026} {omitted_blocks} more {} (about {} tokens) not shown; raise the budget or read one region",
+            if omitted_blocks == 1 { "block" } else { "blocks" },
+            omitted_eighths.div_ceil(text::EIGHTHS)
         ));
         out.cut = true;
     }

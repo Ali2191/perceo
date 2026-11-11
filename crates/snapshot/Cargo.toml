@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 perceo-css = { workspace = true }
 perceo-dom = { workspace = true }
+serde_json = { workspace = true }
 url = { workspace = true }
 
 [dev-dependencies]
