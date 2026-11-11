@@ -22,8 +22,10 @@ name = "ab-css"
 version = "0.0.1"
 dependencies = [
  "ab-dom",
+ "ab-html",
  "cssparser",
  "cssparser-color",
+ "precomputed-hash",
  "selectors",
 ]
 

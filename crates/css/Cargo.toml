@@ -16,3 +16,7 @@ ab-dom = { workspace = true }
 cssparser = { workspace = true }
 cssparser-color = { workspace = true }
 selectors = { workspace = true }
+precomputed-hash = "0.1"
+
+[dev-dependencies]
+ab-html = { workspace = true }
