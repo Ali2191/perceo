@@ -10,3 +10,9 @@ publish.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+ab-dom = { workspace = true }
+encoding_rs = { workspace = true }
+html5ever = { workspace = true }
+thiserror = { workspace = true }

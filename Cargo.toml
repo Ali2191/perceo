@@ -27,13 +27,37 @@ publish = false
 ab-dom = { path = "crates/dom" }
 ab-js = { path = "crates/js" }
 ab-snapshot = { path = "crates/snapshot" }
+ab-net = { path = "crates/net" }
+ab-html = { path = "crates/html" }
+ab-css = { path = "crates/css" }
+ab-runtime = { path = "crates/runtime" }
 
 # External crates: exact pins where an upgrade changes behaviour or ABI.
+brotli-decompressor = "6"
+bytes = "1"
+cssparser = "0.38"
+cssparser-color = "0.6"
+encoding_rs = "0.8"
+flate2 = "1"
+hickory-resolver = "0.26"
+html5ever = "0.40"
+http = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["client", "http1", "http2"] }
+hyper-util = { version = "0.1", features = ["client-legacy", "http1", "http2", "tokio"] }
 libc = "0.2"
 mimalloc = { version = "0.1.52", default-features = false }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+ruzstd = "0.9"
+selectors = "0.42"
 thiserror = "2"
+tokio = { version = "1", features = ["rt", "net", "time", "io-util", "macros"] }
+tokio-rustls = { version = "0.26", default-features = false, features = ["aws_lc_rs", "tls12"] }
+tower-service = "0.3"
+url = "2"
+webpki-roots = "1"
 v8 = "=152.2.0"
 
 [workspace.lints.rust]

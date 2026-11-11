@@ -12,8 +12,9 @@
 //! * **Ids are stable.** A node keeps its id for the life of the document,
 //!   which is what lets a snapshot refer to nodes and send only what changed.
 //!
-//! What this crate does not do yet: namespaces, attribute mutation, text
-//! mutation, mutation records, or reclaiming the space of detached nodes
+//! What this crate does not do yet: general attribute and text mutation (only
+//! what an HTML parser needs: appending to a text node and adding missing
+//! attributes), mutation records, or reclaiming the space of detached nodes
 //! before the page ends. Parsing lives in `ab-html`.
 
 use std::collections::HashMap;
@@ -45,6 +46,41 @@ impl NodeId {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Atom(u32);
 
+impl Atom {
+    /// The atom as a dense index: atoms of one document are numbered from 0
+    /// in the order their names were first seen.
+    pub fn index(self) -> usize {
+        self.0 as usize
+    }
+}
+
+/// The namespace of an element. An HTML parser only ever produces the first three.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[repr(u8)]
+pub enum Namespace {
+    /// `http://www.w3.org/1999/xhtml`
+    #[default]
+    Html,
+    /// `http://www.w3.org/2000/svg`
+    Svg,
+    /// `http://www.w3.org/1998/Math/MathML`
+    MathMl,
+    /// Any other namespace.
+    Other,
+}
+
+/// How a document is laid out and matched, as decided by its doctype.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum QuirksMode {
+    /// Standards mode.
+    #[default]
+    NoQuirks,
+    /// Almost standards mode.
+    LimitedQuirks,
+    /// Quirks mode: among other things, class and id selectors match case-insensitively.
+    Quirks,
+}
+
 /// A range of the document's text buffer.
 #[derive(Debug, Clone, Copy)]
 struct Span {
@@ -63,11 +99,13 @@ enum Payload {
     Document,
     /// `attrs_start..attrs_start + attrs_len` indexes the document's attribute
     /// vector. The fields are kept flat (no nested struct) so that the 16-bit
-    /// length shares a word with the enum tag and a node stays at 32 bytes.
+    /// length and the namespace share a word with the enum tag and a node
+    /// stays at 32 bytes.
     Element {
         name: Atom,
         attrs_start: u32,
         attrs_len: u16,
+        ns: Namespace,
     },
     Text(Span),
     Comment(Span),
@@ -127,6 +165,7 @@ pub struct Document {
     text: String,
     atom_names: Vec<Box<str>>,
     atom_ids: HashMap<Box<str>, Atom>,
+    quirks_mode: QuirksMode,
 }
 
 impl Default for Document {
@@ -151,7 +190,18 @@ impl Document {
             text: String::new(),
             atom_names: Vec::new(),
             atom_ids: HashMap::new(),
+            quirks_mode: QuirksMode::NoQuirks,
         }
+    }
+
+    /// The document's quirks mode (standards mode unless a parser said otherwise).
+    pub fn quirks_mode(&self) -> QuirksMode {
+        self.quirks_mode
+    }
+
+    /// Records the quirks mode a parser derived from the doctype.
+    pub fn set_quirks_mode(&mut self, mode: QuirksMode) {
+        self.quirks_mode = mode;
     }
 
     /// The document node.
@@ -197,13 +247,36 @@ impl Document {
         self.atom_ids.get(name).copied()
     }
 
-    /// Creates a detached element with the given attributes, in the given order.
+    /// The name of an interned atom.
+    ///
+    /// # Panics
+    ///
+    /// Panics if the atom came from another document with more names than this one.
+    pub fn atom_name(&self, atom: Atom) -> &str {
+        &self.atom_names[atom.index()]
+    }
+
+    /// Creates a detached HTML element with the given attributes, in the given order.
+    ///
+    /// # Errors
+    ///
+    /// See [`Document::create_element_ns`].
+    pub fn create_element(&mut self, name: &str, attributes: &[(&str, &str)]) -> Result<NodeId, DomError> {
+        self.create_element_ns(Namespace::Html, name, attributes)
+    }
+
+    /// Creates a detached element in a namespace, with the given attributes in the given order.
     ///
     /// # Errors
     ///
     /// Fails if a size limit is reached (2^32 nodes or text bytes, 65,535
     /// attributes on one element).
-    pub fn create_element(&mut self, name: &str, attributes: &[(&str, &str)]) -> Result<NodeId, DomError> {
+    pub fn create_element_ns(
+        &mut self,
+        ns: Namespace,
+        name: &str,
+        attributes: &[(&str, &str)],
+    ) -> Result<NodeId, DomError> {
         let name = self.atom(name)?;
         let start = u32::try_from(self.attrs.len()).map_err(|_| DomError::TooLarge("attributes"))?;
         let len = u16::try_from(attributes.len()).map_err(|_| DomError::TooLarge("attributes on one element"))?;
@@ -218,7 +291,67 @@ impl Document {
             name,
             attrs_start: start,
             attrs_len: len,
+            ns,
         })
+    }
+
+    /// Adds each attribute whose name the element does not have yet, keeping
+    /// the existing ones (what an HTML parser does with a repeated `<html>` or
+    /// `<body>` tag). Does nothing for nodes that are not elements.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `id` is unknown or a size limit is reached; the element is unchanged then.
+    pub fn add_attributes_if_missing(&mut self, id: NodeId, attributes: &[(&str, &str)]) -> Result<(), DomError> {
+        let Payload::Element {
+            name,
+            attrs_start,
+            attrs_len,
+            ns,
+        } = self.node(id)?.payload
+        else {
+            return Ok(());
+        };
+        let missing: Vec<(&str, &str)> = attributes
+            .iter()
+            .enumerate()
+            .filter(|(index, (attr_name, _))| {
+                self.attribute(id, attr_name).is_none()
+                    && !attributes[..*index].iter().any(|(earlier, _)| earlier == attr_name)
+            })
+            .map(|(_, pair)| *pair)
+            .collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let old = attrs_start as usize..attrs_start as usize + usize::from(attrs_len);
+        let new_len =
+            u16::try_from(old.len() + missing.len()).map_err(|_| DomError::TooLarge("attributes on one element"))?;
+        let mut merged: Vec<Attr> = self.attrs[old.clone()].to_vec();
+        for (attr_name, value) in missing {
+            merged.push(Attr {
+                name: self.atom(attr_name)?,
+                value: self.store_text(value)?,
+            });
+        }
+        // An element's attributes are one contiguous run. Unless the run is
+        // already at the end of the vector it is copied there; the old run is
+        // left behind until the page ends.
+        let new_start = if old.end == self.attrs.len() {
+            self.attrs.truncate(old.start);
+            old.start
+        } else {
+            self.attrs.len()
+        };
+        let new_start = u32::try_from(new_start).map_err(|_| DomError::TooLarge("attributes"))?;
+        self.attrs.extend(merged);
+        self.nodes[id.index()].payload = Payload::Element {
+            name,
+            attrs_start: new_start,
+            attrs_len: new_len,
+            ns,
+        };
+        Ok(())
     }
 
     /// Creates a detached text node.
@@ -239,6 +372,66 @@ impl Document {
     pub fn create_comment(&mut self, data: &str) -> Result<NodeId, DomError> {
         let span = self.store_text(data)?;
         self.push_node(Payload::Comment(span))
+    }
+
+    /// Appends character data under `parent`. If the last child is a text
+    /// node the data is added to it (a parser delivers one run of text in
+    /// several pieces); otherwise a new text node is appended.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `parent` is unknown or cannot have children, or a size limit is reached.
+    pub fn append_text(&mut self, parent: NodeId, data: &str) -> Result<(), DomError> {
+        match self.node(parent)?.last_child {
+            Some(last) if matches!(self.nodes[last.index()].payload, Payload::Text(_)) => self.extend_text(last, data),
+            _ => {
+                let text = self.create_text(data)?;
+                self.append_child(parent, text)
+            }
+        }
+    }
+
+    /// Inserts character data just before `sibling`, merging it into a text
+    /// node that already sits there.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `sibling` is unknown or has no parent, or a size limit is reached.
+    pub fn insert_text_before(&mut self, sibling: NodeId, data: &str) -> Result<(), DomError> {
+        let node = *self.node(sibling)?;
+        let parent = node.parent.ok_or(DomError::ReferenceNotAChild)?;
+        match node.prev_sibling {
+            Some(previous) if matches!(self.nodes[previous.index()].payload, Payload::Text(_)) => {
+                self.extend_text(previous, data)
+            }
+            _ => {
+                let text = self.create_text(data)?;
+                self.insert_before(parent, text, Some(sibling))
+            }
+        }
+    }
+
+    /// Adds `data` to the end of a text node.
+    fn extend_text(&mut self, text: NodeId, data: &str) -> Result<(), DomError> {
+        let Payload::Text(span) = self.nodes[text.index()].payload else {
+            return Err(DomError::NotAContainer);
+        };
+        let end = span.start as usize + span.len as usize;
+        let merged = if end == self.text.len() {
+            // The node's text is the newest in the buffer: grow it in place.
+            let added = self.store_text(data)?;
+            Span {
+                start: span.start,
+                len: span.len.checked_add(added.len).ok_or(DomError::TooLarge("text"))?,
+            }
+        } else {
+            let mut joined = String::with_capacity(span.len as usize + data.len());
+            joined.push_str(self.span(span));
+            joined.push_str(data);
+            self.store_text(&joined)?
+        };
+        self.nodes[text.index()].payload = Payload::Text(merged);
+        Ok(())
     }
 
     fn store_text(&mut self, data: &str) -> Result<Span, DomError> {
@@ -285,6 +478,32 @@ impl Document {
         })
     }
 
+    /// The tag name of an element; `None` for other nodes and unknown ids.
+    pub fn tag(&self, id: NodeId) -> Option<&str> {
+        self.tag_atom(id).map(|atom| self.atom_name(atom))
+    }
+
+    /// The tag name of an element as an atom; `None` for other nodes and unknown ids.
+    pub fn tag_atom(&self, id: NodeId) -> Option<Atom> {
+        match self.nodes.get(id.index())?.payload {
+            Payload::Element { name, .. } => Some(name),
+            _ => None,
+        }
+    }
+
+    /// The namespace of an element; `None` for other nodes and unknown ids.
+    pub fn namespace(&self, id: NodeId) -> Option<Namespace> {
+        match self.nodes.get(id.index())?.payload {
+            Payload::Element { ns, .. } => Some(ns),
+            _ => None,
+        }
+    }
+
+    /// True if the node is an element.
+    pub fn is_element(&self, id: NodeId) -> bool {
+        self.tag_atom(id).is_some()
+    }
+
     /// The attributes of an element, in source order. Empty for other nodes.
     pub fn attributes(&self, id: NodeId) -> impl Iterator<Item = (&str, &str)> + '_ {
         let (start, len) = match self.nodes.get(id.index()).map(|node| node.payload) {
@@ -308,6 +527,26 @@ impl Document {
     /// The parent of a node, if it is attached.
     pub fn parent(&self, id: NodeId) -> Option<NodeId> {
         self.nodes.get(id.index())?.parent
+    }
+
+    /// The first child of a node.
+    pub fn first_child(&self, id: NodeId) -> Option<NodeId> {
+        self.nodes.get(id.index())?.first_child
+    }
+
+    /// The last child of a node.
+    pub fn last_child(&self, id: NodeId) -> Option<NodeId> {
+        self.nodes.get(id.index())?.last_child
+    }
+
+    /// The node before this one under the same parent.
+    pub fn prev_sibling(&self, id: NodeId) -> Option<NodeId> {
+        self.nodes.get(id.index())?.prev_sibling
+    }
+
+    /// The node after this one under the same parent.
+    pub fn next_sibling(&self, id: NodeId) -> Option<NodeId> {
+        self.nodes.get(id.index())?.next_sibling
     }
 
     /// The children of a node, in order.
@@ -363,12 +602,19 @@ impl Document {
         if matches!(self.node(child)?.payload, Payload::Document) {
             return Err(DomError::DocumentAsChild);
         }
-        let mut ancestor = Some(parent);
-        while let Some(id) = ancestor {
-            if id == child {
-                return Err(DomError::WouldCreateCycle);
+        if child == parent {
+            return Err(DomError::WouldCreateCycle);
+        }
+        // Only a node that has children can be an ancestor of `parent`. A
+        // parser appends fresh, childless nodes, so its insertions skip the walk.
+        if self.nodes[child.index()].first_child.is_some() {
+            let mut ancestor = self.nodes[parent.index()].parent;
+            while let Some(id) = ancestor {
+                if id == child {
+                    return Err(DomError::WouldCreateCycle);
+                }
+                ancestor = self.nodes[id.index()].parent;
             }
-            ancestor = self.nodes[id.index()].parent;
         }
         if let Some(reference) = reference {
             if self.node(reference)?.parent != Some(parent) {
@@ -397,6 +643,19 @@ impl Document {
         match reference {
             Some(reference) => self.nodes[reference.index()].prev_sibling = Some(child),
             None => self.nodes[parent.index()].last_child = Some(child),
+        }
+        Ok(())
+    }
+
+    /// Moves every child of `from` to the end of `to`, keeping their order.
+    ///
+    /// # Errors
+    ///
+    /// Fails like [`Document::insert_before`]; children moved before the failure stay moved.
+    pub fn reparent_children(&mut self, from: NodeId, to: NodeId) -> Result<(), DomError> {
+        self.node(from)?;
+        while let Some(child) = self.nodes[from.index()].first_child {
+            self.append_child(to, child)?;
         }
         Ok(())
     }
@@ -635,6 +894,86 @@ mod tests {
         assert_eq!(doc.kind(unknown), Err(DomError::UnknownNode(22)));
 
         assert_eq!(tags(&doc, doc.descendants(root)), before);
+    }
+
+    #[test]
+    fn text_is_appended_to_the_last_text_node_in_place_or_by_copy() {
+        let mut doc = Document::new();
+        let p = doc.create_element("p", &[]).unwrap();
+        doc.append_child(doc.root(), p).unwrap();
+        doc.append_text(p, "Hel").unwrap();
+        doc.append_text(p, "lo").unwrap(); // newest text in the buffer: grows in place
+        assert_eq!(doc.children(p).count(), 1);
+        let other = doc.create_text("unrelated").unwrap(); // now the first run is no longer last
+        doc.append_text(p, ", world").unwrap();
+        assert_eq!(doc.children(p).count(), 1);
+        assert_eq!(doc.text_content(p), "Hello, world");
+        assert_eq!(doc.kind(other).unwrap(), NodeKind::Text("unrelated"));
+
+        let b = doc.create_element("b", &[]).unwrap();
+        doc.append_child(p, b).unwrap();
+        doc.append_text(p, "after").unwrap(); // last child is an element: a new text node
+        doc.insert_text_before(b, "!").unwrap(); // merges into the text before <b>
+        doc.insert_text_before(p, "before").unwrap(); // nothing to merge with: a new node
+        assert_eq!(tags(&doc, doc.children(p)), ["'Hello, world!'", "b", "'after'"]);
+        assert_eq!(tags(&doc, doc.children(doc.root())), ["'before'", "p"]);
+        assert_eq!(
+            doc.insert_text_before(doc.root(), "x"),
+            Err(DomError::ReferenceNotAChild)
+        );
+    }
+
+    #[test]
+    fn missing_attributes_are_added_and_existing_ones_kept() {
+        let mut doc = Document::new();
+        let html = doc.create_element("html", &[("lang", "en")]).unwrap();
+        let body = doc.create_element("body", &[("class", "a")]).unwrap();
+        doc.add_attributes_if_missing(html, &[("lang", "fr"), ("dir", "ltr"), ("dir", "rtl")])
+            .unwrap();
+        assert_eq!(
+            doc.attributes(html).collect::<Vec<_>>(),
+            [("lang", "en"), ("dir", "ltr")]
+        );
+        assert_eq!(
+            doc.attributes(body).collect::<Vec<_>>(),
+            [("class", "a")],
+            "a neighbour's run is untouched"
+        );
+        doc.add_attributes_if_missing(body, &[("id", "b")]).unwrap(); // the run at the end grows in place
+        doc.add_attributes_if_missing(body, &[("id", "c"), ("class", "z")])
+            .unwrap(); // nothing missing
+        assert_eq!(doc.attributes(body).collect::<Vec<_>>(), [("class", "a"), ("id", "b")]);
+        let text = doc.create_text("t").unwrap();
+        doc.add_attributes_if_missing(text, &[("a", "b")]).unwrap(); // not an element: ignored
+    }
+
+    #[test]
+    fn elements_carry_a_namespace_and_expose_their_links() {
+        let mut doc = Document::new();
+        let div = doc.create_element("div", &[]).unwrap();
+        let svg = doc.create_element_ns(Namespace::Svg, "svg", &[]).unwrap();
+        let text = doc.create_text("t").unwrap();
+        doc.append_child(doc.root(), div).unwrap();
+        doc.append_child(div, svg).unwrap();
+        doc.append_child(div, text).unwrap();
+        assert_eq!(doc.namespace(div), Some(Namespace::Html));
+        assert_eq!(doc.namespace(svg), Some(Namespace::Svg));
+        assert_eq!(doc.namespace(text), None);
+        assert_eq!(doc.tag(svg), Some("svg"));
+        assert_eq!(doc.tag(text), None);
+        assert!(doc.is_element(div) && !doc.is_element(text));
+        assert_eq!((doc.first_child(div), doc.last_child(div)), (Some(svg), Some(text)));
+        assert_eq!((doc.next_sibling(svg), doc.prev_sibling(text)), (Some(text), Some(svg)));
+        assert_eq!(doc.atom_name(doc.tag_atom(div).unwrap()), "div");
+        assert_eq!(doc.quirks_mode(), QuirksMode::NoQuirks);
+        doc.set_quirks_mode(QuirksMode::Quirks);
+        assert_eq!(doc.quirks_mode(), QuirksMode::Quirks);
+
+        let section = doc.create_element("section", &[]).unwrap();
+        doc.append_child(doc.root(), section).unwrap();
+        doc.reparent_children(div, section).unwrap();
+        assert_eq!(doc.children(div).count(), 0);
+        assert_eq!(tags(&doc, doc.children(section)), ["svg", "'t'"]);
     }
 
     #[test]
