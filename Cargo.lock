@@ -1579,6 +1579,9 @@ dependencies = [
 [[package]]
 name = "perceo-webidl-codegen"
 version = "0.0.1"
+dependencies = [
+ "weedle2",
+]
 
 [[package]]
 name = "phf"
@@ -2538,6 +2541,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7265c9301c16a8711c992c2d8da90ee77ef54b1ed51482d6dfeb00dc756b1297"
 dependencies = [
  "rustls-pki-types",
+]
+
+[[package]]
+name = "weedle2"
+version = "5.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "998d2c24ec099a87daf9467808859f9d82b61f1d9c9701251aea037f514eae0e"
+dependencies = [
+ "nom",
 ]
 
 [[package]]

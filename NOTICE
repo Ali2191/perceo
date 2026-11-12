@@ -21,5 +21,23 @@ SHA-256:   4cbe4ca57d726b9964f5b782cc7c211243cd7f7fa4b5947af3a2b3ec3560477e
 Licence:   MIT, Copyright (c) 2018 Anudeep ND <anudeep@protonmail.com>
            Full text: crates/net/data/anudeep-adservers.LICENSE
 
+--------------------------------------------------------------------------
+WebIDL of the web platform specifications
+--------------------------------------------------------------------------
+
+Files:     crates/webidl-codegen/idl/*.idl (9 files, unmodified)
+Used by:   crates/webidl-codegen, at build time, to generate the bindings
+           between JavaScript and the engine
+Source:    https://github.com/w3c/webref (ed/idl/), extracted from the
+           specifications by Reffy
+Version:   commit 37575dc133f984d641f9d839d032fe2c3c104a75, retrieved
+           2026-11-12; sha256 of each file in
+           crates/webidl-codegen/idl/SOURCE.txt
+Licence:   dom, html, url, encoding, console, fetch, xhr: WHATWG, Creative
+           Commons Attribution 4.0 International
+           (https://creativecommons.org/licenses/by/4.0/).
+           hr-time, cssom: W3C Software and Document License
+           (https://www.w3.org/copyright/software-license-2023/).
+
 Rust crates this product links against are listed with their versions in
 Cargo.lock; each is distributed under its own licence.
