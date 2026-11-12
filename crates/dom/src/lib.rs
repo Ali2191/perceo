@@ -556,6 +556,43 @@ impl Document {
         self.push_node(payload)
     }
 
+    /// Copies `source_node` and its subtree from another document into new
+    /// detached nodes of this one, and returns the copy's root. A document or
+    /// fragment node is copied as a fragment.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `source_node` is unknown in `source` or this document is full.
+    pub fn import_subtree(&mut self, source: &Document, source_node: NodeId) -> Result<NodeId, DomError> {
+        let copy = self.import_one(source, source_node)?;
+        // (source node, its copy): children are appended in order.
+        let mut pending = vec![(source_node, copy)];
+        while let Some((from, to)) = pending.pop() {
+            let children: Vec<NodeId> = source.children(from).collect();
+            for child in children {
+                let child_copy = self.import_one(source, child)?;
+                self.append_child(to, child_copy)?;
+                if source.first_child(child).is_some() {
+                    pending.push((child, child_copy));
+                }
+            }
+        }
+        Ok(copy)
+    }
+
+    fn import_one(&mut self, source: &Document, id: NodeId) -> Result<NodeId, DomError> {
+        match source.kind(id)? {
+            NodeKind::Document | NodeKind::Fragment => self.create_fragment(),
+            NodeKind::Text(data) => self.create_text(data),
+            NodeKind::Comment(data) => self.create_comment(data),
+            NodeKind::Element(tag) => {
+                let attributes: Vec<(&str, &str)> = source.attributes(id).collect();
+                let namespace = source.namespace(id).unwrap_or(Namespace::Html);
+                self.create_element_ns(namespace, tag, &attributes)
+            }
+        }
+    }
+
     /// The topmost ancestor of a node (the node itself if it has no parent).
     pub fn tree_root(&self, id: NodeId) -> NodeId {
         let mut current = id;
@@ -1306,5 +1343,35 @@ mod tests {
             "the sibling after the source was not copied"
         );
         assert_eq!(doc.clone_node(doc.root(), true), Err(DomError::DocumentAsChild));
+    }
+
+    #[test]
+    fn a_subtree_can_be_copied_in_from_another_document() {
+        let mut other = Document::new();
+        let svg = other
+            .create_element_ns(Namespace::Svg, "svg", &[("viewBox", "0 0 1 1")])
+            .unwrap();
+        let div = other.create_element("div", &[("id", "x")]).unwrap();
+        other.append_child(other.root(), div).unwrap();
+        other.append_child(div, svg).unwrap();
+        let text = other.create_text("hi").unwrap();
+        other.append_child(div, text).unwrap();
+        let comment = other.create_comment("c").unwrap();
+        other.append_child(div, comment).unwrap();
+
+        let mut doc = Document::new();
+        let padding = doc.create_element("p", &[]).unwrap();
+        let copy = doc.import_subtree(&other, div).unwrap();
+        assert!(copy != padding && doc.parent(copy).is_none());
+        assert_eq!((doc.tag(copy), doc.attribute(copy, "id")), (Some("div"), Some("x")));
+        let children: Vec<NodeId> = doc.children(copy).collect();
+        assert_eq!(doc.namespace(children[0]), Some(Namespace::Svg));
+        assert_eq!(doc.attribute(children[0], "viewBox"), Some("0 0 1 1"));
+        assert_eq!(doc.kind(children[1]), Ok(NodeKind::Text("hi")));
+        assert_eq!(doc.kind(children[2]), Ok(NodeKind::Comment("c")));
+        // The other document's root comes in as a fragment holding its children.
+        let whole = doc.import_subtree(&other, other.root()).unwrap();
+        assert_eq!(doc.kind(whole), Ok(NodeKind::Fragment));
+        assert_eq!(doc.text_content(whole), "hi");
     }
 }

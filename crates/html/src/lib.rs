@@ -26,6 +26,7 @@
 //!   streaming parse with a preload scanner in the design is not built yet.
 
 pub mod encoding;
+mod serialize;
 mod sink;
 
 use std::cell::Cell;
@@ -33,10 +34,11 @@ use std::rc::Rc;
 
 use html5ever::tendril::TendrilSink;
 use html5ever::tree_builder::TreeBuilderOpts;
-use html5ever::{parse_document, ParseOpts};
-use perceo_dom::{Document, DomError};
+use html5ever::{local_name, ns, parse_document, LocalName, ParseOpts, QualName};
+use perceo_dom::{Document, DomError, NodeId};
 
 pub use encoding::EncodingSource;
+pub use serialize::{serialize_children, serialize_node};
 
 /// Why a page could not be parsed. Malformed markup is never an error (the
 /// parser recovers as browsers do); only running into a size limit is.
@@ -110,6 +112,62 @@ pub fn parse_str(html: &str) -> Result<Parsed, HtmlError> {
         encoding_source: EncodingSource::Text,
         had_decoding_errors: false,
     })
+}
+
+/// A parsed fragment: nodes in a document of their own, to be copied into
+/// the page's document with [`Document::import_subtree`].
+#[derive(Debug)]
+pub struct Fragment {
+    /// The document that holds the nodes.
+    pub document: Document,
+    /// The node whose children are the fragment's nodes.
+    pub container: NodeId,
+}
+
+/// Parses markup the way `innerHTML` does: as the content of an element
+/// called `context_tag` (in the HTML namespace), with that element's parsing
+/// rules. A `<tr>` only parses inside table content, text inside `<textarea>`
+/// is not markup, and so on.
+///
+/// # Errors
+///
+/// Fails only if the fragment outgrows the arena's size limits.
+pub fn parse_fragment(html: &str, context_tag: &str) -> Result<Fragment, HtmlError> {
+    let options = ParseOpts {
+        tree_builder: TreeBuilderOpts {
+            scripting_enabled: true,
+            ..TreeBuilderOpts::default()
+        },
+        ..ParseOpts::default()
+    };
+    let work = Rc::new(Cell::new(0_u64));
+    let budget = WORK_BASE.saturating_add(WORK_PER_BYTE.saturating_mul(html.len() as u64));
+    let context = QualName::new(None, ns!(html), LocalName::from(context_tag.to_ascii_lowercase()));
+    let mut parser = html5ever::parse_fragment(
+        sink::ArenaSink::new(Rc::clone(&work)),
+        options,
+        context,
+        Vec::new(),
+        true,
+    );
+    let mut rest = html;
+    while !rest.is_empty() && work.get() <= budget {
+        let mut cut = rest.len().min(CHUNK_BYTES);
+        while !rest.is_char_boundary(cut) {
+            cut += 1;
+        }
+        let (chunk, tail) = rest.split_at(cut);
+        parser.process(chunk.into());
+        rest = tail;
+    }
+    let document = parser.finish()?;
+    // The fragment algorithm parses into an `html` element it creates as the
+    // document's child; that element's children are the result.
+    let container = document
+        .children(document.root())
+        .find(|child| document.tag(*child) == Some(&*local_name!("html")))
+        .unwrap_or_else(|| document.root());
+    Ok(Fragment { document, container })
 }
 
 /// Decodes and parses an HTML document from the bytes of a response.
