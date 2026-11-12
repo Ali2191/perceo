@@ -141,7 +141,7 @@ mod tests {
         fn walk(doc: &Document, id: NodeId, depth: usize, out: &mut String) {
             let pad = "  ".repeat(depth);
             match doc.kind(id).unwrap() {
-                NodeKind::Document => {}
+                NodeKind::Document | NodeKind::Fragment => {}
                 NodeKind::Element(name) => {
                     out.push_str(&pad);
                     match doc.namespace(id) {

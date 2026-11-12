@@ -97,6 +97,8 @@ struct Attr {
 #[derive(Debug, Clone, Copy)]
 enum Payload {
     Document,
+    /// A `DocumentFragment`: a parentless container scripts build subtrees in.
+    Fragment,
     /// `attrs_start..attrs_start + attrs_len` indexes the document's attribute
     /// vector. The fields are kept flat (no nested struct) so that the 16-bit
     /// length and the namespace share a word with the enum tag and a node
@@ -126,6 +128,8 @@ struct Node {
 pub enum NodeKind<'a> {
     /// The document node: the root of the tree.
     Document,
+    /// A document fragment: a container that is never part of the tree.
+    Fragment,
     /// An element, with its tag name.
     Element(&'a str),
     /// A text node, with its character data.
@@ -143,9 +147,12 @@ pub enum DomError {
     /// Only the document node and elements can have children.
     #[error("only the document and elements can have children")]
     NotAContainer,
-    /// The document node cannot be given a parent.
-    #[error("the document node cannot be inserted into another node")]
+    /// The document node and fragments cannot be given a parent.
+    #[error("the document node and document fragments cannot be inserted into another node")]
     DocumentAsChild,
+    /// The operation needs an element, or a text or comment node, and got another kind.
+    #[error("the node is not of the kind this operation needs")]
+    WrongKind,
     /// Inserting the node would make it its own ancestor.
     #[error("a node cannot be inserted into itself or one of its descendants")]
     WouldCreateCycle,
@@ -380,6 +387,189 @@ impl Document {
         self.push_node(Payload::Comment(span))
     }
 
+    /// Creates an empty document fragment: a container for building a subtree
+    /// before its children are moved into the tree. It never has a parent.
+    ///
+    /// # Errors
+    ///
+    /// Fails if the document is full.
+    pub fn create_fragment(&mut self) -> Result<NodeId, DomError> {
+        self.push_node(Payload::Fragment)
+    }
+
+    /// Sets an attribute of an element, adding it if it is not there.
+    ///
+    /// The old value's bytes stay in the text buffer until the page ends, as
+    /// everything in the arena does.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `id` is unknown or not an element, or the document is full.
+    pub fn set_attribute(&mut self, id: NodeId, name: &str, value: &str) -> Result<(), DomError> {
+        let Payload::Element {
+            attrs_start, attrs_len, ..
+        } = self.node(id)?.payload
+        else {
+            return Err(DomError::WrongKind);
+        };
+        let run = attrs_start as usize..attrs_start as usize + usize::from(attrs_len);
+        let existing = self.attrs[run]
+            .iter()
+            .position(|attr| &*self.atom_names[attr.name.0 as usize] == name);
+        match existing {
+            Some(offset) => {
+                let span = self.store_text(value)?;
+                self.attrs[attrs_start as usize + offset].value = span;
+                Ok(())
+            }
+            None => self.add_attributes_if_missing(id, &[(name, value)]),
+        }
+    }
+
+    /// Removes an attribute of an element. Returns whether it was there.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `id` is unknown. Nodes that are not elements have no attributes: `Ok(false)`.
+    pub fn remove_attribute(&mut self, id: NodeId, name: &str) -> Result<bool, DomError> {
+        let Payload::Element {
+            name: tag,
+            attrs_start,
+            attrs_len,
+            ns,
+        } = self.node(id)?.payload
+        else {
+            return Ok(false);
+        };
+        let start = attrs_start as usize;
+        let end = start + usize::from(attrs_len);
+        let Some(offset) = self.attrs[start..end]
+            .iter()
+            .position(|attr| &*self.atom_names[attr.name.0 as usize] == name)
+        else {
+            return Ok(false);
+        };
+        // Close the gap inside the element's own run; the slot freed at its
+        // end is left behind, like a moved run.
+        self.attrs.copy_within(start + offset + 1..end, start + offset);
+        self.nodes[id.index()].payload = Payload::Element {
+            name: tag,
+            attrs_start,
+            attrs_len: attrs_len - 1,
+            ns,
+        };
+        Ok(true)
+    }
+
+    /// Replaces the character data of a text or comment node.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `id` is unknown or is not a text or comment node, or the document is full.
+    pub fn set_data(&mut self, id: NodeId, data: &str) -> Result<(), DomError> {
+        let is_text = match self.node(id)?.payload {
+            Payload::Text(_) => true,
+            Payload::Comment(_) => false,
+            _ => return Err(DomError::WrongKind),
+        };
+        let span = self.store_text(data)?;
+        self.nodes[id.index()].payload = if is_text {
+            Payload::Text(span)
+        } else {
+            Payload::Comment(span)
+        };
+        Ok(())
+    }
+
+    /// The character data of a text or comment node; `None` for other nodes.
+    pub fn data(&self, id: NodeId) -> Option<&str> {
+        match self.nodes.get(id.index())?.payload {
+            Payload::Text(span) | Payload::Comment(span) => Some(self.span(span)),
+            _ => None,
+        }
+    }
+
+    /// Copies a node, and with `deep` its whole subtree, into new detached nodes.
+    /// The document node cannot be copied.
+    ///
+    /// # Errors
+    ///
+    /// Fails if `id` is unknown or the document node, or the document is full.
+    pub fn clone_node(&mut self, id: NodeId, deep: bool) -> Result<NodeId, DomError> {
+        let copy = self.copy_one(id)?;
+        if !deep {
+            return Ok(copy);
+        }
+        // Walk the source subtree without recursion, keeping the copy's cursor in step.
+        let mut source = id;
+        let mut target = copy;
+        loop {
+            if let Some(child) = self.nodes[source.index()].first_child {
+                let child_copy = self.copy_one(child)?;
+                self.append_child(target, child_copy)?;
+                source = child;
+                target = child_copy;
+                continue;
+            }
+            loop {
+                if source == id {
+                    return Ok(copy);
+                }
+                if let Some(sibling) = self.nodes[source.index()].next_sibling {
+                    let parent_copy = self.nodes[target.index()].parent.ok_or(DomError::ReferenceNotAChild)?;
+                    let sibling_copy = self.copy_one(sibling)?;
+                    self.append_child(parent_copy, sibling_copy)?;
+                    source = sibling;
+                    target = sibling_copy;
+                    break;
+                }
+                source = self.nodes[source.index()].parent.ok_or(DomError::ReferenceNotAChild)?;
+                target = self.nodes[target.index()].parent.ok_or(DomError::ReferenceNotAChild)?;
+            }
+        }
+    }
+
+    /// A detached copy of one node without its children. Text and attribute
+    /// bytes are shared with the original: spans are immutable once stored.
+    fn copy_one(&mut self, id: NodeId) -> Result<NodeId, DomError> {
+        let payload = match self.node(id)?.payload {
+            Payload::Document => return Err(DomError::DocumentAsChild),
+            Payload::Element {
+                name,
+                attrs_start,
+                attrs_len,
+                ns,
+            } => {
+                // Each element owns its attribute run (it can grow or shrink), so the run is copied.
+                let run = attrs_start as usize..attrs_start as usize + usize::from(attrs_len);
+                let new_start = u32::try_from(self.attrs.len()).map_err(|_| DomError::TooLarge("attributes"))?;
+                self.attrs.extend_from_within(run);
+                Payload::Element {
+                    name,
+                    attrs_start: new_start,
+                    attrs_len,
+                    ns,
+                }
+            }
+            other => other,
+        };
+        self.push_node(payload)
+    }
+
+    /// The topmost ancestor of a node (the node itself if it has no parent).
+    pub fn tree_root(&self, id: NodeId) -> NodeId {
+        let mut current = id;
+        while let Some(parent) = self.nodes.get(current.index()).and_then(|node| node.parent) {
+            current = parent;
+        }
+        current
+    }
+
+    /// True if the node is in the document's tree (not detached, not in a fragment).
+    pub fn is_connected(&self, id: NodeId) -> bool {
+        self.tree_root(id) == self.root()
+    }
+
     /// Appends character data under `parent`. If the last child is a text
     /// node the data is added to it (a parser delivers one run of text in
     /// several pieces); otherwise a new text node is appended.
@@ -478,6 +668,7 @@ impl Document {
     pub fn kind(&self, id: NodeId) -> Result<NodeKind<'_>, DomError> {
         Ok(match self.node(id)?.payload {
             Payload::Document => NodeKind::Document,
+            Payload::Fragment => NodeKind::Fragment,
             Payload::Element { name, .. } => NodeKind::Element(&self.atom_names[name.0 as usize]),
             Payload::Text(span) => NodeKind::Text(self.span(span)),
             Payload::Comment(span) => NodeKind::Comment(self.span(span)),
@@ -602,10 +793,10 @@ impl Document {
     /// of its ancestors, or `reference` is not a child of `parent`.
     pub fn insert_before(&mut self, parent: NodeId, child: NodeId, reference: Option<NodeId>) -> Result<(), DomError> {
         match self.node(parent)?.payload {
-            Payload::Document | Payload::Element { .. } => {}
+            Payload::Document | Payload::Fragment | Payload::Element { .. } => {}
             Payload::Text(_) | Payload::Comment(_) => return Err(DomError::NotAContainer),
         }
-        if matches!(self.node(child)?.payload, Payload::Document) {
+        if matches!(self.node(child)?.payload, Payload::Document | Payload::Fragment) {
             return Err(DomError::DocumentAsChild);
         }
         if child == parent {
@@ -787,6 +978,7 @@ mod tests {
     fn tags(doc: &Document, ids: impl Iterator<Item = NodeId>) -> Vec<String> {
         ids.map(|id| match doc.kind(id).unwrap() {
             NodeKind::Document => "#document".to_owned(),
+            NodeKind::Fragment => "#fragment".to_owned(),
             NodeKind::Element(name) => name.to_owned(),
             NodeKind::Text(data) => format!("'{data}'"),
             NodeKind::Comment(data) => format!("<!--{data}-->"),
@@ -1024,5 +1216,95 @@ mod tests {
         // hold up to 2x capacity after growth.
         assert!(per_node < 128.0, "{per_node} bytes per node");
         assert!(doc.memory_bytes() < 3 * 1024 * 1024, "20,001 nodes fit in 3 MB");
+    }
+
+    #[test]
+    fn attributes_can_be_set_replaced_and_removed() {
+        let mut doc = Document::new();
+        let a = doc.create_element("a", &[("href", "/x"), ("class", "one")]).unwrap();
+        let b = doc.create_element("b", &[("id", "b")]).unwrap();
+        doc.set_attribute(a, "href", "/y").unwrap();
+        doc.set_attribute(a, "title", "T").unwrap();
+        assert_eq!(
+            doc.attributes(a).collect::<Vec<_>>(),
+            [("href", "/y"), ("class", "one"), ("title", "T")]
+        );
+        assert_eq!(doc.attribute(b, "id"), Some("b"), "a neighbour's run is untouched");
+        assert_eq!(doc.remove_attribute(a, "class"), Ok(true));
+        assert_eq!(doc.remove_attribute(a, "class"), Ok(false));
+        assert_eq!(doc.attributes(a).collect::<Vec<_>>(), [("href", "/y"), ("title", "T")]);
+        doc.set_attribute(a, "class", "two").unwrap();
+        assert_eq!(doc.attribute(a, "class"), Some("two"));
+        assert_eq!(doc.attribute(b, "id"), Some("b"));
+        let text = doc.create_text("t").unwrap();
+        assert_eq!(doc.set_attribute(text, "x", "y"), Err(DomError::WrongKind));
+        assert_eq!(doc.remove_attribute(text, "x"), Ok(false));
+    }
+
+    #[test]
+    fn character_data_can_be_replaced() {
+        let mut doc = Document::new();
+        let text = doc.create_text("old").unwrap();
+        let comment = doc.create_comment("c").unwrap();
+        let element = doc.create_element("p", &[]).unwrap();
+        doc.set_data(text, "new text").unwrap();
+        doc.set_data(comment, "").unwrap();
+        assert_eq!(
+            (doc.data(text), doc.data(comment), doc.data(element)),
+            (Some("new text"), Some(""), None)
+        );
+        assert_eq!(doc.kind(text), Ok(NodeKind::Text("new text")));
+        assert_eq!(doc.set_data(element, "x"), Err(DomError::WrongKind));
+    }
+
+    #[test]
+    fn fragments_hold_children_and_never_have_a_parent() {
+        let mut doc = Document::new();
+        let fragment = doc.create_fragment().unwrap();
+        let p = doc.create_element("p", &[]).unwrap();
+        let body = doc.create_element("body", &[]).unwrap();
+        doc.append_child(doc.root(), body).unwrap();
+        doc.append_child(fragment, p).unwrap();
+        assert_eq!(doc.kind(fragment), Ok(NodeKind::Fragment));
+        assert_eq!(doc.children(fragment).collect::<Vec<_>>(), [p]);
+        assert!(!doc.is_connected(p) && doc.tree_root(p) == fragment);
+        assert_eq!(doc.append_child(body, fragment), Err(DomError::DocumentAsChild));
+        doc.reparent_children(fragment, body).unwrap();
+        assert!(doc.is_connected(p) && doc.first_child(fragment).is_none());
+    }
+
+    #[test]
+    fn a_deep_clone_copies_the_subtree_and_nothing_else() {
+        let mut doc = Document::new();
+        let ul = doc.create_element("ul", &[("class", "list")]).unwrap();
+        let after = doc.create_element("p", &[]).unwrap();
+        let parent = doc.create_element("div", &[]).unwrap();
+        doc.append_child(parent, ul).unwrap();
+        doc.append_child(parent, after).unwrap();
+        for label in ["one", "two"] {
+            let li = doc.create_element("li", &[("data-x", label)]).unwrap();
+            let text = doc.create_text(label).unwrap();
+            doc.append_child(li, text).unwrap();
+            doc.append_child(ul, li).unwrap();
+        }
+        let shallow = doc.clone_node(ul, false).unwrap();
+        assert_eq!((doc.tag(shallow), doc.first_child(shallow)), (Some("ul"), None));
+        let copy = doc.clone_node(ul, true).unwrap();
+        assert!(doc.parent(copy).is_none() && copy != ul);
+        assert_eq!(doc.attribute(copy, "class"), Some("list"));
+        assert_eq!(doc.text_content(copy), "onetwo");
+        let items: Vec<NodeId> = doc.children(copy).collect();
+        assert_eq!(items.len(), 2);
+        assert_eq!(doc.attribute(items[1], "data-x"), Some("two"));
+        // The copy owns its attributes: changing it leaves the original alone.
+        doc.set_attribute(items[0], "data-x", "changed").unwrap();
+        let originals: Vec<NodeId> = doc.children(ul).collect();
+        assert_eq!(doc.attribute(originals[0], "data-x"), Some("one"));
+        assert_eq!(
+            doc.text_content(parent),
+            "onetwo",
+            "the sibling after the source was not copied"
+        );
+        assert_eq!(doc.clone_node(doc.root(), true), Err(DomError::DocumentAsChild));
     }
 }

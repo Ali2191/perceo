@@ -328,7 +328,7 @@ impl<'a> Analyser<'a> {
                     self.open_hidden = None;
                 }
             }
-            Ok(NodeKind::Document) | Err(_) => {}
+            Ok(NodeKind::Document | NodeKind::Fragment) | Err(_) => {}
         }
     }
 
