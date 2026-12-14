@@ -64,7 +64,7 @@ import psutil
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from agent.readers import OURS_USER_AGENT, ours_command  # noqa: E402
+from agent.readers import OURS_USER_AGENT, ours_command, use_javascript  # noqa: E402
 from agent.tokens.run import chrome_reference, dom_text  # noqa: E402
 from cost.proxy import CountingProxy, Snapshot  # noqa: E402
 from harness.footprint import phys_footprint  # noqa: E402
@@ -510,9 +510,12 @@ def main() -> int:
         default=",".join(DEFAULT_ENGINES),
         help=f"comma-separated, from: {', '.join(ENGINES)} (default: {','.join(DEFAULT_ENGINES)})",
     )
+    parser.add_argument("--ours-javascript", action="store_true", help="run our engine with --javascript")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
+    if args.ours_javascript:
+        use_javascript()
     engines = [name.strip() for name in args.engines.split(",") if name.strip()]
     if not engines or any(name not in ENGINES for name in engines) or len(set(engines)) != len(engines):
         parser.error(f"--engines must name some of: {', '.join(ENGINES)}")
@@ -541,6 +544,7 @@ def main() -> int:
         if "ours" in engines:
             document["perceo"] = ours_info()
             document["perceo"]["user_agent"] = OURS_USER_AGENT
+            document["perceo"]["javascript"] = args.ours_javascript
             document["method"]["static_rule"] = {
                 "min_share_of_chrome_reference_words": MIN_SHARE_OF_REFERENCE_WORDS,
                 "min_words_without_reference": MIN_WORDS_WITHOUT_REFERENCE,

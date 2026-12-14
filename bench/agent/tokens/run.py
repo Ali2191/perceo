@@ -75,7 +75,7 @@ from typing import Any, Optional, Sequence
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent))
 
-from agent.readers import OURS_USER_AGENT, ObscuraMcp, ReaderError, ours_find, ours_snapshot  # noqa: E402
+from agent.readers import OURS_USER_AGENT, ObscuraMcp, ReaderError, ours_find, ours_snapshot, use_javascript  # noqa: E402
 from harness.netcheck import NetworkDown, online, wait_until_online  # noqa: E402
 from harness.common import (  # noqa: E402
     CACHE_DIR,
@@ -442,9 +442,12 @@ def main() -> int:
     parser.add_argument("--limit", type=int, help="only the first N pages (for a quick check)")
     parser.add_argument("--engine", choices=("all", *ENGINES), default="all", help="which engine to read with")
     parser.add_argument("--out", type=Path, default=RESULTS_DIR / f"agent-tokens-{today()}.json")
+    parser.add_argument("--ours-javascript", action="store_true", help="run our engine with --javascript")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
+    if args.ours_javascript:
+        use_javascript()
 
     corpus = read_json(HERE / "corpus.json")["pages"][: args.limit]
     engines = ENGINES if args.engine == "all" else (args.engine,)
@@ -468,6 +471,7 @@ def main() -> int:
         if "ours" in engines:
             document["perceo"] = ours_info()
             document["perceo"]["user_agent"] = OURS_USER_AGENT
+            document["perceo"]["javascript"] = args.ours_javascript
         pages = []
         for index, page in enumerate(corpus, start=1):
             log(f"tokens: page {index} of {len(corpus)}: {page['id']}")

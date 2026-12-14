@@ -379,3 +379,21 @@ class V8SpikeDriverTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OursCommandTest(unittest.TestCase):
+    def test_javascript_reaches_every_reading_once_switched_on(self) -> None:
+        from agent import readers
+
+        saved = list(readers.OURS_EXTRA_ARGUMENTS)
+        try:
+            readers.OURS_EXTRA_ARGUMENTS.clear()
+            static = readers.ours_command(Path("perceo"), "https://a.test/", level=2)
+            self.assertNotIn("--javascript", static)
+            readers.use_javascript()
+            readers.use_javascript()
+            scripted = readers.ours_command(Path("perceo"), "https://a.test/", level=2, proxy_port=8080)
+            self.assertEqual(scripted.count("--javascript"), 1)
+            self.assertEqual(scripted[: len(static)], static)
+        finally:
+            readers.OURS_EXTRA_ARGUMENTS[:] = saved

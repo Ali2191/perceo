@@ -31,6 +31,17 @@ MCP_CALL_TIMEOUT_S = 60
 MCP_PROTOCOL_VERSION = "2025-06-18"
 
 
+# Extra arguments every `perceo` reading gets; `use_javascript()` adds
+# `--javascript`. Mutated in place, so every module that imported it sees it.
+OURS_EXTRA_ARGUMENTS: list[str] = []
+
+
+def use_javascript() -> None:
+    """Makes every following `perceo` reading run the page's scripts."""
+    if "--javascript" not in OURS_EXTRA_ARGUMENTS:
+        OURS_EXTRA_ARGUMENTS.append("--javascript")
+
+
 class ReaderError(RuntimeError):
     """The engine did not return a usable reading of the page."""
 
@@ -169,7 +180,7 @@ def ours_command(
         command.append("--allow-private-network")
     if proxy_port is not None:
         command += ["--proxy", f"http://127.0.0.1:{proxy_port}"]
-    return command
+    return command + OURS_EXTRA_ARGUMENTS
 
 
 def ours_find(binary: Path, url: str, queries: Sequence[str], *, user_agent: str = OURS_USER_AGENT) -> list[str]:
@@ -178,7 +189,7 @@ def ours_find(binary: Path, url: str, queries: Sequence[str], *, user_agent: str
     Raises ReaderError when no page was loaded.
     """
     command = [str(binary), "find", url, *queries, "--json", "--timeout", str(OURS_TIMEOUT_S)]
-    command += ["--user-agent", user_agent]
+    command += ["--user-agent", user_agent, *OURS_EXTRA_ARGUMENTS]
     try:
         done = subprocess.run(command, capture_output=True, text=True, timeout=FETCH_TIMEOUT_S, check=False)
     except subprocess.TimeoutExpired as err:
