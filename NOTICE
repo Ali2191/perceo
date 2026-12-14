@@ -25,18 +25,18 @@ Licence:   MIT, Copyright (c) 2018 Anudeep ND <anudeep@protonmail.com>
 WebIDL of the web platform specifications
 --------------------------------------------------------------------------
 
-Files:     crates/webidl-codegen/idl/*.idl (9 files, unmodified)
+Files:     crates/webidl-codegen/idl/*.idl (10 files, unmodified)
 Used by:   crates/webidl-codegen, at build time, to generate the bindings
            between JavaScript and the engine
 Source:    https://github.com/w3c/webref (ed/idl/), extracted from the
            specifications by Reffy
 Version:   commit 37575dc133f984d641f9d839d032fe2c3c104a75, retrieved
-           2026-11-12; sha256 of each file in
+           2026-11-12 (SVG.idl 2026-12-14, same commit); sha256 of each file in
            crates/webidl-codegen/idl/SOURCE.txt
 Licence:   dom, html, url, encoding, console, fetch, xhr: WHATWG, Creative
            Commons Attribution 4.0 International
            (https://creativecommons.org/licenses/by/4.0/).
-           hr-time, cssom: W3C Software and Document License
+           hr-time, cssom, SVG: W3C Software and Document License
            (https://www.w3.org/copyright/software-license-2023/).
 
 Rust crates this product links against are listed with their versions in
