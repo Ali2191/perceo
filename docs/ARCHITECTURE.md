@@ -310,7 +310,39 @@ time without changing the document. A request open longer than 2 s is treated
 as a long-poll, stream or beacon: its answer is still delivered if it arrives.
 Limits: 8 s of wall time (a watchdog thread terminates a script that never
 returns), 10 s of virtual time, 2,000 timer callbacks; the report says what was
-still pending. *Not built:* freezing the clock between agent actions,
+still pending.
+
+*Changed in session 5 (15 Dec 2026), from measurements on the 98 pages:*
+
+- **Script-inserted scripts load in the background**, as the HTML Standard
+  says: the page keeps running (answers delivered, timers due) while they
+  load, each runs when it arrives, and those with neither `async` nor "force
+  async" run in insertion order. Before, every batch blocked the event loop
+  until its slowest file arrived: 173 s of the 278 s the 98 pages spent in
+  scripts were these serial waits.
+- **Other sites wait less.** A site is the scheme plus registrable domain
+  (Public Suffix List, the `psl` crate pinned). The page's own sites are the
+  document's and those of the scripts in its HTML (a publisher's CDN). A
+  `fetch`/XHR to another site counts as work only after that site has changed
+  the document; a script-inserted script from another site counts while it is
+  under 2 s old (consent tools and ad libraries sometimes gate the page); one
+  from the page's own sites until it arrives. A page whose document holds less
+  than half the words its server sent, or fewer than 30, is still rendering
+  (it took its content down to put it back, perhaps from another site's API)
+  and from then on waits for every site. Both thresholds are the ones already
+  fixed for the MCP fallback rule, not new tuned numbers.
+  `--wait-for-every-site` restores the old rule.
+- An answer that changes nothing no longer counts as a change for the timer
+  rules.
+- **Time passes while a script runs**: `performance.now()` is the virtual
+  clock plus the wall time the running task has taken, and the clock advances
+  by it when the task ends. A frozen clock made loops that wait for time to
+  pass (schedulers that yield after 5 ms) spin until the watchdog.
+
+Measured (diagnostic, not the benchmark; one interleaved pass of old and new
+binaries over the 98 pages, Chrome user agent): see bench/RESULTS.md section 12.
+
+*Not built:* freezing the clock between agent actions,
 real-time mode, the per-counter "why not ready" breakdown beyond the pending
 counts. The text below is the design.
 

@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use perceo_css::{stylesheet_links, StaticStyle, Viewport};
 use perceo_dom::{Document, Namespace, NodeId};
 use perceo_net::{Client, NetError, PageRequest, ResourceKind, Url};
-pub use scripts::{has_scripts, LivePage, ScriptError, ScriptOptions, ScriptReport};
+pub use scripts::{has_scripts, same_site, LivePage, RequestTrace, ScriptError, ScriptOptions, ScriptReport};
 
 /// How a page is loaded.
 #[derive(Debug, Clone)]

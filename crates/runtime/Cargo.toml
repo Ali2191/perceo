@@ -17,6 +17,9 @@ perceo-dom = { workspace = true }
 perceo-html = { workspace = true }
 perceo-js = { workspace = true }
 perceo-net = { workspace = true }
+# Mozilla's Public Suffix List compiled in, pinned: which requests go to
+# another site. Its list changes daily; a pin keeps runs comparable.
+psl = "=2.1.279"
 thiserror = { workspace = true }
 tokio = { workspace = true }
 url = { workspace = true }

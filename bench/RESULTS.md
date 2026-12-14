@@ -715,6 +715,44 @@ What these numbers say:
   where our text is under half of Chrome's, including pages whose framework
   failed to hydrate here and replaced its server HTML with an error state.
 
+## 12. Session 5, the ready check (2026-12-15, diagnostic)
+
+**Not a benchmark run:** one pass, interleaved per URL, of the binary before
+this change (`13fb32b`) and after it, over the 98 real-world pages with
+`--javascript --user-agent chrome --level 0 --json`. It shows what the change
+did, not how we compare with anyone; the 14 Dec benchmark rules (section 13,
+to come) do that. Raw JSON stayed in the session scratchpad.
+
+What was measured first: across the 98 pages, 278 s went to running pages,
+173 s of it waiting on script-inserted scripts one batch at a time, and 20 s
+waiting on requests to other sites only. ARCHITECTURE.md section 7 describes
+the changes (inserted scripts load in the background; requests to other sites
+wait only once that site has changed the page; a page holding under half its
+server's words waits for every site).
+
+| | before | after |
+|---|---|---|
+| time running scripts, median per page | 1.70 s | 1.47 s |
+| p90 | 8.00 s (the budget) | 4.86 s |
+| total over 98 pages | 259 s | 201 s |
+| pages settled before the budget | 72 | 78 |
+| uncaught script errors | 132 | 109 |
+
+Pages whose text moved by more than 10% and 30 words:
+
+- Better: aliexpress.com 661 to 2,768 words (8.0 to 1.7 s), serverfault.com 678
+  to 1,283, shop.tesla.com 0 to 312, zillow.com 16 to 110.
+- **Worse: jobs.lever.co 1,279 to 0 words** (runs to the 8 s budget). Open: an
+  endless task in React's scheduler, reached since three missing APIs were
+  added; see LESSONS.md. `perceo mcp`'s fallback rule returns the static read
+  there.
+- Refused, so not measured: goodreads.com (HTTP 202, an AWS WAF challenge)
+  and wayfair.com (HTTP 429) refused the new binary's request, and refused it
+  again on single rechecks the same evening, after the day's repeated runs.
+  **Neither is verified under the final rule yet.** marginalia's and
+  DuckDuckGo's results differ between requests (75 and 97 words from the same
+  binary on two reruns), so their changes are noise.
+
 ## Failures and things that went wrong
 
 - **The network dropped five times** (about 12:00, 16:40, 17:35 to 18:30,

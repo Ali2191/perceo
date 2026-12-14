@@ -78,6 +78,9 @@ pub(crate) fn with_page(args: &LoadArgs, json_output: bool, then: impl FnOnce(&L
         Ok(url) => url,
         Err(message) => return unloaded(message),
     };
+    if args.wait_for_every_site && !args.javascript {
+        return unloaded(String::from("--wait-for-every-site needs --javascript"));
+    }
     let config = match client_config(args) {
         Ok(config) => config,
         Err(message) => return unloaded(message),
@@ -90,6 +93,7 @@ pub(crate) fn with_page(args: &LoadArgs, json_output: bool, then: impl FnOnce(&L
         };
         let javascript = args.javascript.then(|| ScriptOptions {
             user_agent: client.config().user_agent.header(),
+            wait_for_every_site: args.wait_for_every_site,
             ..ScriptOptions::default()
         });
         let options = LoadOptions {
@@ -138,6 +142,22 @@ impl Loaded {
                 "pending": scripts.pending,
                 "errors": scripts.errors,
                 "console": scripts.console,
+                "script_fetch_ms": round(scripts.script_fetch_ms),
+                "script_fetches": scripts.script_fetches.iter().map(|(url, took, arrived)| json!({
+                    "url": url, "ms": took.map(round), "arrived": arrived,
+                })).collect::<Vec<_>>(),
+                "waiting_own_sites_ms": round(scripts.waiting_own_sites_ms),
+                "waiting_other_sites_ms": round(scripts.waiting_other_sites_ms),
+                "not_waited_for": scripts.not_waited_for,
+                "server_words": scripts.server_words,
+                "still_rendering_words": scripts.still_rendering_words,
+                "request_log": scripts.traces.iter().map(|trace| json!({
+                    "url": trace.url,
+                    "third_party": trace.third_party,
+                    "sent_ms": round(trace.sent_ms),
+                    "answered_ms": trace.answered_ms.map(round),
+                    "changed_document": trace.changed_document,
+                })).collect::<Vec<_>>(),
             });
         }
         report

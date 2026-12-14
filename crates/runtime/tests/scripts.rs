@@ -41,10 +41,15 @@ async fn serve(routes: Vec<(&'static str, u16, &'static str, String)>) -> (u16, 
                         // A long-poll that never answers.
                         tokio::time::sleep(Duration::from_secs(3600)).await;
                     }
+                    if path.starts_with("/slow") {
+                        tokio::time::sleep(Duration::from_millis(600)).await;
+                    }
                     let (status, content_type, body) = routes
                         .iter()
                         .find(|(route, ..)| *route == path)
-                        .map(|(_, status, content_type, body)| (*status, *content_type, body.clone()))
+                        .map(|(_, status, content_type, body)| {
+                            (*status, *content_type, body.replace("__PORT__", &port.to_string()))
+                        })
                         .unwrap_or((
                             404,
                             "text/html",
@@ -292,4 +297,198 @@ fn a_script_that_never_returns_is_stopped_at_the_budget() {
         assert!(report.elapsed_ms < 3_000.0, "{report:?}");
     })
     .unwrap();
+}
+
+#[test]
+fn inserted_scripts_load_in_the_background_and_run_as_html_says() {
+    // `a` (slow) and `b` are async, as script-made scripts are: b runs
+    // first. `c` (slow) and `d` had `async` written false: they run in
+    // insertion order. While the slow ones load, the page's request is
+    // answered and its timer runs: loading a script does not stop the page.
+    const PAGE: &str = r#"<body><p id=log></p><script>
+        window.log = [];
+        function add(src, ordered) {
+            const s = document.createElement('script');
+            s.src = src;
+            if (ordered) s.async = false;
+            s.onload = () => log.push('load ' + src);
+            document.head.append(s);
+        }
+        log.push('async default ' + document.createElement('script').async);
+        add('/slow-a.js'); add('/b.js'); add('/slow-c.js', true); add('/d.js', true);
+        fetch('/data.txt').then(r => r.text()).then(t => log.push('fetched ' + t));
+        setTimeout(() => log.push('timer'), 100);
+        setTimeout(() => { document.getElementById('log').textContent = log.join(', '); }, 1500);
+    </script>"#;
+    let script = |name: &'static str| (format!("/{name}.js"), format!("log.push('ran {name}');"));
+    block_on(async {
+        let mut routes = vec![
+            ("/", 200, "text/html", PAGE.to_owned()),
+            ("/data.txt", 200, "text/plain", String::from("data")),
+        ];
+        for name in ["slow-a", "b", "slow-c", "d"] {
+            let (path, body) = script(name);
+            routes.push((Box::leak(path.into_boxed_str()), 200, "text/javascript", body));
+        }
+        let (port, _) = serve(routes).await;
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        let page = load(&client(), &url, &with_javascript()).await.unwrap();
+        let text = text(&page);
+        let log: Vec<&str> = text
+            .lines()
+            .find(|line| line.starts_with("async default"))
+            .unwrap_or_else(|| panic!("no log in {text}"))
+            .split(", ")
+            .collect();
+        let at = |entry: &str| {
+            log.iter()
+                .position(|logged| *logged == entry)
+                .unwrap_or_else(|| panic!("{entry} missing from {log:?}"))
+        };
+        assert_eq!(log[0], "async default true", "{log:?}");
+        assert!(
+            at("ran b") < at("ran slow-a"),
+            "async scripts run as they arrive: {log:?}"
+        );
+        assert!(
+            at("ran slow-c") < at("ran d"),
+            "async=false scripts keep their order: {log:?}"
+        );
+        assert!(
+            at("load /b.js") == at("ran b") + 1,
+            "load fires after the script runs: {log:?}"
+        );
+        assert!(
+            at("fetched data") < at("ran slow-a"),
+            "the page ran on while scripts loaded: {log:?}"
+        );
+        assert!(
+            at("timer") < at("ran slow-a"),
+            "timers ran while scripts loaded: {log:?}"
+        );
+    })
+    .unwrap();
+}
+
+/// Loads `page`, served at 127.0.0.1, where `localhost:__PORT__` (the same
+/// server) is another site. Returns the text and the script report.
+fn load_with_another_site(page: &str, wait_for_every_site: bool) -> (String, perceo_runtime::ScriptReport) {
+    let page = page.to_owned();
+    block_on(async move {
+        let routes = vec![
+            ("/", 200, "text/html", page),
+            ("/slow-own.txt", 200, "text/plain", String::from("own")),
+            ("/slow-other.txt", 200, "text/plain", String::from("other")),
+            ("/fast-other.txt", 200, "text/plain", String::from("fast")),
+            ("/lib.js", 200, "text/javascript", String::from("window.lib = 1;")),
+            (
+                "/slow-reveal.js",
+                200,
+                "text/javascript",
+                String::from("document.getElementById('t').append(' revealed');"),
+            ),
+        ];
+        let (port, _) = serve(routes).await;
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        let mut options = with_javascript();
+        if let Some(javascript) = options.javascript.as_mut() {
+            javascript.wait_for_every_site = wait_for_every_site;
+        }
+        let page = load(&client(), &url, &options).await.unwrap();
+        (text(&page), page.scripts.clone().unwrap())
+    })
+    .unwrap()
+}
+
+/// A page with enough server text not to be an empty shell (30 words).
+const FETCH_OTHER: &str = r#"<body><p>One two three four five six seven eight nine ten eleven twelve
+    thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two
+    twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine thirty.</p>
+    <p id=t>start</p><script>
+    fetch('http://localhost:__PORT__/slow-other.txt').then(r => r.text())
+        .then(t => document.getElementById('t').append(' ' + t));
+</script>"#;
+
+#[test]
+fn the_page_does_not_wait_for_other_sites_that_have_not_changed_it() {
+    let (text, report) = load_with_another_site(FETCH_OTHER, false);
+    assert!(text.contains("start") && !text.contains("other"), "{text}");
+    assert!(report.settled && report.elapsed_ms < 500.0, "{report:?}");
+    assert_eq!(report.not_waited_for, 1, "{report:?}");
+    // With every site waited for, the answer is in.
+    let (text, report) = load_with_another_site(FETCH_OTHER, true);
+    assert!(text.contains("start other"), "{text}");
+    assert!(report.settled && report.elapsed_ms >= 500.0, "{report:?}");
+}
+
+#[test]
+fn a_site_the_html_loads_scripts_from_is_one_of_the_pages_own() {
+    let page = format!(r#"<script src="http://localhost:__PORT__/lib.js"></script>{FETCH_OTHER}"#);
+    let (text, report) = load_with_another_site(&page, false);
+    assert!(text.contains("start other"), "{text}");
+    assert_eq!(report.not_waited_for, 0, "{report:?}");
+}
+
+#[test]
+fn another_site_is_waited_for_once_it_has_changed_the_page() {
+    // While the page waits for its own slow request, the other site's fast
+    // answer arrives and changes the page; the other site's later, slow
+    // request is then waited for.
+    const PAGE: &str = r#"<body><p>One two three four five six seven eight nine ten eleven twelve
+        thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty twenty-one twenty-two
+        twenty-three twenty-four twenty-five twenty-six twenty-seven twenty-eight twenty-nine.</p>
+        <p id=t>start</p><script>
+        const t = document.getElementById('t');
+        fetch('http://localhost:__PORT__/fast-other.txt').then(r => r.text()).then(x => t.append(' ' + x));
+        fetch('/slow-own.txt').then(r => r.text()).then(x => {
+            t.append(' ' + x);
+            return fetch('http://localhost:__PORT__/slow-other.txt');
+        }).then(r => r.text()).then(x => t.append(' ' + x));
+    </script>"#;
+    let (text, report) = load_with_another_site(PAGE, false);
+    assert!(text.contains("start fast own other"), "{text} {report:?}");
+    assert_eq!(report.not_waited_for, 0, "{report:?}");
+}
+
+#[test]
+fn a_page_that_took_its_content_down_waits_for_every_site() {
+    // Hydration that empties the server's content and refills it from
+    // another site's API: the page is still rendering, so it waits.
+    // 91 words from the server, 31 left: more than a shell, less than half.
+    let sixty = "word ".repeat(60);
+    let page = FETCH_OTHER
+        .replace("<body>", &format!("<body><p id=gone>{sixty}</p>"))
+        .replace("<script>", "<script>document.getElementById('gone').remove();");
+    let (text, report) = load_with_another_site(&page, false);
+    assert!(text.contains("start other"), "{text} {report:?}");
+    assert_eq!(report.not_waited_for, 0, "{report:?}");
+    // An empty shell (no server text) waits for every site too.
+    let shell = r#"<body><div id=t></div><script>
+        fetch('http://localhost:__PORT__/slow-other.txt').then(r => r.text())
+            .then(t => document.getElementById('t').append('content from ' + t));
+    </script>"#;
+    let (text, _) = load_with_another_site(shell, false);
+    assert!(text.contains("content from other"), "{text}");
+}
+
+#[test]
+fn a_script_from_another_site_is_waited_for_while_young() {
+    // A consent tool or an ad library on another site can be what reveals
+    // the page: a script that arrives within 2 s runs; one that never
+    // arrives holds the page 2 s at most.
+    let insert = |path: &str| {
+        FETCH_OTHER.replace(
+            "<script>",
+            &format!(
+                "<script>const s = document.createElement('script'); \
+                 s.src = 'http://localhost:__PORT__{path}'; document.head.append(s);"
+            ),
+        )
+    };
+    let (text, report) = load_with_another_site(&insert("/slow-reveal.js"), false);
+    assert!(text.contains("revealed"), "{text} {report:?}");
+    let (_, report) = load_with_another_site(&insert("/never"), false);
+    assert!(report.settled, "{report:?}");
+    assert!((1_900.0..4_000.0).contains(&report.elapsed_ms), "{report:?}");
+    assert_eq!(report.not_waited_for, 1, "{report:?}");
 }

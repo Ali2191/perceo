@@ -3,6 +3,43 @@
 Problem, root cause, fix, how to spot it next time. Newest first. General
 tool and OS lessons live in `~/.claude/LESSONS.md`.
 
+- **jobs.lever.co went from 1,279 words to 0 after three missing APIs were added
+  (`getPropertyPriority`, `relList`, iterating `element.style`): a script now ran until the 8 s
+  watchdog.** Root cause not found within the timebox: the endless task is a `MessagePort` delivery
+  (React's scheduler) after the Qualified chat widget, which used to throw early, gets further.
+  Ruled out: a busy-wait on a frozen `performance.now()` (time now flows inside a task, still
+  loops), layout metrics (all 0, so `while (scrollWidth > clientWidth)` ends), MutationObserver
+  ping-pong (instrumented: no calls). Fixing an API can make a page worse: one that failed fast now
+  reaches code that needs more of the engine. Spot it: compare word counts old against new per
+  page, not just totals; the termination message now names the running code. (2026-12-15, S5)
+
+- **"The page does not wait for other sites until they change it" lost content on 3 of 98 pages
+  (Goodreads, Lever, weather.com) in the first A/B.** Root cause: the first request a page makes
+  to another site can be its content (Goodreads' AppSync API after hydration emptied the reviews),
+  and a script from another site can be what reveals the page (a consent tool, Google's ad
+  library). A rule learned from "has this site changed the page yet" cannot see either in advance.
+  Fix: a page holding less than half its server's words (or fewer than 30) is still rendering and
+  waits for every site; script-inserted scripts from other sites are waited for while under 2 s
+  old. Spot it: A/B the old and new rule interleaved per URL (network drift between separate
+  sweeps is larger than most effects), then rerun each page that moved before believing it; two of
+  the "losses" were rate limits (HTTP 202 WAF, 429) after repeated requests.
+  (2026-12-15, S5)
+
+- **Script-inserted scripts held the event loop: 173 s of 278 s of script time on the 98 pages was
+  serial waiting, 74 fetches of under 0.5 s each adding up to 7.8 s on Bing.** Root cause: each
+  batch of inserted scripts was fetched and awaited before anything else ran, so chains of loaders
+  (tag managers inserting tags inserting tags) cost the sum of their slowest files, and no answer
+  or timer ran meanwhile. Fix: they load in the background and run on arrival (in insertion order
+  when not async, which needed the "force async" flag). Spot it: break wall time into fetch,
+  waiting and running before optimising; the per-request log in `--json` (`scripts.request_log`,
+  `script_fetches`) shows it. (2026-12-15, S5)
+
+- **Scripts parsed from markup ran (`innerHTML`, `insertAdjacentHTML`, `outerHTML`).** Root cause:
+  insertion noticed every connected `<script>`; the HTML Standard marks fragment-parsed scripts
+  "already started". Fix: `parse_fragment` marks them; `document.write` (which goes through a
+  template here) swaps in fresh script elements so written scripts still run. Spot it: a page whose
+  templates contain scripts runs them twice or out of turn. (2026-12-15, S5)
+
 - **`perceo snapshot --javascript --json` produced unparsable JSON on superuser.com: a line
   `Uncaught TypeError: e.elements is not iterable` came after the JSON object, on stdout.**
   Root cause: an exception thrown in a microtask has no `TryCatch` to land in; V8 reports it to the

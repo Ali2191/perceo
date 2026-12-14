@@ -32,11 +32,11 @@
 //! method, headers and body are the script's, less the headers the Fetch
 //! Standard forbids scripts to set.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use perceo_dom::{Document, Namespace, NodeId};
+use perceo_dom::{Document, Namespace, NodeId, NodeKind};
 use perceo_js::{EventTarget, HostRequest, HostResponse, ImportRequest, Page, PageOptions, ReadyState, TimerKind};
 use perceo_net::{Client, PageRequest, ResourceKind, Url};
 use tokio::task::JoinSet;
@@ -61,6 +61,18 @@ pub struct ScriptOptions {
     /// it is a long-poll, a stream or a beacon. Its answer is still
     /// delivered if it arrives while the page runs.
     pub long_request: Duration,
+    /// Wait for requests and script-inserted scripts to every site, as long
+    /// as for the page's own. When false (the default), the page's own sites
+    /// are the document's and those of the scripts in its HTML, and:
+    /// * a request to another site is waited for only once that site's
+    ///   answers or scripts have changed the document (trackers, beacons
+    ///   and ad calls do not hold the page up);
+    /// * a script-inserted script from another site is waited for while it
+    ///   is young ([`ScriptOptions::long_request`]), one from the page's own
+    ///   sites until it arrives;
+    /// * a page whose document holds less than half the words its server
+    ///   sent, or fewer than 30, is still rendering and waits for every site.
+    pub wait_for_every_site: bool,
     /// What `navigator.userAgent` reports; should match the request header.
     pub user_agent: String,
 }
@@ -75,6 +87,7 @@ impl Default for ScriptOptions {
             max_scripts: 300,
             max_timer_runs: 2_000,
             long_request: Duration::from_secs(2),
+            wait_for_every_site: false,
             user_agent: String::new(),
         }
     }
@@ -107,7 +120,51 @@ pub struct ScriptReport {
     pub console: Vec<String>,
     /// How many times scripts changed the document.
     pub mutations: u64,
+    /// The first requests the page's scripts made (`fetch`, XHR), with
+    /// their timing and effect: what the page waited for.
+    pub traces: Vec<RequestTrace>,
+    /// Wall milliseconds the page was blocked fetching the document's
+    /// scripts and module graphs (script-inserted scripts load in the
+    /// background and are not counted).
+    pub script_fetch_ms: f64,
+    /// The first scripts and modules fetched: address, wall milliseconds the
+    /// fetch took (`None`: not done when the wait for it ended), and whether
+    /// it arrived.
+    pub script_fetches: Vec<(String, Option<f64>, bool)>,
+    /// Wall milliseconds spent waiting with work from the page's own sites in flight.
+    pub waiting_own_sites_ms: f64,
+    /// Wall milliseconds spent waiting only for other sites (ones whose
+    /// answers changed the document, or every site with
+    /// [`ScriptOptions::wait_for_every_site`]).
+    pub waiting_other_sites_ms: f64,
+    /// Requests and scripts to other sites the page did not wait for.
+    pub not_waited_for: u32,
+    /// Words in the document the server sent (outside scripts and styles).
+    pub server_words: usize,
+    /// Words in the document when the page was found still rendering, if
+    /// it was: from then on it waited for every site.
+    pub still_rendering_words: Option<usize>,
 }
+
+/// One request a page's scripts made, for diagnosing what a page waits for.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RequestTrace {
+    /// The address.
+    pub url: String,
+    /// True if it went to another site than the document's (see [`same_site`]).
+    pub third_party: bool,
+    /// Wall milliseconds after the scripts started when it was sent.
+    pub sent_ms: f64,
+    /// When its answer (or failure) was handed to the page; `None` if it
+    /// was still in flight when the page stopped waiting.
+    pub answered_ms: Option<f64>,
+    /// True if handing the answer to the page changed the document (the
+    /// promise reactions that followed it included).
+    pub changed_document: bool,
+}
+
+/// At most this many requests are traced per page.
+const MAX_TRACES: usize = 200;
 
 /// At most this many errors are kept in the report.
 const MAX_REPORTED_ERRORS: usize = 20;
@@ -238,6 +295,49 @@ pub fn has_scripts(document: &Document) -> bool {
         .any(|id| script_kind(document, id).is_some())
 }
 
+/// True if `a` and `b` are the same site: the same scheme and registrable
+/// domain (eTLD+1, from the Public Suffix List), or the same host when it
+/// has none (an IP address, `localhost`).
+pub fn same_site(a: &Url, b: &Url) -> bool {
+    site_of(a).is_some() && site_of(a) == site_of(b)
+}
+
+/// The site of `url` as text (`https://example.co.uk`), or `None` for an
+/// address with no host (`data:`, `blob:`).
+fn site_of(url: &Url) -> Option<String> {
+    let host = url.host_str()?.trim_end_matches('.').to_ascii_lowercase();
+    let registrable = match url.host()? {
+        url::Host::Domain(_) => psl::domain_str(&host).map(str::to_owned),
+        url::Host::Ipv4(_) | url::Host::Ipv6(_) => None,
+    };
+    Some(format!("{}://{}", url.scheme(), registrable.unwrap_or(host)))
+}
+
+/// A page whose document holds less than this share of the words its
+/// server sent is still rendering: it has taken its content down to put it
+/// back. The same share the MCP fallback rule uses (fixed, not tuned).
+const MID_RENDER_SHARE: f64 = 0.5;
+
+/// A document with fewer words than this is an empty shell still rendering
+/// (the MCP server's threshold for an empty shell).
+const SHELL_WORDS: usize = 30;
+
+/// The number of words in the document's text, outside scripts, styles,
+/// templates and `noscript`: a cheap measure of how much content it holds.
+fn document_words(document: &Document) -> usize {
+    let mut words = 0;
+    let mut stack = vec![document.root()];
+    while let Some(id) = stack.pop() {
+        match document.kind(id) {
+            Ok(NodeKind::Element("script" | "style" | "template" | "noscript")) => continue,
+            Ok(NodeKind::Text(text)) => words += text.split_whitespace().count(),
+            _ => {}
+        }
+        stack.extend(document.children(id));
+    }
+    words
+}
+
 /// The text of a script or module.
 async fn fetch_source(client: Arc<Client>, url: Url) -> Result<String, String> {
     match client.fetch(&url, ResourceKind::Script).await {
@@ -249,6 +349,16 @@ async fn fetch_source(client: Arc<Client>, url: Url) -> Result<String, String> {
 
 /// The answer to a page's request, by the request's id.
 type Answer = (u32, Result<HostResponse, String>);
+
+/// The next request answer or script fetch to finish; `Nothing` if neither
+/// set has anything in flight.
+async fn next_arrival(requests: &mut JoinSet<Answer>, scripts: &mut JoinSet<Loaded>) -> Arrival {
+    tokio::select! {
+        Some(Ok(answer)) = requests.join_next(), if !requests.is_empty() => Arrival::Answer(answer),
+        Some(Ok(loaded)) = scripts.join_next(), if !scripts.is_empty() => Arrival::Script(loaded),
+        else => Arrival::Nothing,
+    }
+}
 
 async fn answer(client: Arc<Client>, request: HostRequest) -> Answer {
     let id = request.id;
@@ -318,6 +428,13 @@ pub async fn start(
     perceo_js::initialize();
     let started = Instant::now();
     let scripts = collect(&document, base);
+    let server_words = document_words(&document);
+    // The page's own sites: the document's, and those its HTML loads scripts
+    // from (a publisher's CDN is often a site of its own).
+    let own_sites: HashSet<String> = std::iter::once(url)
+        .chain(scripts.iter().filter_map(|script| script.src.as_ref()))
+        .filter_map(site_of)
+        .collect();
     let time_origin_ms = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |since| since.as_secs_f64() * 1000.0);
@@ -340,7 +457,20 @@ pub async fn start(
         request_started: HashMap::new(),
         fetched_scripts: 0,
         inline_modules: 0,
-        report: ScriptReport::default(),
+        report: ScriptReport {
+            server_words,
+            ..ScriptReport::default()
+        },
+        started,
+        traced: HashMap::new(),
+        own_sites,
+        changed_sites: HashSet::new(),
+        server_words,
+        every_site: options.wait_for_every_site,
+        script_loads: JoinSet::new(),
+        loading: HashMap::new(),
+        in_order: VecDeque::new(),
+        next_load: 0,
     };
     // A script in an endless loop never yields to this thread's timers, so
     // a watchdog thread stops it when the budget runs out.
@@ -484,11 +614,55 @@ struct Driver {
     deadline: Instant,
     /// Page requests (`fetch`, XHR) being fetched.
     in_flight: JoinSet<Answer>,
-    /// When each request in flight was started, by id.
-    request_started: HashMap<u32, Instant>,
+    /// When each request in flight was started, and its site, by id.
+    request_started: HashMap<u32, (Instant, Option<String>)>,
     fetched_scripts: usize,
     inline_modules: u32,
     report: ScriptReport,
+    /// When the scripts started: the origin of the traces' times.
+    started: Instant,
+    /// The index in `report.traces` of each traced request, by id.
+    traced: HashMap<u32, usize>,
+    /// The sites the page always waits for (see [`ScriptOptions::wait_for_every_site`]).
+    own_sites: HashSet<String>,
+    /// Other sites one of whose answers or scripts changed the document:
+    /// the page waits for them from then on.
+    changed_sites: HashSet<String>,
+    /// The words in the document the server sent.
+    server_words: usize,
+    /// The page waits for every site: asked for, or the page was found
+    /// still rendering ([`Driver::still_rendering`]).
+    every_site: bool,
+    /// Script-inserted classic scripts being fetched, in the background.
+    script_loads: JoinSet<Loaded>,
+    /// Script-inserted classic scripts not yet run, by load number.
+    loading: HashMap<u64, Loading>,
+    /// The load numbers of the scripts that run in insertion order.
+    in_order: VecDeque<u64>,
+    next_load: u64,
+}
+
+/// A script-inserted classic script on its way.
+struct Loading {
+    script: Script,
+    url: Url,
+    /// Runs in insertion order (HTML: neither `async` nor "force async").
+    in_order: bool,
+    /// When its fetch started.
+    started: Instant,
+    /// The source, once the fetch has finished.
+    source: Option<Result<String, String>>,
+}
+
+/// A finished fetch of a script-inserted script: its load number, the
+/// source, and the wall milliseconds the fetch took.
+type Loaded = (u64, Result<String, String>, f64);
+
+/// What arrived while the page waited.
+enum Arrival {
+    Answer(Answer),
+    Script(Loaded),
+    Nothing,
 }
 
 impl Driver {
@@ -509,16 +683,30 @@ impl Driver {
             self.fetched_scripts += 1;
             let client = Arc::clone(&self.client);
             let url = url.clone();
-            set.spawn(async move { (index, fetch_source(client, url).await) });
+            set.spawn(async move {
+                let started = Instant::now();
+                let source = fetch_source(client, url).await;
+                (index, source, started.elapsed().as_secs_f64() * 1000.0)
+            });
         }
+        let mut took: Vec<Option<f64>> = vec![None; urls.len()];
         let collect = async {
             while let Some(finished) = set.join_next().await {
-                if let Ok((index, result)) = finished {
+                if let Ok((index, result, milliseconds)) = finished {
                     results[index] = Some(result);
+                    took[index] = Some(milliseconds);
                 }
             }
         };
+        let fetching = Instant::now();
         let _ = tokio::time::timeout(self.remaining(), collect).await;
+        self.report.script_fetch_ms += fetching.elapsed().as_secs_f64() * 1000.0;
+        for (index, url) in urls.iter().enumerate() {
+            if self.report.script_fetches.len() < MAX_TRACES {
+                let arrived = matches!(results[index], Some(Ok(_)));
+                self.report.script_fetches.push((url.to_string(), took[index], arrived));
+            }
+        }
         results
             .into_iter()
             .zip(urls)
@@ -644,7 +832,10 @@ impl Driver {
         self.page.fire_event(EventTarget::Window, "load", false, false);
     }
 
-    /// Runs scripts that scripts inserted into the document.
+    /// Starts the scripts that scripts inserted into the document. An
+    /// inline script runs now; a module graph loads and runs now; an
+    /// external classic script is fetched in the background while the page
+    /// goes on, and runs when it arrives ([`Driver::script_arrived`]).
     async fn run_inserted_scripts(&mut self) {
         loop {
             let inserted = self.page.take_inserted_scripts();
@@ -659,34 +850,102 @@ impl Driver {
                     .filter_map(|element| script_of(&document, *element, &base))
                     .collect()
             };
-            // Fetch every inserted classic script at once (as a browser does),
-            // then run each in the order it was inserted.
-            let urls: Vec<Url> = scripts
-                .iter()
-                .filter(|script| script.kind == Kind::Classic)
-                .filter_map(|script| script.src.clone())
-                .collect();
-            let mut sources = self.fetch_sources(&urls).await.into_iter();
             for script in scripts {
                 if Instant::now() >= self.deadline {
                     return;
                 }
-                match script.kind {
-                    Kind::Module => self.run_module_script(&script).await,
-                    Kind::Classic => {
-                        let source = match &script.src {
-                            Some(_) => sources.next().unwrap_or_else(|| Err(String::from("not fetched"))),
-                            None => Ok(script.text.clone()),
-                        };
-                        let ok = source.is_ok();
+                match (script.kind, script.src.clone()) {
+                    (Kind::Module, _) => self.run_module_script(&script).await,
+                    (Kind::Classic, None) => {
+                        let source = Ok(script.text.clone());
                         self.run_classic(&script, source);
-                        // An inserted script fires load or error at its element.
-                        let event = if ok { "load" } else { "error" };
-                        self.page
-                            .fire_event(EventTarget::Node(script.element), event, false, false);
                     }
+                    (Kind::Classic, Some(url)) => self.load_inserted(script, url),
                 }
             }
+        }
+    }
+
+    /// Starts fetching a script-inserted external classic script.
+    fn load_inserted(&mut self, script: Script, url: Url) {
+        if self.fetched_scripts >= self.options.max_scripts {
+            let element = script.element;
+            self.run_classic(
+                &script,
+                Err(format!("{url}: over the cap of {} scripts", self.options.max_scripts)),
+            );
+            self.page.fire_event(EventTarget::Node(element), "error", false, false);
+            return;
+        }
+        self.fetched_scripts += 1;
+        let number = self.next_load;
+        self.next_load += 1;
+        let in_order = !self.page.script_is_async(script.element);
+        if in_order {
+            self.in_order.push_back(number);
+        }
+        let client = Arc::clone(&self.client);
+        let fetch_url = url.clone();
+        self.script_loads.spawn(async move {
+            let started = Instant::now();
+            let source = fetch_source(client, fetch_url).await;
+            (number, source, started.elapsed().as_secs_f64() * 1000.0)
+        });
+        self.loading.insert(
+            number,
+            Loading {
+                script,
+                url,
+                in_order,
+                started: Instant::now(),
+                source: None,
+            },
+        );
+    }
+
+    /// Runs a script-inserted script whose fetch finished, if its turn has
+    /// come, and any in-order scripts it was holding up. Each fires `load`
+    /// or `error` at its element.
+    fn script_arrived(&mut self, (number, source, milliseconds): Loaded) {
+        let Some(loading) = self.loading.get_mut(&number) else {
+            return;
+        };
+        if self.report.script_fetches.len() < MAX_TRACES {
+            let arrived = source.is_ok();
+            self.report
+                .script_fetches
+                .push((loading.url.to_string(), Some(milliseconds), arrived));
+        }
+        loading.source = Some(source);
+        if !loading.in_order {
+            self.run_loaded(number);
+        }
+        while let Some(&first) = self.in_order.front() {
+            if self.loading.get(&first).is_some_and(|loading| loading.source.is_none()) {
+                break;
+            }
+            self.in_order.pop_front();
+            self.run_loaded(first);
+        }
+    }
+
+    fn run_loaded(&mut self, number: u64) {
+        let Some(Loading {
+            script,
+            url,
+            source: Some(source),
+            ..
+        }) = self.loading.remove(&number)
+        else {
+            return;
+        };
+        let event = if source.is_ok() { "load" } else { "error" };
+        let before = self.page.mutations();
+        self.run_classic(&script, source);
+        self.page
+            .fire_event(EventTarget::Node(script.element), event, false, false);
+        if self.page.mutations() != before {
+            self.changed_sites.extend(site_of(&url));
         }
     }
 
@@ -717,10 +976,28 @@ impl Driver {
         }
     }
 
+    fn since_start_ms(&self) -> f64 {
+        self.started.elapsed().as_secs_f64() * 1000.0
+    }
+
     fn start_requests(&mut self) {
         for request in self.page.take_requests() {
             self.report.requests += 1;
-            self.request_started.insert(request.id, Instant::now());
+            let parsed = Url::parse(&request.url).ok();
+            let site = parsed.as_ref().and_then(site_of);
+            let third_party = parsed.is_none_or(|url| !same_site(&url, &self.document_url));
+            self.request_started.insert(request.id, (Instant::now(), site));
+            if self.report.traces.len() < MAX_TRACES {
+                self.traced.insert(request.id, self.report.traces.len());
+                let sent_ms = self.since_start_ms();
+                self.report.traces.push(RequestTrace {
+                    url: request.url.clone(),
+                    third_party,
+                    sent_ms,
+                    answered_ms: None,
+                    changed_document: false,
+                });
+            }
             let client = Arc::clone(&self.client);
             self.in_flight.spawn(answer(client, request));
         }
@@ -728,17 +1005,76 @@ impl Driver {
 
     /// Hands a finished request to the page.
     fn deliver(&mut self, (id, result): Answer) {
-        self.request_started.remove(&id);
+        let site = self.request_started.remove(&id).and_then(|(_, site)| site);
+        let before = self.page.mutations();
         self.page.deliver(id, result);
+        let changed = self.page.mutations() != before;
+        if changed {
+            self.changed_sites.extend(site);
+        }
+        let answered_ms = self.since_start_ms();
+        if let Some(trace) = self
+            .traced
+            .remove(&id)
+            .and_then(|index| self.report.traces.get_mut(index))
+        {
+            trace.answered_ms = Some(answered_ms);
+            trace.changed_document = changed;
+        }
     }
 
-    /// When the youngest request in flight stops counting as work the page
-    /// waits for (see [`ScriptOptions::long_request`]), if any still counts.
-    fn young_requests_until(&self) -> Option<Instant> {
+    /// True if the page waits for a request or script to `site`.
+    fn waits_for(&self, site: Option<&String>) -> bool {
+        self.every_site || site.is_none_or(|site| self.own_sites.contains(site) || self.changed_sites.contains(site))
+    }
+
+    /// Until when the page waits for each script-inserted script still on
+    /// its way, with the script: one from the page's own sites (or an
+    /// in-order script holding one up; or any, when the page waits for
+    /// every site) until it arrives or the budget ends; one from another
+    /// site while it is young (see [`ScriptOptions::long_request`]), since
+    /// a script that arrives soon may be what reveals the page (a consent
+    /// tool, an ad library the page waits on).
+    fn awaited_scripts(&self) -> impl Iterator<Item = (Instant, &Loading)> {
+        let now = Instant::now();
+        let fully = |loading: &Loading| {
+            self.every_site || site_of(&loading.url).is_none_or(|site| self.own_sites.contains(&site))
+        };
+        let holds_up_awaited = self.loading.values().any(|loading| loading.in_order && fully(loading));
+        self.loading.values().filter_map(move |loading| {
+            if loading.source.is_some() {
+                return None;
+            }
+            if (loading.in_order && holds_up_awaited) || fully(loading) {
+                return Some((self.deadline, loading));
+            }
+            let young_until = loading.started + self.options.long_request;
+            (young_until > now).then_some((young_until, loading))
+        })
+    }
+
+    /// The requests in flight that still count as work: young, to a site
+    /// the page waits for (see [`ScriptOptions::long_request`]).
+    fn awaited_requests(&self) -> impl Iterator<Item = &(Instant, Option<String>)> {
+        let now = Instant::now();
         self.request_started
             .values()
-            .map(|started| *started + self.options.long_request)
-            .filter(|until| *until > Instant::now())
+            .filter(move |(started, site)| *started + self.options.long_request > now && self.waits_for(site.as_ref()))
+    }
+
+    /// True if all the work in flight is for other sites than the page's own.
+    fn waiting_only_for_other_sites(&self) -> bool {
+        let own = |site: Option<&String>| site.is_none_or(|site| self.own_sites.contains(site));
+        !self
+            .awaited_scripts()
+            .any(|(_, loading)| own(site_of(&loading.url).as_ref()))
+            && !self.awaited_requests().any(|(_, site)| own(site.as_ref()))
+    }
+
+    /// When the youngest awaited request stops counting as work, if any still counts.
+    fn young_requests_until(&self) -> Option<Instant> {
+        self.awaited_requests()
+            .map(|(started, _)| *started + self.options.long_request)
             .max()
     }
 
@@ -755,8 +1091,12 @@ impl Driver {
             while let Some(finished) = self.in_flight.try_join_next() {
                 if let Ok(answer) = finished {
                     self.deliver(answer);
-                    last_change = self.page.clock_ms();
                 }
+            }
+            if let Some(Ok(loaded)) = self.script_loads.try_join_next() {
+                // One at a time: the script may insert more, which start first.
+                self.script_arrived(loaded);
+                continue;
             }
             if self.page.mutations() != mutations {
                 mutations = self.page.mutations();
@@ -770,25 +1110,39 @@ impl Driver {
             }
             let now = self.page.clock_ms();
             let next = self.page.next_timer();
-            if let Some(young_until) = self.young_requests_until() {
-                // Requests in flight: the clock follows real time, and a timer
+            // A script on its way is work until it arrives (or the budget
+            // ends); a request is work while it is young.
+            let work_until = self
+                .awaited_scripts()
+                .map(|(until, _)| until)
+                .chain(self.young_requests_until())
+                .max();
+            if let Some(work_until) = work_until {
+                // Work in flight: the clock follows real time, and a timer
                 // that falls due meanwhile runs.
-                let mut wait = young_until
+                let mut wait = work_until
                     .saturating_duration_since(Instant::now())
                     .min(self.remaining());
                 if let Some(timer) = next {
                     wait = wait.min(Duration::from_secs_f64((timer.due_ms - now).max(0.0) / 1000.0));
                 }
+                let only_other_sites = self.waiting_only_for_other_sites();
                 let waited_from = Instant::now();
-                let arrived = tokio::time::timeout(wait, self.in_flight.join_next()).await;
-                self.page
-                    .advance_clock_to(now + waited_from.elapsed().as_secs_f64() * 1000.0);
+                let arrived =
+                    tokio::time::timeout(wait, next_arrival(&mut self.in_flight, &mut self.script_loads)).await;
+                let waited_ms = waited_from.elapsed().as_secs_f64() * 1000.0;
+                if only_other_sites {
+                    self.report.waiting_other_sites_ms += waited_ms;
+                } else {
+                    self.report.waiting_own_sites_ms += waited_ms;
+                }
+                self.page.advance_clock_to(now + waited_ms);
+                // An arrival that changes the document counts as a change
+                // (at the top of the loop); one that changes nothing does not.
                 match arrived {
-                    Ok(Some(Ok(answer))) => {
-                        self.deliver(answer);
-                        last_change = self.page.clock_ms();
-                    }
-                    Ok(Some(Err(_)) | None) => {}
+                    Ok(Arrival::Answer(answer)) => self.deliver(answer),
+                    Ok(Arrival::Script(loaded)) => self.script_arrived(loaded),
+                    Ok(Arrival::Nothing) => {}
                     Err(_) => {
                         if next.is_some_and(|timer| timer.due_ms <= self.page.clock_ms()) {
                             self.run_timer()?;
@@ -800,6 +1154,10 @@ impl Driver {
             // Nothing the page waits for is in flight (requests open longer
             // than `long_request` are long-polls, streams or beacons).
             let Some(timer) = next else {
+                if self.still_rendering() {
+                    continue;
+                }
+                self.count_not_waited_for();
                 return Ok(());
             };
             let horizon = now + self.options.horizon_ms;
@@ -813,6 +1171,10 @@ impl Driver {
             let repeating_busy =
                 repeating && timer.due_ms <= horizon && timer.due_ms - last_change < self.options.quiet_ms;
             if !timeout_busy && !repeating_busy {
+                if self.still_rendering() {
+                    continue;
+                }
+                self.count_not_waited_for();
                 return Ok(());
             }
             if timer.due_ms > self.options.virtual_limit_ms {
@@ -822,6 +1184,45 @@ impl Driver {
             self.page.advance_clock_to(timer.due_ms);
             self.run_timer()?;
         }
+    }
+
+    /// Called when the page would be ready while requests or scripts to
+    /// other sites are still in flight: if the document holds less than
+    /// half the words its server sent, or is an empty shell, the page is
+    /// still rendering (it took its content down to put it back, perhaps
+    /// from another site's API), so from now on it waits for every site.
+    /// True if that changed what the page waits for.
+    fn still_rendering(&mut self) -> bool {
+        if self.every_site {
+            return false;
+        }
+        let not_waited =
+            self.loading.values().any(|loading| loading.source.is_none()) || !self.request_started.is_empty();
+        if !not_waited {
+            return false;
+        }
+        let words = document_words(&self.page.document());
+        #[allow(clippy::cast_precision_loss)] // word counts are far below 2^52
+        let lost_text = (words as f64) < self.server_words as f64 * MID_RENDER_SHARE;
+        if lost_text || words < SHELL_WORDS {
+            self.every_site = true;
+            self.report.still_rendering_words = Some(words);
+            return true;
+        }
+        false
+    }
+
+    /// Records the requests and scripts still in flight to sites the page
+    /// did not wait for, as it is declared ready.
+    fn count_not_waited_for(&mut self) {
+        let awaited = self.awaited_scripts().count();
+        let scripts = self.loading.values().filter(|loading| loading.source.is_none()).count() - awaited;
+        let requests = self
+            .request_started
+            .values()
+            .filter(|(_, site)| !self.waits_for(site.as_ref()))
+            .count();
+        self.report.not_waited_for = u32::try_from(scripts + requests).unwrap_or(u32::MAX);
     }
 
     fn run_timer(&mut self) -> Result<(), String> {
@@ -838,7 +1239,8 @@ impl Driver {
     fn pending(&self, why: &str) -> String {
         let timers = self.page.pending_timers();
         let requests = self.page.pending_requests();
-        format!("{why}: {requests} requests or imports and {timers} timers pending")
+        let scripts = self.script_loads.len();
+        format!("{why}: {requests} requests or imports, {scripts} scripts and {timers} timers pending")
     }
 }
 
@@ -853,6 +1255,35 @@ mod tests {
             .into_iter()
             .map(|script| (script.kind, script.src.map(String::from), script.defer))
             .collect()
+    }
+
+    #[test]
+    fn sites_are_registrable_domains() {
+        let url = |text: &str| Url::parse(text).unwrap();
+        assert!(same_site(
+            &url("https://www.bbc.com/news"),
+            &url("https://static.bbc.com/x.js")
+        ));
+        assert!(!same_site(
+            &url("https://www.bbc.com/"),
+            &url("https://www.bbc.co.uk/userinfo")
+        ));
+        assert!(same_site(
+            &url("https://www.bbc.co.uk/"),
+            &url("https://api.bbc.co.uk/")
+        ));
+        // github.io is a public suffix: each user's pages are a site.
+        assert!(!same_site(&url("https://a.github.io/"), &url("https://b.github.io/")));
+        assert!(!same_site(&url("https://example.com/"), &url("http://example.com/")));
+        assert!(same_site(
+            &url("http://127.0.0.1:8000/"),
+            &url("http://127.0.0.1:9000/api")
+        ));
+        assert!(!same_site(&url("http://127.0.0.1/"), &url("http://127.0.0.2/")));
+        assert!(same_site(
+            &url("https://WWW.Example.COM./"),
+            &url("https://cdn.example.com/")
+        ));
     }
 
     #[test]

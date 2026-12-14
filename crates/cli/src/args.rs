@@ -50,6 +50,9 @@ Options for every command that loads a page:
                            headers Chrome sends with it), or any other string to send as given
   --javascript             Run the page's scripts before reading it (classic scripts, modules,
                            fetch, timers on a virtual clock, at most 8 s); off by default
+  --wait-for-every-site    With --javascript, also wait for requests and scripts to other sites
+                           that have not changed the page (by default the page waits only for its
+                           own sites and for other sites once they change it)
 
 Without --javascript pages are loaded statically. Images, fonts, media and known trackers
 are never fetched. See README.md for what works.";
@@ -64,6 +67,7 @@ pub(crate) struct LoadArgs {
     pub(crate) timeout_seconds: u64,
     pub(crate) user_agent: Option<String>,
     pub(crate) javascript: bool,
+    pub(crate) wait_for_every_site: bool,
 }
 
 impl Default for LoadArgs {
@@ -76,6 +80,7 @@ impl Default for LoadArgs {
             timeout_seconds: 30,
             user_agent: None,
             javascript: false,
+            wait_for_every_site: false,
         }
     }
 }
@@ -177,6 +182,7 @@ fn load_option(option: &str, rest: &mut Rest<'_>, load: &mut LoadArgs) -> Result
         "--allow-private-network" => load.allow_private_network = true,
         "--no-stylesheets" => load.stylesheets = false,
         "--javascript" => load.javascript = true,
+        "--wait-for-every-site" => load.wait_for_every_site = true,
         _ => return Ok(false),
     }
     Ok(true)
@@ -297,7 +303,7 @@ fn parse_mcp(args: &[String]) -> Result<LoadArgs, String> {
     let mut rest = args.iter();
     while let Some(arg) = rest.next() {
         match arg.as_str() {
-            "--javascript" | "--no-stylesheets" => {
+            "--javascript" | "--no-stylesheets" | "--wait-for-every-site" => {
                 return Err(format!(
                     "{arg} is not an mcp option: the server decides per page (see the open tool's javascript parameter)"
                 ))
