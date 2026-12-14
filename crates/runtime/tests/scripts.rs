@@ -37,6 +37,10 @@ async fn serve(routes: Vec<(&'static str, u16, &'static str, String)>) -> (u16, 
                     let head = String::from_utf8_lossy(&head).into_owned();
                     let path = head.split(' ').nth(1).unwrap_or("/").to_owned();
                     log.lock().unwrap().push(path.clone());
+                    if path == "/never" {
+                        // A long-poll that never answers.
+                        tokio::time::sleep(Duration::from_secs(3600)).await;
+                    }
                     let (status, content_type, body) = routes
                         .iter()
                         .find(|(route, ..)| *route == path)
@@ -236,6 +240,33 @@ fn without_javascript_scripts_are_not_fetched() {
         assert!(page.scripts.is_none());
         assert_eq!(seen.lock().unwrap().clone(), ["/"]);
         assert!(text(&page).contains("Loading..."));
+    })
+    .unwrap();
+}
+
+#[test]
+fn a_request_that_never_answers_does_not_hold_the_page_and_polling_ends() {
+    const PAGE: &str = r#"<body><p id=t>waiting</p><script>
+        fetch('/never').then(() => document.body.append('answered'));
+        (function poll() { setTimeout(poll, 1000); })();
+        setTimeout(() => { document.getElementById('t').textContent = 'rendered'; }, 3000);
+    </script>"#;
+    block_on(async {
+        let (port, _) = serve(vec![("/", 200, "text/html", PAGE.to_owned())]).await;
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        let page = load(&client(), &url, &with_javascript()).await.unwrap();
+        let report = page.scripts.clone().unwrap();
+        let text = text(&page);
+        assert!(text.contains("rendered") && !text.contains("answered"), "{text}");
+        assert!(report.settled, "{report:?}");
+        assert!(
+            report.elapsed_ms < 4_000.0,
+            "the open request stopped counting after 2 s: {report:?}"
+        );
+        assert!(
+            (3_000.0..9_000.0).contains(&report.virtual_ms),
+            "polling that changes nothing ends 5 s after the last change: {report:?}"
+        );
     })
     .unwrap();
 }

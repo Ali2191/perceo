@@ -13,10 +13,13 @@
 //! 5. the event loop: scripts that scripts inserted, `import()`, `fetch` and
 //!    `XMLHttpRequest`, and timers, until the page is ready.
 //!
-//! **Ready** means: no script, module or request is in flight; no one-shot
-//! timer is due within [`ScriptOptions::horizon_ms`] of virtual time; and any
-//! repeating timer (interval, animation frame) has run for
-//! [`ScriptOptions::quiet_ms`] without the document changing. When nothing
+//! **Ready** means: no script or module is loading and no request younger
+//! than [`ScriptOptions::long_request`] is in flight; no one-shot timer is
+//! due within [`ScriptOptions::horizon_ms`] of virtual time of now and of
+//! the last change to the document (so `setTimeout(render, 3000)` runs, and
+//! a polling chain that changes nothing ends); and any repeating timer
+//! (interval, animation frame) has run for [`ScriptOptions::quiet_ms`]
+//! without the document changing. When nothing
 //! is in flight the clock jumps to the next timer instead of waiting for it.
 //! While requests are in flight it follows real time, so a page's own
 //! timeouts around its requests still behave. Hard limits on wall time,
@@ -29,7 +32,7 @@
 //! method, headers and body are the script's, less the headers the Fetch
 //! Standard forbids scripts to set.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -54,6 +57,10 @@ pub struct ScriptOptions {
     pub max_scripts: usize,
     /// At most this many timer callbacks run.
     pub max_timer_runs: u32,
+    /// A request in flight longer than this no longer keeps the page busy:
+    /// it is a long-poll, a stream or a beacon. Its answer is still
+    /// delivered if it arrives while the page runs.
+    pub long_request: Duration,
     /// What `navigator.userAgent` reports; should match the request header.
     pub user_agent: String,
 }
@@ -67,6 +74,7 @@ impl Default for ScriptOptions {
             quiet_ms: 1_000.0,
             max_scripts: 300,
             max_timer_runs: 2_000,
+            long_request: Duration::from_secs(2),
             user_agent: String::new(),
         }
     }
@@ -302,6 +310,7 @@ pub async fn run(
         options: options.clone(),
         deadline: started + options.budget,
         in_flight: JoinSet::new(),
+        request_started: HashMap::new(),
         fetched_scripts: 0,
         inline_modules: 0,
         report: ScriptReport::default(),
@@ -338,6 +347,8 @@ struct Driver {
     deadline: Instant,
     /// Page requests (`fetch`, XHR) being fetched.
     in_flight: JoinSet<Answer>,
+    /// When each request in flight was started, by id.
+    request_started: HashMap<u32, Instant>,
     fetched_scripts: usize,
     inline_modules: u32,
     report: ScriptReport,
@@ -568,9 +579,26 @@ impl Driver {
     fn start_requests(&mut self) {
         for request in self.page.take_requests() {
             self.report.requests += 1;
+            self.request_started.insert(request.id, Instant::now());
             let client = Arc::clone(&self.client);
             self.in_flight.spawn(answer(client, request));
         }
+    }
+
+    /// Hands a finished request to the page.
+    fn deliver(&mut self, (id, result): Answer) {
+        self.request_started.remove(&id);
+        self.page.deliver(id, result);
+    }
+
+    /// When the youngest request in flight stops counting as work the page
+    /// waits for (see [`ScriptOptions::long_request`]), if any still counts.
+    fn young_requests_until(&self) -> Option<Instant> {
+        self.request_started
+            .values()
+            .map(|started| *started + self.options.long_request)
+            .filter(|until| *until > Instant::now())
+            .max()
     }
 
     /// Runs the page until it is ready (`Ok`) or a limit ends the wait
@@ -583,6 +611,12 @@ impl Driver {
             self.finish_inserted_links();
             self.run_imports().await;
             self.start_requests();
+            while let Some(finished) = self.in_flight.try_join_next() {
+                if let Ok(answer) = finished {
+                    self.deliver(answer);
+                    last_change = self.page.clock_ms();
+                }
+            }
             if self.page.mutations() != mutations {
                 mutations = self.page.mutations();
                 last_change = self.page.clock_ms();
@@ -590,41 +624,54 @@ impl Driver {
             if self.page.has_host_work() {
                 continue;
             }
-            let has_more = !self.in_flight.is_empty();
             if Instant::now() >= self.deadline {
                 return Err(self.pending(&format!("the {:?} budget ran out", self.options.budget)));
             }
             let now = self.page.clock_ms();
             let next = self.page.next_timer();
-            if has_more {
+            if let Some(young_until) = self.young_requests_until() {
                 // Requests in flight: the clock follows real time, and a timer
                 // that falls due meanwhile runs.
-                let wait = next.map_or(self.remaining(), |timer| {
-                    Duration::from_secs_f64(((timer.due_ms - now).max(0.0)) / 1000.0).min(self.remaining())
-                });
+                let mut wait = young_until
+                    .saturating_duration_since(Instant::now())
+                    .min(self.remaining());
+                if let Some(timer) = next {
+                    wait = wait.min(Duration::from_secs_f64((timer.due_ms - now).max(0.0) / 1000.0));
+                }
                 let waited_from = Instant::now();
                 let arrived = tokio::time::timeout(wait, self.in_flight.join_next()).await;
                 self.page
                     .advance_clock_to(now + waited_from.elapsed().as_secs_f64() * 1000.0);
                 match arrived {
-                    Ok(Some(Ok((id, result)))) => {
-                        self.page.deliver(id, result);
+                    Ok(Some(Ok(answer))) => {
+                        self.deliver(answer);
                         last_change = self.page.clock_ms();
                     }
-                    Ok(Some(_)) | Ok(None) => {}
-                    Err(_) => self.run_timer()?,
+                    Ok(Some(Err(_)) | None) => {}
+                    Err(_) => {
+                        if next.is_some_and(|timer| timer.due_ms <= self.page.clock_ms()) {
+                            self.run_timer()?;
+                        }
+                    }
                 }
                 continue;
             }
+            // Nothing the page waits for is in flight (requests open longer
+            // than `long_request` are long-polls, streams or beacons).
             let Some(timer) = next else {
                 return Ok(());
             };
             let horizon = now + self.options.horizon_ms;
-            let timeout_soon = self.page.next_timeout_ms().is_some_and(|due| due <= horizon);
+            // A one-shot timer is work while the page is still changing: one
+            // due within the horizon of the last change to the document.
+            let timeout_busy = self
+                .page
+                .next_timeout_ms()
+                .is_some_and(|due| due <= horizon && due - last_change < self.options.horizon_ms);
             let repeating = matches!(timer.kind, TimerKind::Interval | TimerKind::AnimationFrame);
             let repeating_busy =
                 repeating && timer.due_ms <= horizon && timer.due_ms - last_change < self.options.quiet_ms;
-            if !timeout_soon && !repeating_busy {
+            if !timeout_busy && !repeating_busy {
                 return Ok(());
             }
             if timer.due_ms > self.options.virtual_limit_ms {
