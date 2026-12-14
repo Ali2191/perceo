@@ -340,6 +340,130 @@
   getter(Document.prototype, "activeElement", function () { return this.body || this.documentElement; });
   define(Document.prototype, "getSelection", () => selection);
 
+  // ---- Element.attributes: a snapshot of the element's attributes, taken
+  // when it is read (a NamedNodeMap that is not live).
+  getter(Element.prototype, "attributes", function () {
+    const element = this;
+    const list = this.getAttributeNames().map((name) => ({
+      name, localName: name, value: element.getAttribute(name), namespaceURI: null, prefix: null,
+      specified: true, ownerElement: element, nodeType: 2, nodeName: name,
+    }));
+    return Object.assign(list, {
+      item: (index) => list[index] ?? null,
+      getNamedItem: (name) => list.find((attribute) => attribute.name === String(name).toLowerCase()) ?? null,
+      getNamedItemNS: (_namespace, name) => list.find((attribute) => attribute.localName === name) ?? null,
+    });
+  });
+
+  // ---- document.implementation. A page has one document; a "new" HTML
+  // document is a head and a body detached from the page's own, which is
+  // what parsing HTML into it (jQuery.parseHTML and the like) needs.
+  // Scripts in it never run: they are not connected.
+  const implementation = {
+    hasFeature: () => true,
+    createHTMLDocument(title) {
+      const html = document.createElement("html");
+      const head = html.appendChild(document.createElement("head"));
+      const body = html.appendChild(document.createElement("body"));
+      if (title !== undefined) head.appendChild(document.createElement("title")).textContent = String(title);
+      return {
+        documentElement: html, head, body, implementation, nodeType: 9, defaultView: null,
+        title: title === undefined ? "" : String(title), URL: "about:blank", location: null,
+        createElement: (tag) => document.createElement(tag),
+        createElementNS: (namespace, tag) => document.createElementNS(namespace, tag),
+        createTextNode: (data) => document.createTextNode(data),
+        createComment: (data) => document.createComment(data),
+        createDocumentFragment: () => document.createDocumentFragment(),
+        querySelector: (selectors) => html.querySelector(selectors),
+        querySelectorAll: (selectors) => html.querySelectorAll(selectors),
+        getElementById: (id) => html.querySelector("#" + CSS.escape(id)),
+        getElementsByTagName: (tag) => html.getElementsByTagName(tag),
+      };
+    },
+    createDocumentType: (name, publicId = "", systemId = "") => ({ nodeType: 10, name, publicId, systemId }),
+  };
+  getter(Document.prototype, "implementation", () => implementation);
+  define(global, "CSS", {
+    escape: (value) => String(value).replace(/[\0-\x1f\x7f]|^-?\d|^-$|[^\w-\u0080-\uffff]/g, (char) =>
+      char === "\0" ? "\ufffd" : /[\0-\x1f\x7f]|\d/.test(char) ? "\\" + char.charCodeAt(0).toString(16) + " " : "\\" + char),
+    supports: () => false,
+  });
+
+  // ---- document.write: during the page's scripts, the markup goes where
+  // the running script is, after what that script already wrote. After
+  // loading it does nothing (it would replace the whole page).
+  const written = new WeakMap();
+  const write = function (...parts) {
+    const script = document.currentScript;
+    if (!script || !script.parentNode) return;
+    const html = parts.join("");
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const after = written.get(script) || script;
+    let last = after;
+    for (const node of Array.from(template.content ? template.content.childNodes : template.childNodes)) {
+      last.parentNode.insertBefore(node, last.nextSibling);
+      last = node;
+    }
+    written.set(script, last);
+  };
+  define(Document.prototype, "write", write);
+  define(Document.prototype, "writeln", function (...parts) { write.call(this, ...parts, "\n"); });
+  define(Document.prototype, "open", function () { return this; });
+  define(Document.prototype, "close", () => {});
+
+  // ---- Shadow DOM: a shadow root is a fragment the host element owns. Its
+  // content is not part of the document (so it is not read either).
+  define(Element.prototype, "attachShadow", function attachShadow(init = {}) {
+    if (this._shadowRoot) throw new DOMException("Shadow root cannot be created on a host which already hosts a shadow tree.", "NotSupportedError");
+    const root = document.createDocumentFragment();
+    const host = this;
+    define(root, "host", host);
+    define(root, "mode", init.mode === "closed" ? "closed" : "open");
+    define(root, "adoptedStyleSheets", []);
+    Object.defineProperty(root, "innerHTML", {
+      get() { return Array.from(root.childNodes, (node) => node.outerHTML ?? node.textContent).join(""); },
+      set(markup) {
+        const template = document.createElement("template");
+        template.innerHTML = String(markup);
+        root.replaceChildren(...Array.from((template.content || template).childNodes));
+      },
+      configurable: true,
+    });
+    define(this, "_shadowRoot", root);
+    return root;
+  });
+  getter(Element.prototype, "shadowRoot", function () { return this._shadowRoot?.mode === "open" ? this._shadowRoot : null; });
+
+  // ---- Constructable stylesheets: accepted, not applied (the visibility
+  // analysis reads only the document's own stylesheets).
+  class CSSStyleSheet {
+    constructor() { define(this, "cssRules", []); define(this, "disabled", false); }
+    replaceSync(text) { this.cssRules.length = 0; this.cssRules.push({ cssText: String(text) }); }
+    replace(text) { this.replaceSync(text); return Promise.resolve(this); }
+    insertRule(rule, index = 0) { this.cssRules.splice(index, 0, { cssText: String(rule) }); return index; }
+    deleteRule(index) { this.cssRules.splice(index, 1); }
+  }
+  define(global, "CSSStyleSheet", CSSStyleSheet);
+  define(Document.prototype, "adoptedStyleSheets", []);
+
+  // ---- IndexedDB is not available: opening a database fails, as it does
+  // in a browser that blocks storage, and pages fall back.
+  define(global, "indexedDB", {
+    open(name) {
+      const request = Object.assign(new EventTarget(), { result: undefined, error: null, readyState: "pending", onsuccess: null, onerror: null, onupgradeneeded: null, onblocked: null });
+      setTimeout(() => {
+        request.readyState = "done";
+        request.error = new DOMException(`IndexedDB is not available (opening '${name}')`, "UnknownError");
+        request.dispatchEvent(new Event("error"));
+      }, 0);
+      return request;
+    },
+    deleteDatabase() { return this.open(""); },
+    databases: () => Promise.resolve([]),
+    cmp: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
+  });
+
   // ---- performance: no timeline is recorded, so there are no entries.
   const noEntries = () => [];
   for (const name of ["getEntries", "getEntriesByType", "getEntriesByName"]) define(performance, name, noEntries);

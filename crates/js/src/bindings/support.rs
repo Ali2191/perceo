@@ -437,6 +437,8 @@ pub(crate) struct TemplateBuilder<'a, 's, 'i> {
     pub(crate) template: v8::Local<'s, v8::FunctionTemplate>,
     prototype: v8::Local<'s, v8::ObjectTemplate>,
     signature: v8::Local<'s, v8::Signature>,
+    /// False for the global interface, whose members accept any receiver.
+    check_receiver: bool,
 }
 
 impl<'a, 's, 'i> TemplateBuilder<'a, 's, 'i> {
@@ -465,7 +467,14 @@ impl<'a, 's, 'i> TemplateBuilder<'a, 's, 'i> {
             template,
             prototype,
             signature,
+            check_receiver: true,
         }
+    }
+
+    /// Members added from now on accept any receiver: for the global
+    /// interface, whose callbacks take the realm, not `this`, as receiver.
+    pub(crate) fn any_receiver(&mut self) {
+        self.check_receiver = false;
     }
 
     fn key(&mut self, name: &str) -> v8::Local<'s, v8::Name> {
@@ -483,7 +492,7 @@ impl<'a, 's, 'i> TemplateBuilder<'a, 's, 'i> {
         let builder = v8::FunctionTemplate::builder(callback)
             .length(length)
             .constructor_behavior(v8::ConstructorBehavior::Throw);
-        if checked {
+        if checked && self.check_receiver {
             builder.signature(self.signature).build(self.scope)
         } else {
             builder.build(self.scope)

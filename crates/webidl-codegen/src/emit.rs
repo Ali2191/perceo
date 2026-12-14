@@ -624,6 +624,11 @@ pub(crate) fn emit(model: &Model, manifest: &Manifest) -> Result<Generated, Erro
                 "        let mut t = TemplateBuilder::new(scope, {name:?}, {callback}, {length}, {parent});"
             );
         }
+        if exposed.global {
+            // `const raf = requestAnimationFrame; raf(f)` works in browsers:
+            // the global's operations take any receiver to mean the global.
+            let _ = writeln!(build, "        t.any_receiver();");
+        }
         build.push_str(&install);
         if exposed.special {
             let _ = writeln!(build, "        impls::{}::install_special(&mut t);", snake(name));

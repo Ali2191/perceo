@@ -21,6 +21,7 @@ pub(crate) mod html_collection;
 pub(crate) mod html_element;
 pub(crate) mod html_input_element;
 pub(crate) mod html_or_svg_or_math_ml_element;
+pub(crate) mod html_script_element;
 pub(crate) mod html_template_element;
 pub(crate) mod location;
 pub(crate) mod node;

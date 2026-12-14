@@ -176,6 +176,14 @@ fn timers_run_on_the_virtual_clock_in_order() {
     assert_eq!(eval(&mut page, "return log.join()"), "micro,a,i,b,i");
     assert_eq!(page.clock_ms(), 30.0);
     assert_eq!(eval(&mut page, "return performance.now()"), "30");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const set = setTimeout; const id = set(() => {}, 5); clearTimeout.call(undefined, id); return typeof id"
+        ),
+        "number",
+        "the global's operations work detached"
+    );
 }
 
 #[test]
@@ -192,10 +200,17 @@ fn errors_are_reported_and_do_not_stop_the_page() {
         None,
     )
     .expect("the script itself does not throw");
+    page.run_script(
+        "queueMicrotask(() => { throw new SyntaxError('in a microtask'); });",
+        "micro.js",
+        None,
+    )
+    .expect("the script itself does not throw");
     let errors = page.errors();
-    assert_eq!(errors.len(), 2, "{errors:?}");
+    assert_eq!(errors.len(), 3, "{errors:?}");
+    assert!(errors[1].contains("SyntaxError: in a microtask"), "{errors:?}");
     assert!(
-        errors[1].starts_with("Uncaught (in promise) RangeError: lost"),
+        errors[2].starts_with("Uncaught (in promise) RangeError: lost"),
         "{errors:?}"
     );
     assert_eq!(
@@ -355,4 +370,79 @@ fn dynamic_import_settles_when_the_host_has_loaded_the_graph() {
     page.finish_import(&imports[1], Err(String::from("404")));
     // The two settle in one microtask checkpoint; their order is not the point.
     assert_eq!(eval(&mut page, "return got.sort().join()"), "7,TypeError");
+}
+
+#[test]
+fn library_dependencies_behave() {
+    let mut page = page("<body><div id=a data-x=1 class=c></div>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const s = document.createElement('script'); s.src = 'chunk.js'; s.async = true;
+             return [s.src, s.getAttribute('src'), s.hasAttribute('async')].join(' ')"
+        ),
+        "https://example.test/dir/chunk.js chunk.js true"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const a = document.getElementById('a').attributes;
+             return a.length + ' ' + a.getNamedItem('data-x').value + ' ' + Array.from(a, x => x.name).join(',')"
+        ),
+        "3 1 id,data-x,class"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const d = document.implementation.createHTMLDocument('');
+             d.body.innerHTML = '<form></form><form></form>';
+             return d.body.childNodes.length + ' ' + d.body.isConnected"
+        ),
+        "2 false"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "return [CSS.escape('a.b'), CSS.escape('1x'), CSS.escape('ok-name_2')].join(' ')"
+        ),
+        "a\\.b \\31 x ok-name_2"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const host = document.getElementById('a'); const root = host.attachShadow({ mode: 'open' });
+             root.innerHTML = '<p>inside</p>';
+             return [host.shadowRoot === root, root.host === host, document.body.textContent.includes('inside')].join()"
+        ),
+        "true,true,false"
+    );
+}
+
+#[test]
+fn document_write_inserts_after_the_running_script() {
+    perceo_js::initialize_for_tests();
+    let parsed = perceo_html::parse_str("<body><p>before</p><script id=s></script><p>after</p>").unwrap();
+    let url = Url::parse("https://example.test/").unwrap();
+    let options = PageOptions {
+        user_agent: String::from("perceo-test"),
+        time_origin_ms: 0.0,
+    };
+    let mut page = Page::new(parsed.document, url, options).unwrap();
+    let script = {
+        let document = page.document();
+        document
+            .descendants(document.root())
+            .find(|id| document.tag(*id) == Some("script"))
+            .unwrap()
+    };
+    page.run_script(
+        "document.write('<b>one</b>'); document.write('<i>two</i>');",
+        "w.js",
+        Some(script),
+    )
+    .unwrap();
+    assert_eq!(
+        body_html(&page),
+        r#"<p>before</p><script id="s"></script><b>one</b><i>two</i><p>after</p>"#
+    );
 }

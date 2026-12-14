@@ -1,6 +1,8 @@
-//! ES modules: the page's module map, resolution of import specifiers, and
-//! the two callbacks V8 makes for modules (resolving a static import while
-//! a graph is instantiated, and a dynamic `import()`).
+//! ES modules and the isolate's other callbacks: resolution of import
+//! specifiers, the callbacks V8 makes for modules (resolving a static import
+//! while a graph is instantiated, a dynamic `import()`, `import.meta`), and
+//! the two that report errors no `TryCatch` sees (rejected promises with no
+//! handler, exceptions thrown in microtasks).
 //!
 //! Loading is the host's: it fetches a module's source, hands it to
 //! [`Page::compile_module`](crate::Page::compile_module), which reports the
@@ -135,6 +137,31 @@ pub(crate) extern "C" fn import_meta_callback(
         return;
     };
     let _ = meta.create_data_property(scope, key.into(), value.into());
+}
+
+/// The isolate's message listener: an exception no `TryCatch` caught (one
+/// thrown in a microtask). Without a listener V8 prints it to standard
+/// output, into the middle of what the engine prints.
+pub(crate) extern "C" fn message_callback(message: v8::Local<'_, v8::Message>, exception: v8::Local<'_, v8::Value>) {
+    // SAFETY: V8 calls this function synchronously while reporting an
+    // exception, on the thread that holds the isolate's lock and inside the
+    // context it was thrown in: the case `CallbackScope` exists for. The
+    // scope lives only within this call.
+    v8::callback_scope!(unsafe let scope, message);
+    let Some(realm) = Realm::current() else { return };
+    let what = describe(scope, exception);
+    let resource = message
+        .get_script_resource_name(scope)
+        .filter(|name| !name.is_undefined())
+        .map(|name| name.to_rust_string_lossy(scope))
+        .unwrap_or_default();
+    let line = message.get_line_number(scope).unwrap_or(0);
+    let text = if resource.is_empty() || what.contains(&resource) {
+        format!("Uncaught {what}")
+    } else {
+        format!("Uncaught {what} ({resource}:{line})")
+    };
+    realm.record_error(text);
 }
 
 /// The isolate's promise-reject callback: keeps the reasons of promises

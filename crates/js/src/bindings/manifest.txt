@@ -87,6 +87,9 @@ interface DOMStringMap special
 interface HTMLTemplateElement
     reflect content
 
+interface HTMLScriptElement
+    reflect src async text
+
 interface HTMLInputElement
     reflect value checked
 

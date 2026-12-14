@@ -93,6 +93,7 @@ impl Page {
             locker.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
             locker.set_host_import_module_dynamically_callback(modules::dynamic_import_callback);
             locker.set_promise_reject_callback(modules::promise_reject_callback);
+            locker.add_message_listener(modules::message_callback);
             locker.set_host_initialize_import_meta_object_callback(modules::import_meta_callback);
             v8::scope!(let scope, &mut *locker);
             let templates = build_templates(scope);
