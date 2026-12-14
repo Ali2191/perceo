@@ -3,6 +3,41 @@
 Problem, root cause, fix, how to spot it next time. Newest first. General
 tool and OS lessons live in `~/.claude/LESSONS.md`.
 
+- **`perceo snapshot --javascript --json` produced unparsable JSON on superuser.com: a line
+  `Uncaught TypeError: e.elements is not iterable` came after the JSON object, on stdout.**
+  Root cause: an exception thrown in a microtask has no `TryCatch` to land in; V8 reports it to the
+  isolate's message listeners, and with none installed it prints it to standard output itself.
+  Fix: `modules::message_callback`, installed with `add_message_listener`, records it in the page's
+  errors. Spot it: text on stdout that the program never prints; run with `2>/dev/null` and look
+  past the end of the JSON. (2026-12-14, S4)
+
+- **No dynamically inserted script ever loaded (webpack's chunks: `ChunkLoadError` on react.dev and
+  others), with no error from the engine.** Root cause: the current HTML IDL types `script.src` as
+  `(TrustedScriptURL or USVString)` and drops `[Reflect]` for Trusted Types' sake, so the generator
+  exposed no `src`: `script.src = url` made a plain JavaScript property, and the element had no
+  `src` attribute to fetch. Fix: `HTMLScriptElement` `src`, `async`, `text` implemented by hand.
+  Spot it: `s.src` reads back relative and `s.getAttribute('src')` is `null`. (2026-12-14, S4)
+
+- **SvelteKit (crates.io, svelte.dev) never started: no request, no error, an empty body.**
+  Root cause: Vite's preload helper inserts `<link rel=stylesheet>` for each CSS dependency and
+  waits for its `load` event, which nothing fired, so `import()` of the app never settled. The
+  silence came from a second gap: promises rejected with no handler were not recorded. Fix: the
+  host fires `load` at inserted stylesheet and preload links; rejected promises are recorded.
+  Spot it: hook `fetch` and `history` before the page's scripts run (the probe used then is
+  described in the S4 vault notes); nothing is called after the first `import()`. (2026-12-14, S4)
+
+- **Every page test panicked: `v8::Weak is not supported on shared isolates`, from
+  `Context::set_slot`.** Root cause: the `v8` crate keeps context slots (and `set_embedder_data`)
+  in an annex it reaches through a weak handle; isolates shared between threads have none. Fix: the
+  page's realm is a thread-local set while the host has entered the page (`Realm::enter`).
+  Spot it: the backtrace shows `get_annex_mut` under `set_slot`. (2026-12-14, S4)
+
+- **A page test hung forever.** Root cause: `run_due_timer` took an interval out of the timer table
+  before calling it, so `clearInterval` from inside its own callback found nothing and the interval
+  was put back. Fix: the table marks the running timer and a clear of it is remembered.
+  Spot it: a test that loops "while a timer is pending" never ends; run each test alone under
+  `timeout`. (2026-12-14, S4)
+
 - **finance.yahoo.com failed in all 5 passes of the recorded cost run with
   `http2 error: stream error detected: unspecific protocol error detected`, while curl with the same
   user agent got 200 over HTTP/2.**
