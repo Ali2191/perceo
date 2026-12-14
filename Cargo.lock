@@ -1518,9 +1518,14 @@ version = "0.0.1"
 dependencies = [
  "libc",
  "mimalloc",
+ "perceo-css",
+ "perceo-dom",
+ "perceo-html",
+ "perceo-webidl-codegen",
  "serde",
  "serde_json",
  "thiserror",
+ "url",
  "v8",
 ]
 

@@ -571,7 +571,9 @@ impl Model {
         let mut resolved = ty.clone();
         for _ in 0..4 {
             let Kind::Named(name) = &resolved.kind else { break };
-            if self.enums.contains(name) {
+            // CSSOM leaves the choice between DOMString and USVString to the
+            // implementation and declares no typedef for it.
+            if self.enums.contains(name) || name == "CSSOMString" {
                 resolved.kind = Kind::String;
             } else if let Some(target) = self.typedefs.get(name) {
                 resolved.kind = target.kind.clone();

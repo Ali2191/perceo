@@ -1,0 +1,118 @@
+# The interfaces and members the engine implements. A member that is not
+# listed here is not exposed to pages at all.
+#
+# Format: crates/webidl-codegen/src/manifest.rs. Each listed member is one
+# function in src/bindings/impls/<interface>.rs; `reflect` members need none.
+
+interface EventTarget
+    constructor addEventListener removeEventListener dispatchEvent
+
+interface Event
+    constructor consts
+    type target srcElement currentTarget eventPhase bubbles cancelable composed
+    defaultPrevented isTrusted timeStamp cancelBubble returnValue
+    stopPropagation stopImmediatePropagation preventDefault composedPath initEvent
+
+interface CustomEvent
+    constructor detail
+
+interface Node
+    consts
+    nodeType nodeName baseURI isConnected ownerDocument getRootNode
+    parentNode parentElement hasChildNodes childNodes firstChild lastChild
+    previousSibling nextSibling nodeValue textContent normalize cloneNode
+    isEqualNode isSameNode compareDocumentPosition contains
+    insertBefore appendChild replaceChild removeChild
+
+interface Document
+    constructor
+    URL documentURI compatMode characterSet contentType documentElement
+    getElementsByTagName getElementsByClassName
+    createElement createElementNS createDocumentFragment createTextNode createComment
+    importNode adoptNode createEvent
+    location referrer cookie readyState title body head currentScript defaultView
+    hidden visibilityState getElementsByName
+
+interface DocumentFragment
+    constructor
+
+interface Element
+    namespaceURI prefix localName tagName id className classList
+    hasAttributes getAttributeNames getAttribute setAttribute removeAttribute
+    toggleAttribute hasAttribute getAttributeNS setAttributeNS removeAttributeNS hasAttributeNS
+    closest matches webkitMatchesSelector getElementsByTagName getElementsByClassName
+    insertAdjacentElement insertAdjacentText
+    innerHTML outerHTML insertAdjacentHTML
+
+interface CharacterData
+    data length appendData
+
+interface Text
+    constructor wholeText
+
+interface Comment
+    constructor
+
+mixin NonElementParentNode
+    getElementById
+
+mixin ParentNode
+    children firstElementChild lastElementChild childElementCount
+    prepend append replaceChildren querySelector querySelectorAll
+
+mixin NonDocumentTypeChildNode
+    previousElementSibling nextElementSibling
+
+mixin ChildNode
+    before after replaceWith remove
+
+interface NodeList special
+    length item
+
+interface HTMLCollection special
+    length item
+
+interface DOMTokenList special
+    length item contains add remove toggle replace value
+
+interface HTMLElement
+    reflect consts
+    hidden innerText click
+
+mixin HTMLOrSVGElement
+    dataset focus blur
+
+interface DOMStringMap special
+
+interface HTMLTemplateElement
+    reflect content
+
+interface HTMLInputElement
+    reflect value checked
+
+interface Window global
+    window self document location
+    getComputedStyle
+
+mixin WindowOrWorkerGlobalScope
+    setTimeout clearTimeout setInterval clearInterval queueMicrotask performance
+
+mixin AnimationFrameProvider
+    requestAnimationFrame cancelAnimationFrame
+
+interface Performance
+    now timeOrigin
+
+interface Location
+    href origin protocol host hostname port pathname search hash assign replace reload
+
+interface CSSStyleDeclaration special
+    cssText length item getPropertyValue setProperty removeProperty
+
+mixin ElementCSSInlineStyle
+    style
+
+namespace console
+    log info warn error debug trace
+
+html-elements

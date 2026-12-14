@@ -588,7 +588,7 @@ pub(crate) fn emit(model: &Model, manifest: &Manifest) -> Result<Generated, Erro
 
     // Callbacks and template installation.
     let mut build = String::from(
-        "/// Builds the template of every exposed interface, indexed by [`InterfaceId`].\npub(crate) fn build_templates<'s, 'i>(scope: &mut v8::PinScope<'s, 'i>) -> Vec<v8::Local<'s, v8::FunctionTemplate>> {\n    let mut templates: Vec<v8::Local<'s, v8::FunctionTemplate>> = Vec::with_capacity(InterfaceId::COUNT);\n",
+        "/// Builds the template of every exposed interface, indexed by [`InterfaceId`].\npub(crate) fn build_templates<'s, 'i>(scope: &mut v8::PinScope<'s, 'i, ()>) -> Vec<v8::Local<'s, v8::FunctionTemplate>> {\n    let mut templates: Vec<v8::Local<'s, v8::FunctionTemplate>> = Vec::with_capacity(InterfaceId::COUNT);\n",
     );
     for exposed in &exposed_all {
         let install = emitter.interface(exposed);
