@@ -10,6 +10,7 @@ Usage:
   perceo snapshot <url> [options]            Load a page and print what a model should read
   perceo find <url> <query>... [options]     Load a page and print only what matches each query
   perceo extract <url> --schema <json|@file> Load a page and fill a JSON schema from it
+  perceo mcp [options]                       Serve the browser to an AI agent over MCP (stdio)
   perceo eval <script>                       Run a script in a fresh V8 context and print its value
   perceo --version                           Print the version and the V8 version
   perceo --help                              Print this help
@@ -35,6 +36,9 @@ Extract options:
   --schema <json|@file>    The schema: an object with properties; each property may give a type,
                            a CSS `selector`, an `attribute`, a `description`, and `items` for arrays
   --json                   Wrap the result in the load report (bytes, timings, requests)
+
+MCP options (`perceo mcp`): --proxy, --allow-private-network, --user-agent and --timeout below.
+  Pages are read statically first; a page's scripts run only when an answer is missing.
 
 Options for every command that loads a page:
   --proxy <url>            Send everything through this HTTP proxy (http://[user:pass@]host:port);
@@ -119,6 +123,8 @@ pub(crate) enum Command {
     Snapshot(SnapshotArgs),
     Find(FindArgs),
     Extract(ExtractArgs),
+    /// Serve MCP over stdio; the URL of the load options is unused.
+    Mcp(LoadArgs),
 }
 
 /// Parses the arguments after the program name.
@@ -133,6 +139,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Command, String> {
         [command, rest @ ..] if command == "snapshot" => parse_snapshot(rest).map(Command::Snapshot),
         [command, rest @ ..] if command == "find" => parse_find(rest).map(Command::Find),
         [command, rest @ ..] if command == "extract" => parse_extract(rest).map(Command::Extract),
+        [command, rest @ ..] if command == "mcp" => parse_mcp(rest).map(Command::Mcp),
         [other, ..] => Err(format!("unknown command or option: {other}")),
     }
 }
@@ -285,6 +292,23 @@ fn parse_extract(args: &[String]) -> Result<ExtractArgs, String> {
     Ok(ExtractArgs { load, schema, json })
 }
 
+fn parse_mcp(args: &[String]) -> Result<LoadArgs, String> {
+    let mut load = LoadArgs::default();
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        match arg.as_str() {
+            "--javascript" | "--no-stylesheets" => {
+                return Err(format!(
+                    "{arg} is not an mcp option: the server decides per page (see the open tool's javascript parameter)"
+                ))
+            }
+            option if load_option(option, &mut rest, &mut load)? => {}
+            other => return Err(format!("unknown mcp option or argument: {other}")),
+        }
+    }
+    Ok(load)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -308,6 +332,30 @@ mod tests {
         assert_eq!(parse(&args(&["--help"])), Ok(Command::Help));
         assert_eq!(parse(&args(&["-V"])), Ok(Command::Version));
         assert_eq!(parse(&args(&["eval", "1+1"])), Ok(Command::Eval(String::from("1+1"))));
+    }
+
+    #[test]
+    fn mcp_takes_the_network_options_only() {
+        let Ok(Command::Mcp(load)) = parse(&args(&[
+            "mcp",
+            "--allow-private-network",
+            "--user-agent",
+            "chrome",
+            "--timeout",
+            "45",
+        ])) else {
+            panic!("not an mcp command");
+        };
+        assert!(load.allow_private_network);
+        assert_eq!(load.user_agent.as_deref(), Some("chrome"));
+        assert_eq!(load.timeout_seconds, 45);
+        assert_eq!(parse(&args(&["mcp"])), Ok(Command::Mcp(LoadArgs::default())));
+        assert!(parse(&args(&["mcp", "--javascript"]))
+            .unwrap_err()
+            .contains("not an mcp option"));
+        assert!(parse(&args(&["mcp", "https://example.com"]))
+            .unwrap_err()
+            .contains("unknown mcp option"));
     }
 
     #[test]

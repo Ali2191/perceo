@@ -48,7 +48,7 @@ trust layer needs them and never otherwise.
 ## 2. Layers
 
 ```
- agents ── native protocol · MCP · CDP subset · (WebDriver BiDi)          design
+ agents ── native protocol · MCP · CDP subset · (WebDriver BiDi)          MCP built (stdio)
     │
  ┌──▼───────────────────────────────────────────────────────────────────┐
  │ router: accepts connections, pins each session to one shard          │ design
@@ -664,7 +664,7 @@ agent's sake, the **text** on them.
 | Page → engine memory | exploit a binding | generated bindings with no `unsafe`; V8's receiver checks on every member; fuzzing; V8 sandbox where prebuilt libraries have it | generated bindings and receiver checks **built**; fuzzing design |
 | Page → network, through scripts | requests the agent did not intend | every script, module and `fetch` goes through the client's resource policy (trackers blocked, private addresses refused); headers a script may not set (`Host`, `Cookie`, `Origin`, `Sec-*`, `Proxy-*`, ...) are dropped; request bodies capped at 4 MiB | **built** |
 | Page → host | exploit V8 or us | sandboxed process per shard group: seccomp-bpf + Landlock on Linux, no filesystem beyond the cache directory, no new processes | design |
-| Page → internal network | SSRF | private ranges refused after DNS, on every hop | **built** |
+| Page → internal network | SSRF | private ranges refused after DNS, on every hop; `perceo mcp` refuses them too unless started with `--allow-private-network` | **built** |
 | Page → resources | CPU or memory exhaustion | per-isolate heap limit, termination watchdog, wall-clock caps, response size caps | caps on bodies, redirects, parse work, tree depth and CSS size **built**; script wall-clock budget, termination watchdog, virtual-time and timer-run limits **built**; per-isolate heap limit design |
 | Page text → model | prompt injection | trust layer; page text marked as data | **built** for static pages without layout; measured |
 | Engine → sites | being a bad citizen | honest identity via Web Bot Auth request signing; `robots.txt` available per session | design |
@@ -808,11 +808,46 @@ sharpen it in six places.
     pages read much better with scripts and about eight much worse. Which
     one an agent should get by default is open (section 15).
 
+18. **The MCP server runs one browser thread, not the shard router.**
+    `perceo mcp` (`crates/mcp`, rmcp 3.14, stdio) serves one agent. A page
+    read with its scripts holds a V8 isolate that must stay on the thread that
+    made it, so the browser (one HTTP client, one cookie jar, up to four open
+    pages) lives on a thread of its own with a single-threaded runtime, and
+    the tool handlers send it commands over a channel, one at a time. The
+    router and shards of section 3 are for many sessions on one machine;
+    nothing here precludes them.
+
+19. **Static first, with a fallback rule fixed before results (decided
+    14 Dec 2026).** The server reads a page statically and runs its scripts
+    only when an answer is missing: `find` matched nothing, `extract` left
+    a field empty, a click needed scripts, or the page is an empty shell
+    (fewer than 30 visible words and a script, fixed 15 Dec before any
+    result). The script reading is then used only if it keeps at least half
+    of the static reading's words and does not combine uncaught errors with
+    lost text (`crates/mcp/src/fallback.rs`); otherwise the agent gets the
+    server's HTML. "Keeps half the text" is measured as a word count, as
+    the session 4 sweeps compared pages; word overlap was tried first on the
+    test fixtures and dropped before any real page was measured, because an
+    empty shell's placeholder ("Loading") is replaced, so by overlap every
+    such page would lose all its static text. The answer to a `POST` is never
+    loaded a second time. This answers the first open question of section 15
+    for the server; the CLI keeps `--javascript` as an explicit switch.
+
+20. **Clicks and typing without layout.** A static page acts by itself
+    (`crates/runtime/src/actions.rs`): links are followed, forms submitted
+    as the HTML Standard builds their entry list (GET, POST urlencoded,
+    multipart and text/plain; no files), checkboxes and radio groups toggled,
+    `<details>` opened. A page that runs its scripts stays alive between
+    calls: a click toggles a box first and undoes it if a listener cancels,
+    dispatches `click` (a plain `Event`, not a `MouseEvent`), performs the
+    default action unless cancelled (a form fires `submit` first), and lets
+    the page run until ready; a script's `location` change is followed.
+    Field state lives in the content attributes, as the bindings keep it.
+
 ## 15. Open questions
 
-- Whether `--javascript` should be the default, and whether to fall back to
-  the server's HTML when scripts leave a page with far less readable text
-  and uncaught errors (a rule to decide before looking at benchmark results).
+- Whether `--javascript` should be the CLI's default (the MCP server
+  answers it per page, section 14, item 19).
 - Bytes per wrapper and template set-up time per page (each page builds its
   binding templates; the snapshot would remove that).
 

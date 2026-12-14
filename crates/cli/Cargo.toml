@@ -22,6 +22,7 @@ pointer-compression = ["perceo-js/pointer-compression"]
 [dependencies]
 perceo-dom = { workspace = true }
 perceo-js = { workspace = true }
+perceo-mcp = { workspace = true }
 perceo-net = { workspace = true }
 perceo-runtime = { workspace = true }
 perceo-snapshot = { workspace = true }

@@ -13,7 +13,10 @@ model. With `--javascript` it also **runs the page's scripts** first (classic
 scripts, ES modules, `fetch`, timers on a virtual clock), so pages that build
 their content in the browser can be read; without it, a page loads as its
 server sent it. JavaScript is off by default while its compatibility is
-measured. See [what works](#what-works-and-what-does-not).
+measured. `perceo mcp` serves it to an AI agent over the Model Context
+Protocol: open, snapshot, find, extract, click, fill and close, reading each
+page statically first and with its scripts only when an answer is missing.
+See [what works](#what-works-and-what-does-not).
 
 ## Goals
 
@@ -97,7 +100,8 @@ when JavaScript is connected. Details and caveats:
 | Benchmark harness: Obscura's suite on macOS, cost, tokens and safety tracks | **Works.** Baseline recorded for Obscura v0.2.6 and Chrome 157; our engine measured in the cost, tokens and safety tracks |
 | WebIDL binding generator (`crates/webidl-codegen`) | **Works**, tested: weedle2 over ten vendored IDL files, a manifest of what is implemented, reflected attributes with no hand-written code, no `unsafe` in its output |
 | Layout (`crates/layout`) | Not started. Empty crate |
-| MCP, CDP, WebDriver BiDi | Not started |
+| MCP server (`perceo mcp`, `crates/mcp`) | **Works**, tested (stdio, rmcp 3.14). Tools: `open`, `snapshot` (level 0/1/2, region, budget, hidden), `find`, `extract`, `click` and `fill` by reference, `close`; up to 4 pages, one cookie jar. Static first; scripts run when `find` matches nothing, `extract` leaves a field empty, a click needs them, or the page is an empty shell; the fallback rule (keep at least half the static words, no uncaught errors with lost text) decides which reading the agent gets. Links, GET and POST forms, checkboxes, radio groups and `<details>` work without scripts; on a page with scripts, clicks and typing fire events. Not built: file uploads, keyboard keys, hover, scrolling, screenshots, per-step diffs |
+| CDP, WebDriver BiDi | Not started |
 | Linux | CI builds and tests on Linux x86-64; nothing has been benchmarked there |
 
 ## Try what exists
@@ -113,6 +117,8 @@ cargo run --release -p perceo-cli -- snapshot https://en.wikipedia.org/wiki/Web_
 cargo run --release -p perceo-cli -- snapshot https://example.com --level 2 --hidden --json
 cargo run --release -p perceo-cli -- snapshot https://crates.io/crates/serde --level 2 --javascript   # a client-rendered page
 cargo run -p perceo-cli -- eval "[1,2,3].map(n => n * n).join(' ')"    # prints: 1 4 9
+cargo build --release -p perceo-cli
+claude mcp add --scope user perceo -- "$PWD/target/release/perceo" mcp  # Claude Code: the browser as MCP tools
 cargo run --release -p perceo-js --example v8_spike -- timing          # isolate, context and snapshot costs
 ```
 
@@ -146,6 +152,7 @@ crates/
   js/               V8 embedding, pages with generated DOM bindings, the prelude (built)
   webidl-codegen/   WebIDL to V8 bindings generator, vendored IDL (built)
   layout/           empty, documented
+  mcp/              the MCP server: tools, the browser thread, the fallback rule (built)
   cli/              the perceo binary
 bench/
   harness/          runs Obscura's suite on this host; shared helpers

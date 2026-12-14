@@ -10,6 +10,7 @@ members = [
     "crates/webidl-codegen",
     "crates/snapshot",
     "crates/runtime",
+    "crates/mcp",
     "crates/cli",
     "bench/timev",
 ]
@@ -31,6 +32,7 @@ perceo-net = { path = "crates/net" }
 perceo-html = { path = "crates/html" }
 perceo-css = { path = "crates/css" }
 perceo-runtime = { path = "crates/runtime" }
+perceo-mcp = { path = "crates/mcp" }
 
 # External crates: exact pins where an upgrade changes behaviour or ABI.
 brotli-decompressor = "6"
