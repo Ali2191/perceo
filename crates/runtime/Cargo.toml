@@ -15,6 +15,7 @@ workspace = true
 perceo-css = { workspace = true }
 perceo-dom = { workspace = true }
 perceo-html = { workspace = true }
+perceo-js = { workspace = true }
 perceo-net = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }

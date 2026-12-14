@@ -1,13 +1,17 @@
-//! Loading a page: the part of the runtime that exists so far.
+//! Loading a page.
 //!
-//! [`load`] is a static page load. It fetches the document, parses it, fetches
-//! the stylesheets the visibility analysis needs, and computes visibility. It
-//! runs **no page JavaScript**: scripts are not even fetched, because nothing
-//! would execute them. A page that builds its content with script therefore
-//! loads as whatever its server sent.
+//! [`load`] fetches the document, parses it, runs its scripts when
+//! [`LoadOptions::javascript`] is set (see [`scripts`]: script loading, the
+//! event loop on the virtual clock, the ready detector), then fetches the
+//! stylesheets the visibility analysis needs for the document as scripts
+//! left it, and computes visibility. Without JavaScript, scripts are not even
+//! fetched, and a page that builds its content with script loads as whatever
+//! its server sent.
 //!
-//! Not built yet, though the design has them: the per-core shards, the event
-//! loop, the ready detector, virtual time, replay and hibernation.
+//! Not built yet, though the design has them: the per-core shards, pausing
+//! the clock between agent actions, replay and hibernation.
+
+pub mod scripts;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -16,6 +20,7 @@ use std::time::{Duration, Instant};
 use perceo_css::{stylesheet_links, StaticStyle, Viewport};
 use perceo_dom::{Document, Namespace, NodeId};
 use perceo_net::{Client, NetError, ResourceKind, Url};
+pub use scripts::{ScriptError, ScriptOptions, ScriptReport};
 
 /// How a page is loaded.
 #[derive(Debug, Clone)]
@@ -29,6 +34,8 @@ pub struct LoadOptions {
     pub stylesheet_deadline: Duration,
     /// The screen the page is styled for.
     pub viewport: Viewport,
+    /// Run the page's scripts, with these limits; `None` loads it statically.
+    pub javascript: Option<ScriptOptions>,
 }
 
 impl Default for LoadOptions {
@@ -38,6 +45,7 @@ impl Default for LoadOptions {
             max_stylesheets: 32,
             stylesheet_deadline: Duration::from_secs(10),
             viewport: Viewport::default(),
+            javascript: None,
         }
     }
 }
@@ -57,6 +65,9 @@ pub enum LoadError {
     /// The document outgrew the DOM's limits.
     #[error(transparent)]
     Html(#[from] perceo_html::HtmlError),
+    /// The JavaScript engine could not start.
+    #[error(transparent)]
+    Script(#[from] ScriptError),
 }
 
 /// Where the time of a load went, in milliseconds.
@@ -66,6 +77,8 @@ pub struct Timing {
     pub document_ms: f64,
     /// Decoding and parsing it.
     pub parse_ms: f64,
+    /// Running scripts, including what they fetched and their timers.
+    pub scripts_ms: f64,
     /// Fetching stylesheets.
     pub stylesheets_ms: f64,
     /// The cascade and visibility analysis.
@@ -95,6 +108,8 @@ pub struct Page {
     pub stylesheets_loaded: usize,
     /// Where the time went.
     pub timing: Timing,
+    /// What the page's scripts did, if they ran.
+    pub scripts: Option<ScriptReport>,
 }
 
 fn milliseconds(since: Instant) -> f64 {
@@ -126,6 +141,17 @@ pub async fn load(client: &Arc<Client>, url: &Url, options: &LoadOptions) -> Res
     };
     let document = parsed.document;
     let parse_ms = milliseconds(started);
+    let base = base_url(&document, &response.url);
+
+    let started = Instant::now();
+    let (document, scripts) = match &options.javascript {
+        Some(script_options) => {
+            let (document, report) = scripts::run(client, document, &response.url, &base, script_options).await?;
+            (document, Some(report))
+        }
+        None => (document, None),
+    };
+    let scripts_ms = milliseconds(started);
 
     let started = Instant::now();
     let links = if options.stylesheets {
@@ -133,6 +159,7 @@ pub async fn load(client: &Arc<Client>, url: &Url, options: &LoadOptions) -> Res
     } else {
         Vec::new()
     };
+    // A script may have changed <base href>.
     let base = base_url(&document, &response.url);
     let wanted: Vec<(NodeId, Url)> = links
         .iter()
@@ -157,9 +184,11 @@ pub async fn load(client: &Arc<Client>, url: &Url, options: &LoadOptions) -> Res
         document_bytes: response.body.len(),
         stylesheets_wanted,
         stylesheets_loaded: external.len(),
+        scripts,
         timing: Timing {
             document_ms,
             parse_ms,
+            scripts_ms,
             stylesheets_ms,
             style_ms,
         },

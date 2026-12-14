@@ -104,6 +104,7 @@ fn page_report(page: &Page, snapshot: &Snapshot, level: Level, snapshot_ms: f64)
         "timing_ms": {
             "document": round(page.timing.document_ms),
             "parse": round(page.timing.parse_ms),
+            "scripts": round(page.timing.scripts_ms),
             "stylesheets": round(page.timing.stylesheets_ms),
             "style": round(page.timing.style_ms),
             "snapshot": round(snapshot_ms),

@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use perceo_dom::NodeId;
 use perceo_net::{Client, ClientConfig, Proxy, RequestOutcome, RequestRecord, Url, UserAgent};
-use perceo_runtime::{LoadOptions, Page};
+use perceo_runtime::{LoadOptions, Page, ScriptOptions};
 use perceo_snapshot::resolve_reference;
 use serde_json::{json, Value};
 
@@ -98,8 +98,13 @@ pub(crate) fn with_page(args: &LoadArgs, json_output: bool, then: impl FnOnce(&L
             Ok(client) => Arc::new(client),
             Err(err) => return unloaded(err.to_string()),
         };
+        let javascript = args.javascript.then(|| ScriptOptions {
+            user_agent: client.config().user_agent.header(),
+            ..ScriptOptions::default()
+        });
         let options = LoadOptions {
             stylesheets: args.stylesheets,
+            javascript,
             ..LoadOptions::default()
         };
         let limit = Duration::from_secs(args.timeout_seconds);
@@ -129,6 +134,22 @@ impl Loaded {
         let mut report = report(args, &self.url, &self.client, self.started);
         report["url"] = json!(self.page.url.as_str());
         report["status"] = json!(self.page.status);
+        if let Some(scripts) = &self.page.scripts {
+            report["scripts"] = json!({
+                "scripts_run": scripts.scripts_run,
+                "modules_run": scripts.modules_run,
+                "scripts_failed": scripts.scripts_failed,
+                "requests": scripts.requests,
+                "timers_run": scripts.timers_run,
+                "mutations": scripts.mutations,
+                "virtual_ms": round(scripts.virtual_ms),
+                "elapsed_ms": round(scripts.elapsed_ms),
+                "settled": scripts.settled,
+                "pending": scripts.pending,
+                "errors": scripts.errors,
+                "console": scripts.console,
+            });
+        }
         report
     }
 
@@ -161,7 +182,7 @@ pub(crate) fn report(args: &LoadArgs, url: &Url, client: &Client, started: Insta
     json!({
         "requested_url": url.as_str(),
         "user_agent": client.config().user_agent.header(),
-        "javascript": false,
+        "javascript": args.javascript,
         "stylesheets_enabled": args.stylesheets,
         "transfer": {
             "bytes_sent": transferred.sent,

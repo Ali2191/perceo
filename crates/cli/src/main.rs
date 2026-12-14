@@ -1,10 +1,10 @@
 //! `perceo`: the command-line entry point.
 //!
-//! Three commands load a page statically (no page JavaScript yet):
-//! `snapshot` prints what a model should read, `find` prints only what
-//! matches a query, and `extract` fills a JSON schema. `eval` runs a script
-//! in V8. Pages and V8 are not connected yet, and there are no protocol
-//! servers.
+//! Three commands load a page (statically, or running its scripts with
+//! `--javascript`): `snapshot` prints what a model should read, `find`
+//! prints only what matches a query, and `extract` fills a JSON schema.
+//! `eval` runs a script in a bare V8 context. There are no protocol servers
+//! yet.
 
 use std::process::ExitCode;
 
@@ -20,6 +20,9 @@ mod snapshot;
 use args::{parse, Command, USAGE};
 
 fn main() -> ExitCode {
+    // V8 starts on the main thread, before the I/O runtime or the DNS
+    // resolver create threads (see `perceo_js::initialize`).
+    perceo_js::initialize();
     let args: Vec<String> = std::env::args().skip(1).collect();
     match parse(&args) {
         Ok(Command::Help) => {

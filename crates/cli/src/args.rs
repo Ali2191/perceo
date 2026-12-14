@@ -44,9 +44,11 @@ Options for every command that loads a page:
   --timeout <seconds>      Give up on the whole load after this long (default 30)
   --user-agent <which>     honest (default: says it is perceo), chrome (Chrome's user agent and the
                            headers Chrome sends with it), or any other string to send as given
+  --javascript             Run the page's scripts before reading it (classic scripts, modules,
+                           fetch, timers on a virtual clock, at most 8 s); off by default
 
-Pages are loaded statically: no page JavaScript runs yet, and images, fonts, media and
-known trackers are never fetched. See README.md for what works.";
+Without --javascript pages are loaded statically. Images, fonts, media and known trackers
+are never fetched. See README.md for what works.";
 
 /// How to load the page, whatever is done with it afterwards.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,6 +59,7 @@ pub(crate) struct LoadArgs {
     pub(crate) stylesheets: bool,
     pub(crate) timeout_seconds: u64,
     pub(crate) user_agent: Option<String>,
+    pub(crate) javascript: bool,
 }
 
 impl Default for LoadArgs {
@@ -68,6 +71,7 @@ impl Default for LoadArgs {
             stylesheets: true,
             timeout_seconds: 30,
             user_agent: None,
+            javascript: false,
         }
     }
 }
@@ -165,6 +169,7 @@ fn load_option(option: &str, rest: &mut Rest<'_>, load: &mut LoadArgs) -> Result
         "--user-agent" => load.user_agent = Some(value_of(option, "honest, chrome or a string", rest)?),
         "--allow-private-network" => load.allow_private_network = true,
         "--no-stylesheets" => load.stylesheets = false,
+        "--javascript" => load.javascript = true,
         _ => return Ok(false),
     }
     Ok(true)
@@ -355,8 +360,10 @@ mod tests {
             "5",
             "--user-agent",
             "probe/1",
+            "--javascript",
         ])
         .unwrap();
+        assert!(parsed.load.javascript);
         assert_eq!((parsed.level, parsed.budget), (Level::Text, Some(1500)));
         assert!(parsed.hidden && parsed.json && parsed.load.allow_private_network && !parsed.load.stylesheets);
         assert_eq!(parsed.region.as_deref(), Some("m3"));
