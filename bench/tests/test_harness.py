@@ -22,6 +22,7 @@ sys.path.insert(0, str(BENCH))
 
 import v8_spike  # noqa: E402
 from agent import refs  # noqa: E402
+from agent.tasks import run as tasks_run  # noqa: E402
 from agent.safety import check as safety_check  # noqa: E402
 from agent.safety import false_positives  # noqa: E402
 from agent.safety import run as safety  # noqa: E402
@@ -408,6 +409,23 @@ class RefStabilityTest(unittest.TestCase):
         self.assertEqual(
             refs.stability(first, second), {"elements_first": 4, "elements_second": 4, "matched": 3, "same": 2}
         )
+
+
+class ScriptedTasksTest(unittest.TestCase):
+    def test_elements_are_found_by_their_printed_label_or_name(self) -> None:
+        ours = [("ef", 'text "Customer name"'), ("e2k", 'button "Submit order" submit'), ("e1v", 'link "Data scraping"')]
+        self.assertEqual(tasks_run.find_ref(ours, ["customer NAME:"], tasks_run.is_field), "ef")
+        self.assertEqual(tasks_run.find_ref(ours, ["Submit order"], tasks_run.is_button), "e2k")
+        self.assertEqual(tasks_run.find_ref(ours, ["Data scraping"], tasks_run.is_link), "e1v")
+        self.assertIsNone(tasks_run.find_ref(ours, ["Data scraping"], tasks_run.is_button))
+        obscura = [("e1-1", 'input "Customer name:" role=textbox name="custname"'), ("e1-13", 'button "Submit order" role=button')]
+        self.assertEqual(tasks_run.find_ref(obscura, ["custname"], tasks_run.is_field), "e1-1")
+        self.assertEqual(tasks_run.find_ref(obscura, ["Submit order"], tasks_run.is_button), "e1-13")
+
+    def test_answers_need_one_expectation_and_forms_all(self) -> None:
+        self.assertTrue(tasks_run.succeeded({"kind": "answer", "expect": ["a b", "zzz"]}, ["x AB y"]))
+        self.assertFalse(tasks_run.succeeded({"kind": "form", "expect": ["Ada", "555"]}, ["Ada"]))
+        self.assertTrue(tasks_run.succeeded({"kind": "form", "expect": ["Ada", "555"]}, ["Ada", "tel 555"]))
 
 
 class TokensTrackTest(unittest.TestCase):
