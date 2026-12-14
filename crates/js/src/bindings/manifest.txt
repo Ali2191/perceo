@@ -87,6 +87,12 @@ interface DOMStringMap special
 interface HTMLTemplateElement
     reflect content
 
+mixin HTMLHyperlinkElementUtils
+    reflect href
+
+mixin HyperlinkElementUtils
+    reflect origin protocol username password host hostname port pathname search hash
+
 interface HTMLScriptElement
     reflect src async text
 

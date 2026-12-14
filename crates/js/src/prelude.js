@@ -464,6 +464,81 @@
     cmp: (a, b) => (a < b ? -1 : a > b ? 1 : 0),
   });
 
+  // ---- console: the rest of the namespace, recorded through log.
+  const log = console.log;
+  for (const name of ["group", "groupCollapsed", "dir", "dirxml", "table", "timeLog", "countReset", "timeStamp", "profile", "profileEnd"]) {
+    define(console, name, (...data) => (data.length ? log(...data) : undefined));
+  }
+  define(console, "groupEnd", () => {});
+  define(console, "assert", (condition, ...data) => { if (!condition) console.error("Assertion failed:", ...data); });
+  const counts = new Map();
+  define(console, "count", (label = "default") => { counts.set(label, (counts.get(label) || 0) + 1); log(`${label}: ${counts.get(label)}`); });
+  const timers = new Map();
+  define(console, "time", (label = "default") => timers.set(label, performance.now()));
+  define(console, "timeEnd", (label = "default") => { if (timers.has(label)) { log(`${label}: ${performance.now() - timers.get(label)} ms`); timers.delete(label); } });
+
+  // ---- Document collections (a snapshot each time, not live).
+  const collection = (selector) => function () { return Array.from(this.querySelectorAll(selector)); };
+  getter(Document.prototype, "scripts", collection("script"));
+  getter(Document.prototype, "images", collection("img"));
+  getter(Document.prototype, "links", collection("a[href], area[href]"));
+  getter(Document.prototype, "forms", collection("form"));
+  getter(Document.prototype, "embeds", collection("embed"));
+  getter(Document.prototype, "plugins", collection("embed"));
+  getter(Document.prototype, "styleSheets", function () {
+    return Array.from(this.querySelectorAll('style, link[rel~="stylesheet"]'), (owner) => ({ ownerNode: owner, href: owner.href || null, cssRules: [], disabled: false, media: [] }));
+  });
+  getter(Document.prototype, "doctype", function () {
+    return this.firstChild && this.firstChild.nodeType === 10 ? this.firstChild : null;
+  });
+
+  // ---- Fonts: none are loaded (nothing is drawn), so every check passes at once.
+  class FontFace {
+    constructor(family, source, descriptors = {}) {
+      Object.assign(this, { family: String(family), status: "loaded", style: descriptors.style || "normal", weight: descriptors.weight || "normal", display: descriptors.display || "auto" });
+      define(this, "loaded", Promise.resolve(this));
+    }
+    load() { return Promise.resolve(this); }
+  }
+  define(global, "FontFace", FontFace);
+  const fonts = Object.assign(new EventTarget(), {
+    status: "loaded", size: 0,
+    add() { return fonts; }, delete: () => false, clear() {}, has: () => false, forEach() {},
+    check: () => true, load: () => Promise.resolve([]),
+    values: () => [][Symbol.iterator](), [Symbol.iterator]: () => [][Symbol.iterator](),
+  });
+  define(fonts, "ready", Promise.resolve(fonts));
+  define(fonts, "onloadingdone", null);
+  getter(Document.prototype, "fonts", () => fonts);
+
+  // ---- Attribute nodes, as far as libraries use them.
+  define(Element.prototype, "getAttributeNode", function (name) { return this.attributes.getNamedItem(name); });
+  define(Element.prototype, "removeAttributeNode", function (attribute) {
+    this.removeAttribute(attribute.name);
+    return attribute;
+  });
+  define(Element.prototype, "setAttributeNode", function (attribute) {
+    const old = this.getAttributeNode(attribute.name);
+    this.setAttribute(attribute.name, attribute.value);
+    return old;
+  });
+  define(Document.prototype, "createAttribute", (name) => ({ name: String(name).toLowerCase(), localName: String(name).toLowerCase(), value: "", nodeType: 2, specified: true, namespaceURI: null, prefix: null }));
+
+  // ---- Names libraries test with instanceof or typeof, for objects this
+  // engine makes differently (shadow roots are fragments; doctypes are
+  // not exposed as nodes).
+  class ShadowRoot {}
+  define(ShadowRoot, Symbol.hasInstance, (value) => value instanceof DocumentFragment && "host" in value);
+  define(global, "ShadowRoot", ShadowRoot);
+  class DocumentType {}
+  define(DocumentType, Symbol.hasInstance, (value) => value !== null && typeof value === "object" && value.nodeType === 10);
+  define(global, "DocumentType", DocumentType);
+  // Path2D records nothing: canvases draw nothing.
+  define(global, "Path2D", class Path2D {
+    addPath() {} closePath() {} moveTo() {} lineTo() {} bezierCurveTo() {} quadraticCurveTo() {}
+    arc() {} arcTo() {} ellipse() {} rect() {} roundRect() {}
+  });
+
   // ---- performance: no timeline is recorded, so there are no entries.
   const noEntries = () => [];
   for (const name of ["getEntries", "getEntriesByType", "getEntriesByName"]) define(performance, name, noEntries);

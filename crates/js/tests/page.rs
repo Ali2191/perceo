@@ -403,6 +403,16 @@ fn library_dependencies_behave() {
     assert_eq!(
         eval(
             &mut page,
+            "const a = document.createElement('a'); a.href = '../x/y?q=1#h';
+             const before = [a.href, a.host, a.pathname, a.search, a.hash, String(a)].join(' ');
+             a.pathname = '/z'; a.hash = 'k';
+             return before + ' | ' + a.getAttribute('href')"
+        ),
+        "https://example.test/x/y?q=1#h example.test /x/y ?q=1 #h https://example.test/x/y?q=1#h | https://example.test/z?q=1#k"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
             "return [CSS.escape('a.b'), CSS.escape('1x'), CSS.escape('ok-name_2')].join(' ')"
         ),
         "a\\.b \\31 x ok-name_2"

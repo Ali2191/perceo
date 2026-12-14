@@ -516,7 +516,16 @@ pub(crate) fn emit(model: &Model, manifest: &Manifest) -> Result<Generated, Erro
         for mixin in &interface.includes {
             if let (Some(mixin_entry), Some(mixin_members)) = (manifest.entry(mixin), model.mixins.get(mixin)) {
                 if mixin_entry.section == Section::Mixin {
-                    members.extend(select(mixin, mixin_members, mixin_entry, mixin)?);
+                    // A member the interface declares itself wins over a
+                    // mixin's of the same name (SVGAElement's own `type`).
+                    let own: std::collections::HashSet<String> =
+                        members.iter().map(|(_, member)| member.name().to_owned()).collect();
+                    let from_mixin = select(mixin, mixin_members, mixin_entry, mixin)?;
+                    members.extend(
+                        from_mixin
+                            .into_iter()
+                            .filter(|(_, member)| !own.contains(member.name())),
+                    );
                 }
             }
         }
