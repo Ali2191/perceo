@@ -14,7 +14,8 @@ use hyper::service::service_fn;
 use hyper::{Request, Response};
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use perceo_net::{
-    BlockReason, CertificateDer, Client, ClientConfig, NetError, Proxy, RequestOutcome, ResourceKind, Url, UserAgent,
+    BlockReason, CertificateDer, Client, ClientConfig, NetError, PageRequest, Proxy, RequestOutcome, ResourceKind, Url,
+    UserAgent, MAX_PAGE_REQUEST_BODY,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
@@ -710,4 +711,83 @@ async fn a_proxy_that_refuses_the_tunnel_is_reported_and_private_targets_stay_re
         strict.fetch(&internal, ResourceKind::Document).await,
         Err(NetError::PrivateAddress { .. })
     ));
+}
+
+#[tokio::test]
+async fn page_requests_carry_their_method_headers_and_body_within_the_rules() {
+    let server = TestServer::start(|request| match request.uri().path() {
+        "/api" => respond(200, &[], format!("{} to /api", request.method())),
+        "/moved" => respond(303, &[("location", "/result")], ""),
+        "/kept" => respond(307, &[("location", "/api")], ""),
+        _ => respond(200, &[], format!("{} to {}", request.method(), request.uri().path())),
+    })
+    .await;
+    let client = local_client(|_| {});
+    let post = PageRequest {
+        method: String::from("post"),
+        headers: vec![
+            (String::from("Content-Type"), String::from("application/json")),
+            (String::from("Accept"), String::from("application/json")),
+            (String::from("X-Requested-With"), String::from("perceo")),
+            (String::from("Cookie"), String::from("stolen=1")),
+            (String::from("Host"), String::from("evil.test")),
+            (String::from("Sec-Fetch-Site"), String::from("same-origin")),
+            (String::from("Proxy-Authorization"), String::from("Basic x")),
+        ],
+        body: Some(br#"{"query":"kettles"}"#.to_vec()),
+    };
+    let response = client
+        .fetch_request(&server.url("/api"), ResourceKind::Fetch, &post)
+        .await
+        .unwrap();
+    assert_eq!(response.body, b"POST to /api");
+    assert_eq!(
+        server.header_of("/api", "content-type").as_deref(),
+        Some("application/json")
+    );
+    assert_eq!(server.header_of("/api", "accept").as_deref(), Some("application/json"));
+    assert_eq!(server.header_of("/api", "x-requested-with").as_deref(), Some("perceo"));
+    assert_eq!(server.header_of("/api", "content-length").as_deref(), Some("19"));
+    for forbidden in ["cookie", "sec-fetch-site", "proxy-authorization"] {
+        assert_eq!(
+            server.header_of("/api", forbidden),
+            None,
+            "{forbidden} is the client's to set"
+        );
+    }
+    assert_eq!(
+        server.header_of("/api", "host").as_deref(),
+        Some(format!("127.0.0.1:{}", server.port).as_str())
+    );
+
+    let response = client
+        .fetch_request(&server.url("/moved"), ResourceKind::Fetch, &post)
+        .await
+        .unwrap();
+    assert_eq!(response.body, b"GET to /result", "303 turns a POST into a GET");
+    assert_eq!(server.header_of("/result", "content-type"), None);
+    let response = client
+        .fetch_request(&server.url("/kept"), ResourceKind::Fetch, &post)
+        .await
+        .unwrap();
+    assert_eq!(response.body, b"POST to /api", "307 keeps the method and body");
+
+    for (method, body) in [
+        ("CONNECT", None),
+        ("GE T", None),
+        ("PUT", Some(vec![0; MAX_PAGE_REQUEST_BODY + 1])),
+    ] {
+        let refused = PageRequest {
+            method: String::from(method),
+            headers: Vec::new(),
+            body,
+        };
+        assert!(
+            client
+                .fetch_request(&server.url("/api"), ResourceKind::Fetch, &refused)
+                .await
+                .is_err(),
+            "{method}"
+        );
+    }
 }

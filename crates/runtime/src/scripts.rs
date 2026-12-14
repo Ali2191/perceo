@@ -25,7 +25,9 @@
 //!
 //! Scripts are fetched as `ResourceKind::Script` and requests as
 //! `ResourceKind::Fetch`, so the client's resource policy (tracker blocking,
-//! private addresses) applies to everything a page asks for.
+//! private addresses) applies to everything a page asks for. A request's
+//! method, headers and body are the script's, less the headers the Fetch
+//! Standard forbids scripts to set.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -33,7 +35,7 @@ use std::time::{Duration, Instant};
 
 use perceo_dom::{Document, Namespace, NodeId};
 use perceo_js::{EventTarget, HostRequest, HostResponse, ImportRequest, Page, PageOptions, ReadyState, TimerKind};
-use perceo_net::{Client, ResourceKind, Url};
+use perceo_net::{Client, PageRequest, ResourceKind, Url};
 use tokio::task::JoinSet;
 
 /// How a page's scripts run.
@@ -232,12 +234,16 @@ type Answer = (u32, Result<HostResponse, String>);
 
 async fn answer(client: Arc<Client>, request: HostRequest) -> Answer {
     let id = request.id;
-    let result = if request.method != "GET" && request.method != "HEAD" {
-        Err(format!("{} requests are not supported yet; only GET", request.method))
-    } else {
-        match Url::parse(&request.url) {
-            Err(err) => Err(format!("{}: {err}", request.url)),
-            Ok(url) => match client.fetch(&url, ResourceKind::Fetch).await {
+    let result = match Url::parse(&request.url) {
+        Err(err) => Err(format!("{}: {err}", request.url)),
+        Ok(url) => {
+            let head = request.method == "HEAD";
+            let page_request = PageRequest {
+                method: request.method,
+                headers: request.headers,
+                body: request.body.map(String::into_bytes),
+            };
+            match client.fetch_request(&url, ResourceKind::Fetch, &page_request).await {
                 Ok(response) => Ok(HostResponse {
                     url: response.url.to_string(),
                     status: response.status,
@@ -251,14 +257,10 @@ async fn answer(client: Arc<Client>, request: HostRequest) -> Answer {
                             )
                         })
                         .collect(),
-                    body: if request.method == "HEAD" {
-                        Vec::new()
-                    } else {
-                        response.body
-                    },
+                    body: if head { Vec::new() } else { response.body },
                 }),
                 Err(err) => Err(err.to_string()),
-            },
+            }
         }
     };
     (id, result)

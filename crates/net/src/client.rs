@@ -6,8 +6,8 @@ use std::time::{Duration, SystemTime};
 
 use bytes::Bytes;
 use http::header::{
-    HeaderMap, HeaderValue, ACCEPT, ACCEPT_ENCODING, ACCEPT_LANGUAGE, CONTENT_ENCODING, CONTENT_LENGTH, CONTENT_TYPE,
-    COOKIE, LOCATION, PROXY_AUTHORIZATION, SET_COOKIE, USER_AGENT,
+    HeaderMap, HeaderName, HeaderValue, ACCEPT, ACCEPT_ENCODING, ACCEPT_LANGUAGE, CONTENT_ENCODING, CONTENT_LENGTH,
+    CONTENT_TYPE, COOKIE, LOCATION, PROXY_AUTHORIZATION, SET_COOKIE, USER_AGENT,
 };
 use http::{Method, Request, StatusCode, Uri, Version};
 use http_body_util::{BodyExt, Full};
@@ -23,6 +23,122 @@ use crate::error::NetError;
 use crate::policy::{BlockReason, Decision, ResourceKind, ResourcePolicy};
 
 type HyperClient = hyper_util::client::legacy::Client<Connector, Full<Bytes>>;
+
+/// The most bytes a page's script may send as a request body.
+pub const MAX_PAGE_REQUEST_BODY: usize = 4 * 1024 * 1024;
+
+/// What a page's script asks for beyond `GET <url>`: the method, headers
+/// and body of `fetch()` or `XMLHttpRequest`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PageRequest {
+    /// The method, upper-case; `GET` if empty.
+    pub method: String,
+    /// Headers the script set. Those the Fetch Standard forbids scripts to
+    /// set (`Host`, `Cookie`, `Origin`, `Sec-*`, `Proxy-*`, ...) are dropped.
+    pub headers: Vec<(String, String)>,
+    /// The body, for methods that have one.
+    pub body: Option<Vec<u8>>,
+}
+
+/// Request headers a script may not set (the Fetch Standard's forbidden
+/// request-header names); the client sets these itself or not at all.
+fn forbidden_header(name: &str) -> bool {
+    const FORBIDDEN: [&str; 20] = [
+        "accept-charset",
+        "accept-encoding",
+        "access-control-request-headers",
+        "access-control-request-method",
+        "connection",
+        "content-length",
+        "cookie",
+        "cookie2",
+        "date",
+        "dnt",
+        "expect",
+        "host",
+        "keep-alive",
+        "origin",
+        "referer",
+        "set-cookie",
+        "te",
+        "trailer",
+        "transfer-encoding",
+        "upgrade",
+    ];
+    let name = name.to_ascii_lowercase();
+    FORBIDDEN.contains(&name.as_str()) || name == "via" || name.starts_with("proxy-") || name.starts_with("sec-")
+}
+
+/// The method, extra headers and body of one exchange.
+struct Outgoing {
+    method: Method,
+    headers: Vec<(HeaderName, HeaderValue)>,
+    body: Bytes,
+}
+
+impl Outgoing {
+    fn get() -> Self {
+        Self {
+            method: Method::GET,
+            headers: Vec::new(),
+            body: Bytes::new(),
+        }
+    }
+
+    fn from_page(request: &PageRequest) -> Result<Self, NetError> {
+        let method = if request.method.is_empty() {
+            Method::GET
+        } else {
+            Method::from_bytes(request.method.to_ascii_uppercase().as_bytes())
+                .map_err(|_| NetError::Setup(format!("{:?} is not an HTTP method", request.method)))?
+        };
+        if matches!(method.as_str(), "CONNECT" | "TRACE" | "TRACK") {
+            return Err(NetError::Setup(format!("scripts may not send {method} requests")));
+        }
+        let body = request.body.clone().unwrap_or_default();
+        if body.len() > MAX_PAGE_REQUEST_BODY {
+            return Err(NetError::Setup(format!(
+                "a request body of {} bytes is over the {MAX_PAGE_REQUEST_BODY}-byte limit",
+                body.len()
+            )));
+        }
+        let mut headers = Vec::new();
+        for (name, value) in &request.headers {
+            if forbidden_header(name) {
+                continue;
+            }
+            let name = HeaderName::from_bytes(name.trim().as_bytes())
+                .map_err(|_| NetError::Setup(format!("{name:?} is not a header name")))?;
+            headers.push((name, header_value(value.trim())?));
+        }
+        Ok(Self {
+            method,
+            headers,
+            body: Bytes::from(body),
+        })
+    }
+
+    /// What a redirect with `status` turns this request into: 301 and 302
+    /// turn a POST into a GET, 303 turns anything but HEAD into a GET (and
+    /// drop the body and its headers); 307 and 308 keep everything.
+    fn redirected(self, status: u16) -> Self {
+        let becomes_get = (matches!(status, 301 | 302) && self.method == Method::POST)
+            || (status == 303 && self.method != Method::HEAD && self.method != Method::GET);
+        if !becomes_get {
+            return self;
+        }
+        let headers = self
+            .headers
+            .into_iter()
+            .filter(|(name, _)| !name.as_str().starts_with("content-"))
+            .collect();
+        Self {
+            method: Method::GET,
+            headers,
+            body: Bytes::new(),
+        }
+    }
+}
 
 /// How a [`Client`] introduces itself to servers.
 ///
@@ -346,7 +462,34 @@ impl Client {
     ///
     /// See [`NetError`]. An HTTP error status is not an error: the response is returned.
     pub async fn fetch(&self, url: &Url, kind: ResourceKind) -> Result<Response, NetError> {
-        let outcome = self.fetch_following_redirects(url, kind).await;
+        self.fetch_recorded(url, kind, Ok(Outgoing::get())).await
+    }
+
+    /// Like [`Client::fetch`], with the method, headers and body a page's
+    /// script asked for (see [`PageRequest`] for what is filtered).
+    ///
+    /// # Errors
+    ///
+    /// See [`NetError`]; also a method, header or body a script may not send.
+    pub async fn fetch_request(
+        &self,
+        url: &Url,
+        kind: ResourceKind,
+        request: &PageRequest,
+    ) -> Result<Response, NetError> {
+        self.fetch_recorded(url, kind, Outgoing::from_page(request)).await
+    }
+
+    async fn fetch_recorded(
+        &self,
+        url: &Url,
+        kind: ResourceKind,
+        outgoing: Result<Outgoing, NetError>,
+    ) -> Result<Response, NetError> {
+        let outcome = match outgoing {
+            Ok(outgoing) => self.fetch_following_redirects(url, kind, outgoing).await,
+            Err(err) => Err(err),
+        };
         let recorded = match &outcome {
             Ok(response) => RequestOutcome::Fetched {
                 status: response.status,
@@ -366,7 +509,12 @@ impl Client {
         outcome
     }
 
-    async fn fetch_following_redirects(&self, url: &Url, kind: ResourceKind) -> Result<Response, NetError> {
+    async fn fetch_following_redirects(
+        &self,
+        url: &Url,
+        kind: ResourceKind,
+        mut outgoing: Outgoing,
+    ) -> Result<Response, NetError> {
         let mut current = url.clone();
         let mut redirects = Vec::new();
         loop {
@@ -374,7 +522,7 @@ impl Client {
                 return Err(NetError::Blocked(reason));
             }
             let limit = self.config.request_timeout;
-            let exchange = tokio::time::timeout(limit, self.exchange(&current, kind))
+            let exchange = tokio::time::timeout(limit, self.exchange(&current, kind, &outgoing))
                 .await
                 .map_err(|_| NetError::Timeout {
                     phase: "request",
@@ -401,6 +549,7 @@ impl Client {
                     .join(location.trim())
                     .map_err(|err| NetError::BadRedirect(format!("{}: {err}", location.trim())))?;
                 redirects.push(std::mem::replace(&mut current, next));
+                outgoing = outgoing.redirected(exchange.status.as_u16());
                 continue;
             }
 
@@ -424,7 +573,7 @@ impl Client {
     }
 
     /// One request and its whole response body, no redirects.
-    async fn exchange(&self, url: &Url, kind: ResourceKind) -> Result<Exchange, NetError> {
+    async fn exchange(&self, url: &Url, kind: ResourceKind, outgoing: &Outgoing) -> Result<Exchange, NetError> {
         let invalid = |message: String| NetError::InvalidUrl {
             url: url.to_string(),
             message,
@@ -445,7 +594,7 @@ impl Client {
             _ => "*/*",
         };
         let mut request = Request::builder()
-            .method(Method::GET)
+            .method(outgoing.method.clone())
             .uri(uri)
             .header(USER_AGENT, header_value(&self.config.user_agent.header())?)
             .header(ACCEPT, accept)
@@ -465,8 +614,14 @@ impl Client {
                 request = request.header(PROXY_AUTHORIZATION, value);
             }
         }
+        // The script's headers last: its Accept or Content-Type wins.
+        if let Some(headers) = request.headers_mut() {
+            for (name, value) in &outgoing.headers {
+                headers.insert(name.clone(), value.clone());
+            }
+        }
         let request = request
-            .body(Full::new(Bytes::new()))
+            .body(Full::new(outgoing.body.clone()))
             .map_err(|err| invalid(err.to_string()))?;
 
         let response = self.http.request(request).await.map_err(client_error)?;
