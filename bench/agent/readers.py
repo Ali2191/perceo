@@ -9,6 +9,13 @@ Through Obscura, three "readers", each returning the text a model would be given
 The MCP client below speaks just enough JSON-RPC over stdio for those two tool
 calls; it has no dependencies.
 
+Baselines added by the 14 Dec 2026 rules, each as it ships, with its defaults:
+
+    moli markdown / semantic_tree_text   `moli fetch --dump <format>` (waits for "done")
+    lightpanda markdown                  `lightpanda fetch --dump markdown` (telemetry off)
+    agent-browser snapshot               `agent-browser open` then `snapshot` (and `snapshot -i`),
+                                         driving the pinned Chrome for Testing
+
 Through our own engine, one reader: `perceo snapshot <url> --json`,
 whose report carries the snapshot text, the text it kept from the model with
 the reason for each run, and what the load cost (`ours_snapshot`).
@@ -17,6 +24,7 @@ the reason for each run, and what the load cost (`ours_snapshot`).
 from __future__ import annotations
 
 import json
+import os
 import queue
 import subprocess
 import threading
@@ -58,6 +66,62 @@ def obscura_fetch(obscura: Path, url: str, dump: str, allow_private_network: boo
     if done.returncode != 0:
         raise ReaderError(f"obscura fetch --dump {dump} exited {done.returncode}: {done.stderr.strip()[-300:]}")
     return done.stdout
+
+
+def _run_reader(name: str, command: Sequence[str], env: Optional[dict[str, str]] = None) -> str:
+    """Runs one reader process to completion and returns its standard output."""
+    try:
+        done = subprocess.run(
+            list(command), capture_output=True, text=True, timeout=FETCH_TIMEOUT_S, check=False, env=env
+        )
+    except subprocess.TimeoutExpired as err:
+        raise ReaderError(f"{name} timed out after {FETCH_TIMEOUT_S} s") from err
+    if done.returncode != 0:
+        raise ReaderError(f"{name} exited {done.returncode}: {done.stderr.strip()[-300:]}")
+    return done.stdout
+
+
+def moli_fetch(moli: Path, url: str, dump: str) -> str:
+    """`moli fetch --dump <dump> <url>` with Moli's default wait ("done")."""
+    return _run_reader(f"moli fetch --dump {dump}", [str(moli), "fetch", "--dump", dump, url])
+
+
+def lightpanda_fetch(lightpanda: Path, url: str) -> str:
+    """`lightpanda fetch --dump markdown <url>` with Lightpanda's default wait, telemetry off."""
+    env = {**os.environ, "LIGHTPANDA_DISABLE_TELEMETRY": "true"}
+    return _run_reader(
+        "lightpanda fetch --dump markdown", [str(lightpanda), "fetch", "--dump", "markdown", url], env=env
+    )
+
+
+class AgentBrowser:
+    """One agent-browser session (its daemon drives a Chrome). Use as a context manager: closes the browser."""
+
+    def __init__(self, binary: Path, chrome: Path, home: Path, session: str = "bench") -> None:
+        self.binary = binary
+        self.session = session
+        # HOME keeps its daemon sockets, settings and state inside bench/.cache.
+        self.env = {**os.environ, "HOME": str(home), "AGENT_BROWSER_EXECUTABLE_PATH": str(chrome)}
+
+    def run(self, *arguments: str) -> str:
+        """One agent-browser command in this session; its standard output."""
+        command = [str(self.binary), "--session", self.session, *arguments]
+        return _run_reader(f"agent-browser {arguments[0]}", command, env=self.env)
+
+    def open(self, url: str) -> None:
+        self.run("open", url)
+
+    def snapshot(self, interactive: bool = False) -> str:
+        return self.run("snapshot", "-i") if interactive else self.run("snapshot")
+
+    def __enter__(self) -> "AgentBrowser":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        try:
+            self.run("close")
+        except ReaderError:
+            pass  # nothing was running, or the daemon already exited
 
 
 class ObscuraMcp:

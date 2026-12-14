@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 import os
 import platform
 import statistics
@@ -62,6 +63,31 @@ def chrome_bin() -> Path:
     app = "Google Chrome for Testing"
     path = CACHE_DIR / "chrome" / version / "chrome-mac-arm64" / f"{app}.app" / "Contents" / "MacOS" / app
     return _require_executable(path, "Chrome for Testing")
+
+
+def moli_bin() -> Path:
+    """Path of the pinned Moli release binary."""
+    tag = load_versions()["MOLI_TAG"]
+    return _require_executable(CACHE_DIR / "moli" / tag / "moli", "Moli")
+
+
+def lightpanda_bin() -> Path:
+    """Path of the pinned Lightpanda release binary."""
+    tag = load_versions()["LIGHTPANDA_TAG"]
+    return _require_executable(CACHE_DIR / "lightpanda" / tag / "lightpanda", "Lightpanda")
+
+
+def agent_browser_bin() -> Path:
+    """Path of the pinned agent-browser native binary, installed project-local by setup.sh."""
+    path = CACHE_DIR / "agent-browser" / "node_modules" / "@agent-browser" / "cli-darwin-arm64" / "bin" / "agent-browser"
+    return _require_executable(path, "agent-browser")
+
+
+def agent_browser_home() -> Path:
+    """The HOME agent-browser runs with, so its daemon state stays inside bench/.cache."""
+    path = CACHE_DIR / "agent-browser-home"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def ours_bin() -> Path:
@@ -159,6 +185,16 @@ def median(values: Iterable[Optional[float]], digits: int = 1) -> Optional[float
     """Median of the non-None values, rounded; None when there are none."""
     present = [value for value in values if value is not None]
     return round(statistics.median(present), digits) if present else None
+
+
+def p95(values: Iterable[Optional[float]], digits: int = 1) -> Optional[float]:
+    """95th percentile of the non-None values by the nearest-rank method (an observed value,
+    never interpolated), rounded; None when there are none."""
+    present = sorted(value for value in values if value is not None)
+    if not present:
+        return None
+    rank = math.ceil(0.95 * len(present))
+    return round(present[rank - 1], digits)
 
 
 def read_json(path: Path) -> Any:

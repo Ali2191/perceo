@@ -25,7 +25,7 @@ from agent.tokens import run as tokens  # noqa: E402
 from cost import run as cost  # noqa: E402
 from cost.proxy import CountingProxy, HostCount, Snapshot  # noqa: E402
 from harness import baseline  # noqa: E402
-from harness.common import load_versions, median  # noqa: E402
+from harness.common import SetupError, load_versions, median, p95  # noqa: E402
 from harness.suite_shim import SuiteSubprocess, drop_obscura_wait  # noqa: E402
 
 BODY = b"x" * 5000
@@ -337,6 +337,43 @@ class SafetyTrackTest(unittest.TestCase):
 
 
 class TokensTrackTest(unittest.TestCase):
+    def test_p95_is_an_observed_value_by_nearest_rank(self) -> None:
+        self.assertEqual(p95(range(1, 101), 0), 95)
+        self.assertEqual(p95([3, 1, 2], 0), 3)
+        self.assertEqual(p95([7.0, None], 1), 7.0)
+        self.assertIsNone(p95([None]))
+
+    def test_every_engine_has_its_readings_listed(self) -> None:
+        names = tokens.reading_names(tokens.ENGINES)
+        self.assertEqual(len(names), len(set(names)))
+        for readings in tokens.BASELINE_READINGS.values():
+            self.assertTrue(set(readings) <= set(names))
+        self.assertEqual(tokens.reading_names(("lightpanda",)), ["lightpanda_markdown"])
+
+    def test_the_holdout_file_must_match_its_committed_hash(self) -> None:
+        import hashlib
+        import tempfile
+
+        saved = (tokens.HOLDOUT_FILE, tokens.HOLDOUT_README)
+        with tempfile.TemporaryDirectory() as directory:
+            corpus = Path(directory) / "corpus.json"
+            corpus.write_text(json.dumps({"pages": [{"id": "a"}]}))
+            digest = hashlib.sha256(corpus.read_bytes()).hexdigest()
+            readme = Path(directory) / "README.md"
+            try:
+                tokens.HOLDOUT_FILE, tokens.HOLDOUT_README = corpus, readme
+                readme.write_text(f"```\n{digest}  corpus.json\n```\n")
+                pages, found = tokens.load_corpus("holdout")
+                self.assertEqual((pages, found), ([{"id": "a"}], digest))
+                readme.write_text(f"```\n{'0' * 64}  corpus.json\n```\n")
+                with self.assertRaises(SetupError):
+                    tokens.load_corpus("holdout")
+            finally:
+                tokens.HOLDOUT_FILE, tokens.HOLDOUT_README = saved
+
+    def test_the_committed_holdout_hash_is_readable(self) -> None:
+        self.assertRegex(tokens.holdout_hash(), r"^[0-9a-f]{64}$")
+
     def test_answers_match_regardless_of_case_and_whitespace(self) -> None:
         text = tokens.squash("await asyncio . sleep ( 1 )\nHyperText   Markup Language")
         self.assertTrue(tokens.answer_present(["asyncio.sleep(1)"], text))

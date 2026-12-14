@@ -38,6 +38,18 @@ and, per question, the reading the tokens target is judged on:
                          corpus.json; the answer strings are never given to
                          the engine. Tokens are those of both texts together.
 
+Baselines (14 Dec 2026 rules), each as it ships, with its own defaults:
+
+    moli_markdown, moli_semantic_tree_text   `moli fetch --dump ...` (Moli v1.1.25)
+    lightpanda_markdown                      `lightpanda fetch --dump markdown`
+    agent_browser_snapshot                   Vercel's agent-browser: `open`, then
+    agent_browser_snapshot_interactive       `snapshot` and `snapshot -i`, on the
+                                             pinned Chrome for Testing
+
+`--corpus holdout` reads the hold-out set (bench/agent/holdout/README.md)
+instead of corpus.json; the file must match its committed sha256. Answers
+present are reported for each set separately, never pooled.
+
 Each reading is counted with tiktoken's cl100k_base encoding. Every page has 3
 questions with short known answers; a question counts as answerable from a
 reading when the answer string is present in it (case and whitespace ignored).
@@ -61,6 +73,7 @@ from __future__ import annotations
 
 import argparse
 import functools
+import hashlib
 import html
 import json
 import os
@@ -75,22 +88,37 @@ from typing import Any, Optional, Sequence
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent))
 
-from agent.readers import OURS_USER_AGENT, ObscuraMcp, ReaderError, ours_find, ours_snapshot, use_javascript  # noqa: E402
+from agent.readers import (  # noqa: E402
+    OURS_USER_AGENT,
+    AgentBrowser,
+    ObscuraMcp,
+    ReaderError,
+    lightpanda_fetch,
+    moli_fetch,
+    ours_find,
+    ours_snapshot,
+    use_javascript,
+)
 from harness.netcheck import NetworkDown, online, wait_until_online  # noqa: E402
 from harness.common import (  # noqa: E402
     CACHE_DIR,
     RESULTS_DIR,
     SetupError,
+    agent_browser_bin,
+    agent_browser_home,
     chrome_bin,
+    lightpanda_bin,
     load_average,
     load_versions,
     log,
     machine_info,
     median,
+    moli_bin,
     now_iso,
     obscura_bin,
     ours_bin,
     ours_info,
+    p95,
     read_json,
     today,
     write_json,
@@ -113,7 +141,15 @@ OURS_BUDGET = 1500
 PER_QUESTION = "ours_l0_plus_find"
 PER_QUESTION_TARGET_TOKENS = 1500
 HEADER_LINES = 3  # map, title, trust: the same on every level of one page
-ENGINES = ("obscura", "ours")
+# The 14 Dec 2026 baselines: each engine's readings, as the tool ships them.
+BASELINE_READINGS: dict[str, tuple[str, ...]] = {
+    "moli": ("moli_markdown", "moli_semantic_tree_text"),
+    "lightpanda": ("lightpanda_markdown",),
+    "agent_browser": ("agent_browser_snapshot", "agent_browser_snapshot_interactive"),
+}
+ENGINES = ("obscura", "ours", *BASELINE_READINGS)
+HOLDOUT_FILE = CACHE_DIR / "holdout" / "corpus.json"
+HOLDOUT_README = HERE.parent / "holdout" / "README.md"
 REFERENCE_TIMEOUT_S = 60
 
 
@@ -230,6 +266,31 @@ def read_page(url: str) -> dict[str, Optional[str]]:
     return readings
 
 
+def read_page_baseline(engine: str, url: str) -> dict[str, Optional[str]]:
+    """One baseline engine's readings of `url`, each from a fresh process or session.
+    A failed reading is None."""
+    readings: dict[str, Optional[str]] = dict.fromkeys(BASELINE_READINGS[engine])
+    try:
+        if engine == "moli":
+            for name, dump in (("moli_markdown", "markdown"), ("moli_semantic_tree_text", "semantic_tree_text")):
+                try:
+                    readings[name] = moli_fetch(moli_bin(), url, dump)
+                except ReaderError as err:
+                    log(f"tokens: {name} failed on {url}: {err}")
+        elif engine == "lightpanda":
+            readings["lightpanda_markdown"] = lightpanda_fetch(lightpanda_bin(), url)
+        elif engine == "agent_browser":
+            with AgentBrowser(agent_browser_bin(), chrome_bin(), agent_browser_home()) as browser:
+                browser.open(url)
+                readings["agent_browser_snapshot"] = browser.snapshot()
+                readings["agent_browser_snapshot_interactive"] = browser.snapshot(interactive=True)
+        else:
+            raise ValueError(f"not a baseline engine: {engine}")
+    except ReaderError as err:
+        log(f"tokens: {engine} failed on {url}: {err}")
+    return readings
+
+
 def tool_definition_tokens() -> dict[str, Any]:
     """Tokens of the MCP tool list: the fixed cost of having the server connected."""
     with ObscuraMcp(obscura_bin("no-render")) as mcp:
@@ -244,6 +305,9 @@ def reading_names(engines: Sequence[str]) -> list[str]:
         names += list(READINGS)
     if "ours" in engines:
         names += list(OURS_READINGS)
+    for engine, readings in BASELINE_READINGS.items():
+        if engine in engines:
+            names += list(readings)
     return names
 
 
@@ -293,6 +357,14 @@ def measure_page(page: dict[str, Any], runs: int, engines: Sequence[str] = ("obs
             if cost:
                 cost["l2_tokens"] = count_tokens(ours["ours_l2"] or "")
                 ours_costs.append(cost)
+        for engine in BASELINE_READINGS:
+            if engine not in engines:
+                continue
+            baseline = read_page_baseline(engine, page["url"])
+            if not any(baseline.values()) and not online():
+                wait_until_online()
+                baseline = read_page_baseline(engine, page["url"])
+            readings.update(baseline)
         for name, text in readings.items():
             if text is None:
                 samples[name].append({"ok": False})
@@ -386,6 +458,7 @@ def summarize(pages: list[dict[str, Any]]) -> dict[str, Any]:
         summary["readings"][name] = {
             "pages_read": len(read),
             "tokens_median": median(tokens, 0),
+            "tokens_p95": p95(tokens, 0),
             "tokens_mean": round(statistics.fmean(tokens), 0) if tokens else None,
             "tokens_min": min(tokens, default=None),
             "tokens_max": max(tokens, default=None),
@@ -413,6 +486,7 @@ def summarize(pages: list[dict[str, Any]]) -> dict[str, Any]:
             "answers_present": answered,
             "answers_present_pct": round(100 * answered / asked, 1) if asked else None,
             "tokens_median": median(tokens, 0),
+            "tokens_p95": p95(tokens, 0),
             "tokens_mean": round(statistics.fmean(tokens), 0) if tokens else None,
             "tokens_min": min(tokens, default=None),
             "tokens_max": max(tokens, default=None),
@@ -436,12 +510,35 @@ def summarize(pages: list[dict[str, Any]]) -> dict[str, Any]:
     return summary
 
 
+def holdout_hash() -> str:
+    """The hold-out file's sha256 as committed in bench/agent/holdout/README.md."""
+    found = re.findall(r"^([0-9a-f]{64})  corpus\.json$", HOLDOUT_README.read_text(), flags=re.MULTILINE)
+    if len(found) != 1:
+        raise SetupError(f"{HOLDOUT_README} must hold exactly one sha256 line for corpus.json")
+    return found[0]
+
+
+def load_corpus(name: str) -> tuple[list[dict[str, Any]], str]:
+    """The pages of the in-sample or hold-out corpus and the file's sha256. The hold-out file
+    must match the hash committed before its first run."""
+    path = HOLDOUT_FILE if name == "holdout" else HERE / "corpus.json"
+    if not path.is_file():
+        raise SetupError(f"{path} not found (the hold-out file is kept outside the repository)")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if name == "holdout" and digest != holdout_hash():
+        raise SetupError(f"{path} has sha256 {digest}, not the committed {holdout_hash()}: refusing to run")
+    return read_json(path)["pages"], digest
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=int, default=5, help="readings per page (default 5)")
     parser.add_argument("--limit", type=int, help="only the first N pages (for a quick check)")
     parser.add_argument("--engine", choices=("all", *ENGINES), default="all", help="which engine to read with")
-    parser.add_argument("--out", type=Path, default=RESULTS_DIR / f"agent-tokens-{today()}.json")
+    parser.add_argument("--out", type=Path, help="results file (default: results/agent-tokens[-holdout]-<date>.json)")
+    parser.add_argument(
+        "--corpus", choices=("in-sample", "holdout"), default="in-sample", help="which question set to read"
+    )
     parser.add_argument("--ours-javascript", action="store_true", help="run our engine with --javascript")
     args = parser.parse_args()
     if args.runs < 1:
@@ -449,11 +546,15 @@ def main() -> int:
     if args.ours_javascript:
         use_javascript()
 
-    corpus = read_json(HERE / "corpus.json")["pages"][: args.limit]
     engines = ENGINES if args.engine == "all" else (args.engine,)
+    if args.out is None:
+        suffix = "-holdout" if args.corpus == "holdout" else ""
+        args.out = RESULTS_DIR / f"agent-tokens{suffix}-{today()}.json"
     try:
+        corpus, corpus_sha256 = load_corpus(args.corpus)
+        corpus = corpus[: args.limit]
         document: dict[str, Any] = {
-            "schema": 3,
+            "schema": 4,
             "generated_by": "bench/agent/tokens/run.py",
             "engines": list(engines),
             "date": today(),
@@ -464,6 +565,7 @@ def main() -> int:
             "encoding": "cl100k_base",
             "tiktoken": tiktoken.__version__,
             "runs_per_page": args.runs,
+            "corpus": {"name": args.corpus, "sha256": corpus_sha256, "pages": len(corpus)},
             "load_before": load_average(),
         }
         if "obscura" in engines:

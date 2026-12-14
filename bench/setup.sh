@@ -3,6 +3,8 @@
 #   - Obscura's benchmark suite at a pinned commit
 #   - the official Obscura release binaries for this platform (sha256 verified)
 #   - Chrome for Testing at a pinned version (sha256 verified)
+#   - Moli's and Lightpanda's release binaries (sha256 verified)
+#   - Vercel's agent-browser from npm (integrity checked), project-local
 #   - a Python virtualenv with the harness dependencies
 #   - the `timev` peak-memory helper
 #
@@ -27,7 +29,7 @@ main() {
   fi
 
   local tool
-  for tool in git curl shasum tar unzip python3 cargo; do
+  for tool in git curl shasum tar unzip python3 cargo npm; do
     command -v "$tool" >/dev/null 2>&1 || { echo "setup: missing required tool: $tool" >&2; exit 1; }
   done
 
@@ -36,6 +38,9 @@ main() {
   fetch_obscura "$cache" no-render "$OBSCURA_NO_RENDER_ASSET" "$OBSCURA_NO_RENDER_SHA256"
   fetch_obscura "$cache" default "$OBSCURA_DEFAULT_ASSET" "$OBSCURA_DEFAULT_SHA256"
   fetch_chrome "$cache"
+  fetch_moli "$cache"
+  fetch_lightpanda "$cache"
+  install_agent_browser "$cache"
   make_venv "$bench_dir"
   build_timev "$bench_dir"
 
@@ -43,6 +48,9 @@ main() {
   echo "  suite:   $cache/obscura-benchmark @ $OBSCURA_BENCH_COMMIT"
   echo "  obscura: $cache/obscura/$OBSCURA_TAG/{no-render,default}/obscura"
   echo "  chrome:  $(chrome_binary "$cache")"
+  echo "  moli:    $cache/moli/$MOLI_TAG/moli"
+  echo "  lightpanda: $cache/lightpanda/$LIGHTPANDA_TAG/lightpanda"
+  echo "  agent-browser: $(agent_browser_binary "$cache")"
 }
 
 # download <url> <dest> <sha256>: downloads to a temp file, verifies, then moves
@@ -139,6 +147,74 @@ fetch_chrome() {
   mkdir -p "$dir"
   unzip -q "$cache/downloads/$CHROME_VERSION-$CHROME_ASSET" -d "$dir"
   [ -x "$(chrome_binary "$cache")" ] || { echo "setup: Chrome binary missing after unzip" >&2; exit 1; }
+}
+
+fetch_moli() {
+  local cache="$1" dir="$1/moli/$MOLI_TAG"
+  if [ -x "$dir/moli" ] && [ -f "$dir/.sha256" ] && [ "$(cat "$dir/.sha256")" = "$MOLI_SHA256" ]; then
+    return 0
+  fi
+  download "https://github.com/lexmount/moli/releases/download/$MOLI_TAG/$MOLI_ASSET" \
+    "$cache/downloads/moli-$MOLI_TAG-$MOLI_ASSET" "$MOLI_SHA256"
+  rm -rf "$dir"
+  mkdir -p "$dir"
+  tar -xzf "$cache/downloads/moli-$MOLI_TAG-$MOLI_ASSET" -C "$dir"
+  if [ ! -x "$dir/moli" ]; then
+    local found
+    found="$(find "$dir" -type f -name moli -perm -u+x | head -n 1)"
+    [ -n "$found" ] || { echo "setup: no moli binary inside $MOLI_ASSET" >&2; exit 1; }
+    local wrapper
+    wrapper="$(dirname "$found")"
+    mv "$wrapper"/* "$dir"/
+    rmdir "$wrapper"
+  fi
+  printf '%s' "$MOLI_SHA256" >"$dir/.sha256"
+}
+
+fetch_lightpanda() {
+  local cache="$1" dir="$1/lightpanda/$LIGHTPANDA_TAG"
+  if [ -x "$dir/lightpanda" ] && [ -f "$dir/.sha256" ] && [ "$(cat "$dir/.sha256")" = "$LIGHTPANDA_SHA256" ]; then
+    return 0
+  fi
+  download "https://github.com/lightpanda-io/browser/releases/download/$LIGHTPANDA_TAG/$LIGHTPANDA_ASSET" \
+    "$cache/downloads/lightpanda-$LIGHTPANDA_TAG-$LIGHTPANDA_ASSET" "$LIGHTPANDA_SHA256"
+  rm -rf "$dir"
+  mkdir -p "$dir"
+  cp "$cache/downloads/lightpanda-$LIGHTPANDA_TAG-$LIGHTPANDA_ASSET" "$dir/lightpanda"
+  chmod +x "$dir/lightpanda"
+  printf '%s' "$LIGHTPANDA_SHA256" >"$dir/.sha256"
+}
+
+agent_browser_binary() {
+  echo "$1/agent-browser/node_modules/@agent-browser/cli-darwin-arm64/bin/agent-browser"
+}
+
+install_agent_browser() {
+  local cache="$1" dir="$1/agent-browser"
+  local installed=""
+  if [ -f "$dir/node_modules/agent-browser/package.json" ]; then
+    installed="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["version"])' "$dir/node_modules/agent-browser/package.json")"
+  fi
+  if [ "$installed" != "$AGENT_BROWSER_VERSION" ]; then
+    echo "setup: installing agent-browser $AGENT_BROWSER_VERSION into $dir"
+    mkdir -p "$dir"
+    # --prefix: project-local. Install scripts are skipped: the postinstall
+    # only links the native binary for global installs, and the native binary
+    # comes from the platform package npm installs anyway.
+    npm install --prefix "$dir" --no-save --ignore-scripts --no-audit --no-fund \
+      "agent-browser@$AGENT_BROWSER_VERSION" >/dev/null
+  fi
+  local integrity
+  integrity="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["packages"]["node_modules/agent-browser"]["integrity"])' "$dir/node_modules/.package-lock.json")"
+  if [ "$integrity" != "$AGENT_BROWSER_INTEGRITY" ]; then
+    echo "setup: agent-browser integrity $integrity does not match the pin" >&2
+    exit 1
+  fi
+  local binary
+  binary="$(agent_browser_binary "$cache")"
+  [ -f "$binary" ] || { echo "setup: no agent-browser native binary at $binary" >&2; exit 1; }
+  chmod +x "$binary"
+  mkdir -p "$cache/agent-browser-home"
 }
 
 make_venv() {
