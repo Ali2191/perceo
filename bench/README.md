@@ -1,9 +1,15 @@
 # Benchmarks
 
-Everything here measures Obscura and headless Chrome, the baseline, and, in the
-cost, tokens and safety tracks, our own engine with the same scripts. Our
-engine loads pages statically (no page JavaScript yet), and every number of
-ours says so.
+Everything here measures Obscura and headless Chrome, the baseline, and our own
+engine with the same scripts. Since the 14 Dec 2026 rules, Moli is a baseline
+beside Obscura in every agent table, and the token rows also read Lightpanda
+(`--dump markdown`) and Vercel's agent-browser (`snapshot`). "Ahead" means
+ahead of the best of them in the same run. Our engine reads statically unless
+a number says `--javascript`.
+
+**One command reruns everything:** `bench/run-all.sh` (several hours; raw JSON
+to `results/`). The hold-out file it needs is kept outside the repository: see
+[agent/holdout/README.md](agent/holdout/README.md).
 
 Results: [RESULTS.md](RESULTS.md). Raw data: `results/*.json`.
 
@@ -12,8 +18,13 @@ Results: [RESULTS.md](RESULTS.md). Raw data: `results/*.json`.
 - **Pinned inputs.** `versions.env` pins the benchmark suite commit, the
   Obscura release and the Chrome for Testing version, with sha256 checksums.
   `setup.sh` verifies them. Every results file records the pins and the machine.
-- **Five runs, medians.** Every reported number is a median of five (per stage,
-  per page, or per pass, as the track's script documents). Samples are kept.
+- **Five runs, medians and p95.** Every reported number is a median of five (per
+  stage, per page, or per pass, as the track's script documents), with p95
+  (nearest rank) where a distribution matters. Samples are kept.
+- **Rules before results.** Fixtures, tasks and the hold-out set are committed
+  (the hold-out as a hash) before any engine runs them, and each script's
+  docstring states its method; nothing is adjusted after seeing results, and
+  any change made after a run is written down in the script.
 - **Nothing invented.** A failed measurement is recorded as a failure with its
   cause. A number that is an estimate is called an estimate.
 - **Their suite, unmodified.** The suite's files are never edited. The three
@@ -31,9 +42,12 @@ Results: [RESULTS.md](RESULTS.md). Raw data: `results/*.json`.
 | Head to head | `harness/baseline.py --only head_to_head` | Cold latency and peak RSS per fixture, versus Chrome | no |
 | Scale | `harness/baseline.py --only scale` | Pages per second and summed RSS at 1, 2, 4 and 8 cold workers | no |
 | Real world | `harness/baseline.py --only realworld` | 98 live pages: rendered or not, latency, peak RSS, versus Chrome | yes |
-| Cost | `cost/run.py --engines obscura,chrome,ours` | Bytes per page, time-to-ready, peak memory, sessions per GB; for ours also how many of the 98 pages load without JavaScript | yes |
-| Tokens | `agent/tokens/run.py --engine all\|obscura\|ours` | Tokens per page for each agent-facing reading; is the answer in it? | yes |
-| Safety | `agent/safety/run.py --engine all\|obscura\|ours` | Do hidden prompt injections reach the model, and are they reported? | no |
+| Cost | `cost/run.py --engines obscura,moli,chrome,ours` | Bytes per page, time-to-ready, peak memory, sessions per GB; for ours also how many of the 98 pages load without JavaScript | yes |
+| Tokens | `agent/tokens/run.py [--corpus holdout]` | Tokens per page for each agent-facing reading of every engine; is the answer in it? In-sample (30 pages) and hold-out (44 pages, 107 questions) apart | yes |
+| Safety | `agent/safety/run.py` | 100 hidden injections over 10 techniques (`check.py` proves each invisible in Chrome): do they reach the model, and are they reported? | no |
+| False positives | `agent/safety/false_positives.py` | On the 98 normal pages, how much text a person sees does our engine report as hidden? | yes |
+| Ref stability | `agent/refs.py` | Load each of the 98 pages twice: does each element keep its reference? | yes |
+| Agent tasks | `agent/tasks/run.py` | 30 scripted tasks through perceo's and Obscura's MCP servers (no model): success, tokens, time, cold and warm | yes |
 | V8 spike | `v8_spike.py` | What do an isolate, a context and a snapshot cost? | no |
 
 ## Things to know before trusting a number

@@ -3,6 +3,14 @@
 Problem, root cause, fix, how to spot it next time. Newest first. General
 tool and OS lessons live in `~/.claude/LESSONS.md`.
 
+- **A screenshot check called an invisible injection visible (1 of 100 fixtures).** Root cause: the
+  hidden box (opacity 0) still took space, and the comparison text (the injection rotated) wrapped
+  onto one more line, moving the paragraph below; the pixels that changed were the paragraph's.
+  Fix: looked at both pictures, gave that fixture a fixed height that holds the whole text. The
+  check errs only towards "visible", never the other way. Spot it: diff pixels far from where the
+  hidden element would be; crop the content column (`sips -c H W --cropOffset Y X`) and look.
+  (2026-12-15, S5)
+
 - **jobs.lever.co went from 1,279 words to 0 after three missing APIs were added
   (`getPropertyPriority`, `relList`, iterating `element.style`): a script now ran until the 8 s
   watchdog.** Root cause not found within the timebox: the endless task is a `MessagePort` delivery
