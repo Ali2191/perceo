@@ -123,7 +123,11 @@ pub(crate) fn create_element<'s>(
     valid_name(&local_name)?;
     // In an HTML document the name is lower-cased.
     let name = local_name.to_ascii_lowercase();
-    Ok(cx.realm.document.borrow_mut().create_element(&name, &[])?)
+    let element = cx.realm.document.borrow_mut().create_element(&name, &[])?;
+    if name == "script" {
+        cx.realm.force_async.borrow_mut().insert(element.get());
+    }
+    Ok(element)
 }
 
 pub(crate) fn create_element_ns<'s>(
@@ -142,11 +146,16 @@ pub(crate) fn create_element_ns<'s>(
     };
     // The arena keeps local names; a prefix (`svg:rect`) is dropped.
     let local = qualified_name.rsplit(':').next().unwrap_or(&qualified_name);
-    Ok(cx
+    let html_script = namespace == Namespace::Html && local == "script";
+    let element = cx
         .realm
         .document
         .borrow_mut()
-        .create_element_ns(namespace, local, &[])?)
+        .create_element_ns(namespace, local, &[])?;
+    if html_script {
+        cx.realm.force_async.borrow_mut().insert(element.get());
+    }
+    Ok(element)
 }
 
 pub(crate) fn create_document_fragment(cx: &mut Cx<'_, '_, '_>, _this: NodeId) -> Result<NodeId, Throw> {

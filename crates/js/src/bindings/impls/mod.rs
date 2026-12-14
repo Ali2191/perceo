@@ -164,11 +164,21 @@ pub(crate) fn parse_fragment(cx: &mut Cx<'_, '_, '_>, context: NodeId, markup: &
         .import_subtree(&parsed.document, parsed.container)?;
     // The container is an `html` element; what is wanted is its children.
     let mut document = cx.realm.document.borrow_mut();
-    if document.kind(fragment)? == NodeKind::Fragment {
-        return Ok(fragment);
+    let holder = if document.kind(fragment)? == NodeKind::Fragment {
+        fragment
+    } else {
+        let holder = document.create_fragment()?;
+        document.reparent_children(fragment, holder)?;
+        holder
+    };
+    // HTML: scripts parsed from a fragment (innerHTML, outerHTML,
+    // insertAdjacentHTML) are marked "already started": they never run.
+    let mut started = cx.realm.started_scripts.borrow_mut();
+    for id in document.descendants(holder) {
+        if document.tag(id) == Some("script") && document.namespace(id) == Some(Namespace::Html) {
+            started.insert(id.get());
+        }
     }
-    let holder = document.create_fragment()?;
-    document.reparent_children(fragment, holder)?;
     Ok(holder)
 }
 

@@ -228,10 +228,17 @@ thread_local! {
 /// entered before.
 pub(crate) struct Entered {
     previous: Option<Rc<Realm>>,
+    /// The realm entered from outside any script: the start of a task.
+    task: Option<Rc<Realm>>,
 }
 
 impl Drop for Entered {
     fn drop(&mut self) {
+        if let Some(realm) = self.task.take() {
+            // The task's running time passes on the page's clock too.
+            realm.clock.set(realm.now());
+            realm.task_started.set(None);
+        }
         let previous = self.previous.take();
         CURRENT.with(|current| *current.borrow_mut() = previous);
     }
@@ -251,6 +258,8 @@ pub struct Realm {
     pub(crate) timers: RefCell<Timers>,
     /// Virtual milliseconds since the navigation started.
     pub(crate) clock: Cell<f64>,
+    /// When the running task started, if one is running (see [`Realm::now`]).
+    pub(crate) task_started: Cell<Option<std::time::Instant>>,
     /// Wall-clock milliseconds since the Unix epoch when the navigation started.
     pub(crate) time_origin: f64,
     pub(crate) requests: RefCell<Vec<HostRequest>>,
@@ -284,6 +293,9 @@ pub struct Realm {
     /// `<script>` elements a script put into the document, waiting for the
     /// host to load and run them.
     pub(crate) inserted_scripts: RefCell<Vec<NodeId>>,
+    /// Script-created `<script>` elements whose "force async" flag is still
+    /// set (HTML: it starts set and a write to `async` clears it), by id.
+    pub(crate) force_async: RefCell<HashSet<u32>>,
     /// `<link>` elements that load something (a stylesheet, a preload) a
     /// script put into the document: the host fires their `load` event.
     pub(crate) inserted_links: RefCell<Vec<NodeId>>,
@@ -291,13 +303,32 @@ pub struct Realm {
     pub(crate) started_scripts: RefCell<HashSet<u32>>,
     /// The address a script asked to navigate to, if any.
     pub(crate) navigation_request: RefCell<Option<String>>,
+    /// What the page is running (a script's address, a timer callback's
+    /// definition): named when the watchdog stops it.
+    pub(crate) running: RefCell<String>,
 }
 
 impl Realm {
     /// Makes `realm` the one callbacks on this thread find, until the guard drops.
     pub(crate) fn enter(realm: &Rc<Self>) -> Entered {
         let previous = CURRENT.with(|current| current.borrow_mut().replace(Rc::clone(realm)));
-        Entered { previous }
+        let task = (previous.is_none() && realm.task_started.get().is_none()).then(|| {
+            realm.task_started.set(Some(std::time::Instant::now()));
+            Rc::clone(realm)
+        });
+        Entered { previous, task }
+    }
+
+    /// The page's time: its clock, plus the wall time the running task has
+    /// taken so far. Time passes while a script runs, as in a browser: a
+    /// scheduler that yields after a few milliseconds (React's) or a loop
+    /// that waits for a moment to pass ends.
+    pub(crate) fn now(&self) -> f64 {
+        let running = self
+            .task_started
+            .get()
+            .map_or(0.0, |started| started.elapsed().as_secs_f64() * 1000.0);
+        self.clock.get() + running
     }
 
     /// The realm of the page this thread has entered.
@@ -314,6 +345,7 @@ impl Realm {
             templates: RefCell::new(Vec::new()),
             timers: RefCell::new(Timers::default()),
             clock: Cell::new(0.0),
+            task_started: Cell::new(None),
             time_origin,
             requests: RefCell::new(Vec::new()),
             waiters: RefCell::new(HashMap::new()),
@@ -332,9 +364,11 @@ impl Realm {
             current_script: Cell::new(None),
             ready_state: Cell::new(ReadyState::Loading),
             inserted_scripts: RefCell::new(Vec::new()),
+            force_async: RefCell::new(HashSet::new()),
             inserted_links: RefCell::new(Vec::new()),
             started_scripts: RefCell::new(HashSet::new()),
             navigation_request: RefCell::new(None),
+            running: RefCell::new(String::new()),
         }
     }
 
@@ -502,7 +536,14 @@ impl Realm {
                     format!("{what} ({resource}:{line})")
                 }
             }
-            None => String::from("script was terminated"),
+            None => {
+                let running = self.running.borrow();
+                if running.is_empty() {
+                    String::from("script was terminated")
+                } else {
+                    format!("script was terminated while running {running}")
+                }
+            }
         };
         tc.reset();
         self.record_error(text);

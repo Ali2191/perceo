@@ -11,7 +11,7 @@ pub(crate) fn request_animation_frame<'s>(
     _this: Global,
     callback: v8::Local<'s, v8::Value>,
 ) -> Result<u32, Throw> {
-    let due = cx.realm.clock.get() + FRAME_MS;
+    let due = cx.realm.now() + FRAME_MS;
     let callback = v8::Global::new(cx.scope, callback);
     Ok(cx
         .realm

@@ -399,6 +399,15 @@
     const html = parts.join("");
     const template = document.createElement("template");
     template.innerHTML = html;
+    // Parsed markup's scripts never run; written ones do, in order, as the
+    // parser's would: each becomes a fresh element.
+    for (const old of Array.from(template.content.querySelectorAll("script"))) {
+      const fresh = document.createElement("script");
+      for (const name of old.getAttributeNames()) fresh.setAttribute(name, old.getAttribute(name));
+      fresh.async = old.hasAttribute("async");
+      fresh.text = old.text;
+      old.replaceWith(fresh);
+    }
     const after = written.get(script) || script;
     let last = after;
     for (const node of Array.from(template.content ? template.content.childNodes : template.childNodes)) {
@@ -434,6 +443,21 @@
     return root;
   });
   getter(Element.prototype, "shadowRoot", function () { return this._shadowRoot?.mode === "open" ? this._shadowRoot : null; });
+
+  // CSSStyleDeclaration has an indexed getter, so WebIDL makes it iterable.
+  define(CSSStyleDeclaration.prototype, Symbol.iterator, array[Symbol.iterator]);
+
+  // ---- `getPropertyPriority`: the declared value keeps its "!important".
+  define(CSSStyleDeclaration.prototype, "getPropertyPriority", function getPropertyPriority(property) {
+    const wanted = String(property).trim().toLowerCase();
+    for (const declaration of this.cssText.split(";")) {
+      const colon = declaration.indexOf(":");
+      if (colon >= 0 && declaration.slice(0, colon).trim().toLowerCase() === wanted) {
+        return /!\s*important\s*$/i.test(declaration.slice(colon + 1)) ? "important" : "";
+      }
+    }
+    return "";
+  });
 
   // ---- Constructable stylesheets: accepted, not applied (the visibility
   // analysis reads only the document's own stylesheets).
@@ -485,9 +509,205 @@
   getter(Document.prototype, "forms", collection("form"));
   getter(Document.prototype, "embeds", collection("embed"));
   getter(Document.prototype, "plugins", collection("embed"));
-  getter(Document.prototype, "styleSheets", function () {
-    return Array.from(this.querySelectorAll('style, link[rel~="stylesheet"]'), (owner) => ({ ownerNode: owner, href: owner.href || null, cssRules: [], disabled: false, media: [] }));
+  // The document's sheets: rules a script inserts are accepted, not applied.
+  const sheetOf = (owner) => ({
+    ownerNode: owner, href: owner.href || null, cssRules: [], disabled: false, media: [],
+    insertRule(rule, index = 0) { this.cssRules.splice(index, 0, { cssText: String(rule) }); return index; },
+    deleteRule(index) { this.cssRules.splice(index, 1); },
   });
+  getter(Document.prototype, "styleSheets", function () {
+    return Array.from(this.querySelectorAll('style, link[rel~="stylesheet"]'), sheetOf);
+  });
+  const sheets = new WeakMap();
+  for (const cls of [HTMLStyleElement, HTMLLinkElement]) {
+    getter(cls.prototype, "sheet", function () {
+      if (!this.isConnected || (this.localName === "link" && !/(^|\s)stylesheet(\s|$)/i.test(this.rel))) return null;
+      if (!sheets.has(this)) sheets.set(this, sheetOf(this));
+      return sheets.get(this);
+    });
+  }
+  // `relList`: a token list over the `rel` attribute (a JavaScript object,
+  // not the native DOMTokenList, which serves `classList`).
+  const relLists = new WeakMap();
+  const tokenList = (element, attribute) => {
+    const read = () => (element.getAttribute(attribute) || "").split(/[\t\n\f\r ]+/).filter(Boolean);
+    const write = (tokens) => element.setAttribute(attribute, [...new Set(tokens)].join(" "));
+    const list = {
+      get length() { return read().length; },
+      get value() { return element.getAttribute(attribute) || ""; },
+      set value(text) { element.setAttribute(attribute, String(text)); },
+      item: (index) => read()[index] ?? null,
+      contains: (token) => read().includes(String(token)),
+      add: (...tokens) => write([...read(), ...tokens.map(String)]),
+      remove: (...tokens) => write(read().filter((token) => !tokens.map(String).includes(token))),
+      toggle(token, force) {
+        token = String(token);
+        const has = read().includes(token);
+        const want = force === undefined ? !has : Boolean(force);
+        if (want && !has) list.add(token);
+        if (!want && has) list.remove(token);
+        return want;
+      },
+      replace(old, token) {
+        const tokens = read();
+        const at = tokens.indexOf(String(old));
+        if (at < 0) return false;
+        tokens[at] = String(token);
+        write(tokens);
+        return true;
+      },
+      supports: () => true,
+      forEach: (callback, thisArg) => read().forEach((token, index) => callback.call(thisArg, token, index, list)),
+      [Symbol.iterator]: () => read()[Symbol.iterator](),
+      toString: () => list.value,
+    };
+    return list;
+  };
+  for (const cls of [HTMLLinkElement, HTMLAnchorElement, HTMLAreaElement]) {
+    Object.defineProperty(cls.prototype, "relList", {
+      get() {
+        if (!relLists.has(this)) relLists.set(this, tokenList(this, "rel"));
+        return relLists.get(this);
+      },
+      set(value) { this.setAttribute("rel", String(value)); },
+      configurable: true,
+      enumerable: true,
+    });
+  }
+
+  // Without layout no point is inside any element.
+  define(Document.prototype, "elementFromPoint", () => null);
+  define(Document.prototype, "elementsFromPoint", () => []);
+
+  // ---- Forms: `form.elements` (the listed elements the form owns, in tree
+  // order: a snapshot, with `namedItem` and named properties) and FormData.
+  const listed = "button, fieldset, input, object, output, select, textarea";
+  const formOwner = (control) => {
+    const id = control.getAttribute("form");
+    if (id === null) return control.closest("form");
+    const owner = control.ownerDocument.getElementById(id);
+    return owner && owner.localName === "form" ? owner : null;
+  };
+  const controlsOf = (form) => Array.from(
+    (form.id ? form.ownerDocument : form).querySelectorAll(listed),
+  ).filter((control) => !(control.localName === "input" && control.getAttribute("type")?.toLowerCase() === "image") && formOwner(control) === form);
+  const namedList = (items) => {
+    const list = items.slice();
+    define(list, "item", (index) => list[index] ?? null);
+    define(list, "namedItem", (name) => list.find((item) => item.id === name || item.getAttribute("name") === name) ?? null);
+    for (const item of items) {
+      for (const key of [item.id, item.getAttribute("name")]) if (key && !(key in list)) define(list, key, item);
+    }
+    return list;
+  };
+  getter(HTMLFormElement.prototype, "elements", function () { return namedList(controlsOf(this)); });
+  getter(HTMLFormElement.prototype, "length", function () { return controlsOf(this).length; });
+  // HTML "constructing the entry list". Field state lives in content
+  // attributes (value, checked, selected): that is what typing sets here.
+  const disabledControl = (control) => control.hasAttribute("disabled") || Boolean(control.parentElement?.closest("fieldset[disabled]"));
+  const formEntries = (form, submitter) => {
+    const entries = [];
+    for (const control of controlsOf(form)) {
+      const name = control.getAttribute("name");
+      const tag = control.localName;
+      const type = (control.getAttribute("type") || "").toLowerCase();
+      if (!name || disabledControl(control) || tag === "fieldset" || tag === "object" || tag === "output") continue;
+      if (tag === "button" || (tag === "input" && ["submit", "button", "reset"].includes(type))) {
+        if (control === submitter && type !== "button" && type !== "reset") entries.push([name, control.getAttribute("value") ?? ""]);
+        continue;
+      }
+      if (tag === "select") {
+        const options = Array.from(control.querySelectorAll("option"));
+        let chosen = options.filter((option) => option.hasAttribute("selected") && !option.hasAttribute("disabled"));
+        if (!chosen.length && !control.hasAttribute("multiple")) chosen = options.filter((option) => !option.hasAttribute("disabled")).slice(0, 1);
+        for (const option of chosen) entries.push([name, option.getAttribute("value") ?? option.textContent.trim()]);
+      } else if (tag === "textarea") {
+        entries.push([name, control.textContent]);
+      } else if (type === "checkbox" || type === "radio") {
+        if (control.hasAttribute("checked")) entries.push([name, control.getAttribute("value") ?? "on"]);
+      } else if (type === "file") {
+        entries.push([name, new File([], "", { type: "application/octet-stream" })]);
+      } else {
+        entries.push([name, control.getAttribute("value") ?? ""]);
+      }
+    }
+    return entries;
+  };
+  class FormData {
+    constructor(form = undefined, submitter = null) {
+      define(this, "_entries", []);
+      if (form === undefined || form === null) return;
+      if (!(form instanceof HTMLFormElement)) throw new TypeError("Failed to construct 'FormData': parameter 1 is not of type 'HTMLFormElement'.");
+      for (const entry of formEntries(form, submitter)) this._entries.push(entry);
+    }
+    static _value(value, filename) {
+      if (value instanceof Blob) return value instanceof File && filename === undefined ? value : new File([value], filename === undefined ? "blob" : String(filename), { type: value.type });
+      return String(value);
+    }
+    append(name, value, filename) { this._entries.push([String(name), FormData._value(value, filename)]); }
+    delete(name) { name = String(name); this._entries = this._entries.filter(([key]) => key !== name); }
+    get(name) { const entry = this._entries.find(([key]) => key === String(name)); return entry ? entry[1] : null; }
+    getAll(name) { return this._entries.filter(([key]) => key === String(name)).map(([, value]) => value); }
+    has(name) { return this._entries.some(([key]) => key === String(name)); }
+    set(name, value, filename) {
+      name = String(name);
+      const entry = [name, FormData._value(value, filename)];
+      const first = this._entries.findIndex(([key]) => key === name);
+      if (first < 0) { this._entries.push(entry); return; }
+      this._entries = this._entries.filter(([key], index) => key !== name || index === first);
+      this._entries[first] = entry;
+    }
+    entries() { return this._entries.map(([key, value]) => [key, value])[Symbol.iterator](); }
+    keys() { return this._entries.map(([key]) => key)[Symbol.iterator](); }
+    values() { return this._entries.map(([, value]) => value)[Symbol.iterator](); }
+    forEach(callback, thisArg) { for (const [key, value] of this.entries()) callback.call(thisArg, value, key, this); }
+    [Symbol.iterator]() { return this.entries(); }
+    // multipart/form-data, as a form submission encodes it (file contents as text).
+    _multipart() {
+      const boundary = "----perceoFormBoundary" + Math.random().toString(16).slice(2, 14);
+      const escape = (text) => String(text).replace(/\r\n|\r|\n/g, "\r\n").replace(/"/g, "%22");
+      let body = "";
+      for (const [name, value] of this._entries) {
+        body += `--${boundary}\r\nContent-Disposition: form-data; name="${escape(name)}"`;
+        if (value instanceof File) body += `; filename="${escape(value.name)}"\r\nContent-Type: ${value.type || "application/octet-stream"}\r\n\r\n${host.utf8Decode(value._bytes, false)}\r\n`;
+        else body += `\r\n\r\n${String(value).replace(/\r\n|\r|\n/g, "\r\n")}\r\n`;
+      }
+      return { body: body + `--${boundary}--\r\n`, type: `multipart/form-data; boundary=${boundary}` };
+    }
+  }
+  define(global, "FormData", FormData);
+
+  // ---- DOMParser: HTML is parsed into a new, inert document (its scripts
+  // never run). XML types are parsed with the HTML parser too: enough for
+  // the SVG and simple XML pages parse, not a conforming XML parser.
+  const parserTypes = ["text/html", "text/xml", "application/xml", "application/xhtml+xml", "image/svg+xml"];
+  class DOMParser {
+    parseFromString(markup, type) {
+      if (!parserTypes.includes(type)) throw new TypeError(`Failed to execute 'parseFromString' on 'DOMParser': The provided value '${type}' is not a valid enum value of type DOMParserSupportedType.`);
+      const parsed = document.implementation.createHTMLDocument("");
+      const html = parsed.documentElement;
+      if (type === "text/html") {
+        html.innerHTML = String(markup).replace(/^\s*<!doctype[^>]*>/i, "");
+        parsed.head = html.querySelector("head");
+        parsed.body = html.querySelector("body");
+        parsed.title = parsed.head?.querySelector("title")?.textContent.trim() ?? "";
+        parsed.contentType = "text/html";
+        return parsed;
+      }
+      const holder = document.createElement("div");
+      holder.innerHTML = String(markup).replace(/^\s*<\?xml[^>]*\?>/i, "");
+      const root = holder.firstElementChild;
+      Object.assign(parsed, {
+        documentElement: root, head: null, body: null, title: "", contentType: type,
+        querySelector: (selectors) => holder.querySelector(selectors),
+        querySelectorAll: (selectors) => holder.querySelectorAll(selectors),
+        getElementById: (id) => holder.querySelector("#" + CSS.escape(id)),
+        getElementsByTagName: (tag) => holder.getElementsByTagName(tag),
+      });
+      return parsed;
+    }
+  }
+  define(global, "DOMParser", DOMParser);
   getter(Document.prototype, "doctype", function () {
     return this.firstChild && this.firstChild.nodeType === 10 ? this.firstChild : null;
   });
@@ -864,8 +1084,20 @@
     if (body === undefined || body === null) return null;
     if (typeof body === "string") return body;
     if (body instanceof URLSearchParams) return body.toString();
+    if (body instanceof FormData) return body._multipart().body;
+    if (body instanceof Blob) return host.utf8Decode(body._bytes, false);
     if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) return host.utf8Decode(body, false);
     return String(body);
+  };
+
+  // A request body as text, with the Content-Type it implies (the Fetch
+  // standard's "extract a body"): FormData gets one boundary for both.
+  const requestBody = (body) => {
+    if (body instanceof FormData) return body._multipart();
+    const type = body instanceof URLSearchParams ? "application/x-www-form-urlencoded;charset=UTF-8"
+      : typeof body === "string" ? "text/plain;charset=UTF-8"
+      : body instanceof Blob && body.type ? body.type : null;
+    return { body: bodyText(body), type };
   };
 
   // Body reading shared by Request and Response; the body is kept as bytes.
@@ -910,7 +1142,8 @@
       define(this, "redirect", init.redirect || "follow");
       define(this, "referrer", "about:client");
       define(this, "bodyUsed", false);
-      const text = bodyText(init.body !== undefined ? init.body : null);
+      const { body: text, type } = requestBody(init.body !== undefined ? init.body : null);
+      if (text !== null && type && !this.headers.has("content-type")) this.headers.set("content-type", type);
       this._bytes = text === null ? (source ? source._bytes : null) : host.utf8Encode(text);
     }
     clone() { return new Request(this); }
@@ -1018,7 +1251,9 @@
     }
     send(body = null) {
       this._fire("loadstart");
-      send(this._method, this._url, this._headers, bodyText(body)).then(
+      const encoded = this._method === "GET" || this._method === "HEAD" ? { body: null, type: null } : requestBody(body);
+      if (encoded.body !== null && encoded.type && !this._headers.some(([name]) => name.toLowerCase() === "content-type")) this._headers.push(["Content-Type", encoded.type]);
+      send(this._method, this._url, this._headers, encoded.body).then(
         (answer) => {
           if (this._aborted) return;
           this.status = answer.status;

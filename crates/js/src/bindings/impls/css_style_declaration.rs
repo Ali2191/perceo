@@ -266,15 +266,42 @@ fn setter<'s, 'i>(
     v8::Intercepted::kYes
 }
 
+/// `style[0]`: the name of the declaration's property at that index.
+fn indexed<'s, 'i>(
+    scope: &mut v8::PinScope<'s, 'i>,
+    index: u32,
+    args: v8::PropertyCallbackArguments<'s>,
+    mut rv: v8::ReturnValue<'_, v8::Value>,
+) -> v8::Intercepted {
+    let Some(mut cx) = Cx::enter(scope) else {
+        return v8::Intercepted::kNo;
+    };
+    let Some((_, owner)) = property_owner(&mut cx, &args) else {
+        return v8::Intercepted::kNo;
+    };
+    match read(&cx, owner).into_iter().nth(index as usize) {
+        Some((property, _)) => {
+            let name = cx.string(&property);
+            rv.set(name.into());
+            v8::Intercepted::kYes
+        }
+        // Past the end reads as undefined, like an array.
+        None => v8::Intercepted::kNo,
+    }
+}
+
 /// Makes `style.backgroundColor` and `style["background-color"]` read and
-/// write the declaration. Names on the prototype (`setProperty`, `cssText`)
-/// are found there first and never reach these handlers.
+/// write the declaration, and `style[0]` name its first property. Names on
+/// the prototype (`setProperty`, `cssText`) are found there first and never
+/// reach these handlers.
 pub(crate) fn install_special(t: &mut TemplateBuilder<'_, '_, '_>) {
     let handler = v8::NamedPropertyHandlerConfiguration::new()
         .getter(getter)
         .setter(setter)
         .flags(v8::PropertyHandlerFlags::ONLY_INTERCEPT_STRINGS | v8::PropertyHandlerFlags::NON_MASKING);
     t.instance().set_named_property_handler(handler);
+    t.instance()
+        .set_indexed_property_handler(v8::IndexedPropertyHandlerConfiguration::new().getter(indexed));
 }
 
 #[cfg(test)]

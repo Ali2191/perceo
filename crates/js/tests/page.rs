@@ -174,8 +174,12 @@ fn timers_run_on_the_virtual_clock_in_order() {
         assert!(page.run_due_timer());
     }
     assert_eq!(eval(&mut page, "return log.join()"), "micro,a,i,b,i");
-    assert_eq!(page.clock_ms(), 30.0);
-    assert_eq!(eval(&mut page, "return performance.now()"), "30");
+    // The last timer was due at 30; each task's running time is added to
+    // the clock as it ends (time passes while scripts run).
+    let clock = page.clock_ms();
+    assert!((30.0..1_000.0).contains(&clock), "{clock}");
+    let now: f64 = eval(&mut page, "return performance.now()").parse().expect("a number");
+    assert!(now >= clock, "{now} < {clock}");
     assert_eq!(
         eval(
             &mut page,
@@ -472,4 +476,200 @@ fn document_write_inserts_after_the_running_script() {
         body_html(&page),
         r#"<p>before</p><script id="s"></script><b>one</b><i>two</i><p>after</p>"#
     );
+}
+
+#[test]
+fn forms_list_their_controls_and_formdata_builds_the_entry_list() {
+    let mut page = page(
+        "<form id=f><input name=q value=rust><input type=checkbox name=c checked>\
+         <input type=checkbox name=off><select name=s><option value=a>A<option selected>B</select>\
+         <textarea name=t>note</textarea><input name=gone disabled value=x>\
+         <button name=go value=1>Go</button><input type=image name=img></form>\
+         <input form=f name=outside value=o>",
+    );
+    assert_eq!(eval(&mut page, "return document.forms[0].elements.length"), "8");
+    assert_eq!(
+        eval(&mut page, "return document.forms[0].elements.namedItem('q').value"),
+        "rust"
+    );
+    assert_eq!(eval(&mut page, "return document.forms[0].elements.outside.value"), "o");
+    assert_eq!(
+        eval(
+            &mut page,
+            "return [...document.forms[0].elements].map(e => e.name).join()"
+        ),
+        "q,c,off,s,t,gone,go,outside"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "return [...new FormData(document.forms[0])].map(([k, v]) => k + '=' + v).join('&')"
+        ),
+        "q=rust&c=on&s=B&t=note&outside=o"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const d = new FormData(document.forms[0], document.querySelector('button')); \
+             d.append('q', 'more'); d.set('s', 'z'); d.delete('t'); \
+             return [d.getAll('q').join('+'), d.get('s'), d.has('t'), d.get('go')].join()"
+        ),
+        "rust+more,z,false,1"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "try { new FormData({}); return 'no' } catch (e) { return e.name }"
+        ),
+        "TypeError"
+    );
+}
+
+#[test]
+fn formdata_bodies_are_multipart_with_one_boundary() {
+    let mut page = page("<p>x</p>");
+    page.run_script(
+        "const d = new FormData(); d.append('a', 'one'); d.append('f', new Blob(['hi'], {type: 'text/plain'}), 'h.txt');
+         fetch('/upload', { method: 'POST', body: d });",
+        "test.js",
+        None,
+    )
+    .expect("runs");
+    let requests = page.take_requests();
+    let request = requests.first().expect("one request");
+    let content_type = request
+        .headers
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("content-type"))
+        .map(|(_, value)| value.clone())
+        .expect("a content type");
+    let boundary = content_type
+        .strip_prefix("multipart/form-data; boundary=")
+        .expect("multipart");
+    let body = request.body.clone().expect("a body");
+    assert_eq!(
+        body,
+        format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\none\r\n\
+             --{boundary}\r\nContent-Disposition: form-data; name=\"f\"; filename=\"h.txt\"\r\nContent-Type: text/plain\r\n\r\nhi\r\n\
+             --{boundary}--\r\n"
+        )
+    );
+}
+
+#[test]
+fn domparser_makes_an_inert_document() {
+    let mut page = page("<p>x</p>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const d = new DOMParser().parseFromString('<!doctype html><title>T</title><p id=a>hello</p><script>window.ran = 1</script>', 'text/html'); \
+             document.body.append(d.body.querySelector('script')); \
+             return [d.title, d.body.querySelector('#a').textContent, d.getElementById('a').id, window.ran].join()"
+        ),
+        "T,hello,a,"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const d = new DOMParser().parseFromString('<svg xmlns=\"http://www.w3.org/2000/svg\"><path d=\"M0\"/></svg>', 'image/svg+xml'); \
+             return d.documentElement.localName + ' ' + d.querySelectorAll('path').length"
+        ),
+        "svg 1"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "try { new DOMParser().parseFromString('', 'text/plain'); return 'no' } catch (e) { return e.name }"
+        ),
+        "TypeError"
+    );
+}
+
+#[test]
+fn scripts_parsed_from_markup_never_run_but_written_ones_do() {
+    let mut page = page("<div id=d></div>");
+    page.run_script(
+        r#"window.log = [];
+         document.getElementById('d').innerHTML = '<script>log.push("inner")<\/script>';
+         document.getElementById('d').insertAdjacentHTML('beforeend', '<script>log.push("adjacent")<\/script>');"#,
+        "test.js",
+        None,
+    )
+    .expect("runs");
+    assert!(
+        page.take_inserted_scripts().is_empty(),
+        "markup's scripts are already started"
+    );
+    let script = {
+        let document = page.document();
+        document
+            .descendants(document.root())
+            .find(|id| document.tag(*id) == Some("div"))
+            .expect("the div")
+    };
+    page.run_script(
+        r#"document.write('<script>log.push("written")<\/script>')"#,
+        "inline.js",
+        Some(script),
+    )
+    .expect("runs");
+    assert_eq!(page.take_inserted_scripts().len(), 1, "a written script runs");
+}
+
+#[test]
+fn style_priorities_sheets_and_points_answer() {
+    let mut page = page("<style>p{}</style><p id=p style='color: red !important; margin: 0'>x</p>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const s = document.getElementById('p').style; return s.getPropertyPriority('color') + '|' + s.getPropertyPriority('margin')"
+        ),
+        "important|"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const sheet = document.querySelector('style').sheet; sheet.insertRule('a{}', 0); \
+             return [sheet === document.querySelector('style').sheet, sheet.cssRules.length, document.styleSheets[0].insertRule('b{}')].join()"
+        ),
+        "true,1,0"
+    );
+    assert_eq!(eval(&mut page, "return document.elementFromPoint(1, 1)"), "null");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const s = document.getElementById('p').style; return [s[0], s[1], s[2], Array.from(s).join('+')].join()"
+        ),
+        "color,margin,,color+margin"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const l = document.createElement('link'); l.rel = 'preload stylesheet'; l.relList.remove('preload'); l.relList.add('icon'); \
+             return [l.rel, l.relList.contains('icon'), [...l.relList].length].join()"
+        ),
+        "stylesheet icon,true,2"
+    );
+}
+
+#[test]
+fn time_passes_while_a_script_runs() {
+    let mut page = page("<body>");
+    // A loop that waits for 5 ms to pass ends; frozen time would spin forever.
+    assert_eq!(
+        eval(&mut page, "const start = performance.now(); let spins = 0; while (performance.now() - start < 5) spins++; return spins > 0"),
+        "true"
+    );
+    let clock = page.clock_ms();
+    assert!(clock >= 5.0, "the task's time is on the clock: {clock}");
+    // A timer set late in a long task is due relative to the time it was set.
+    page.run_script(
+        "const start = performance.now(); while (performance.now() - start < 5) {} setTimeout(() => {}, 10);",
+        "late.js",
+        None,
+    )
+    .expect("runs");
+    let due = page.next_timer().expect("a timer").due_ms;
+    assert!(due >= clock + 15.0, "due {due}, clock before {clock}");
 }

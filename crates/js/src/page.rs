@@ -177,6 +177,7 @@ impl Page {
         enter!(self, locker, scope);
         let realm = Rc::clone(&self.realm);
         realm.current_script.set(element);
+        *realm.running.borrow_mut() = format!("the script {name}");
         let outcome = {
             v8::tc_scope!(let tc, scope);
             let compiled = v8::String::new(tc, source).and_then(|code| {
@@ -447,6 +448,14 @@ impl Page {
             let callback = v8::Local::new(tc, &timer.callback);
             let receiver: v8::Local<'_, v8::Value> = tc.get_current_context().global(tc).into();
             if let Ok(function) = v8::Local::<v8::Function>::try_from(callback) {
+                let origin = function
+                    .get_script_origin(tc)
+                    .resource_name()
+                    .filter(|name| !name.is_undefined())
+                    .map(|name| name.to_rust_string_lossy(tc))
+                    .unwrap_or_default();
+                let line = function.get_script_line_number().map_or(0, |line| line + 1);
+                *realm.running.borrow_mut() = format!("a {:?} callback defined at {origin}:{line}", timer.kind);
                 let arguments: Vec<v8::Local<'_, v8::Value>> = if timer.kind == TimerKind::AnimationFrame {
                     // A frame callback receives the time of the frame.
                     vec![v8::Number::new(tc, now).into()]
@@ -490,6 +499,14 @@ impl Page {
     /// for the host to load and run.
     pub fn take_inserted_scripts(&mut self) -> Vec<NodeId> {
         std::mem::take(&mut *self.realm.inserted_scripts.borrow_mut())
+    }
+
+    /// True if an inserted script runs as soon as it arrives; false if it
+    /// runs in insertion order with the other such scripts (HTML: a
+    /// script-inserted script with neither `async` nor "force async").
+    pub fn script_is_async(&self, script: NodeId) -> bool {
+        self.realm.force_async.borrow().contains(&script.get())
+            || self.realm.document.borrow().attribute(script, "async").is_some()
     }
 
     /// The `<link>` elements scripts have inserted since the last call that

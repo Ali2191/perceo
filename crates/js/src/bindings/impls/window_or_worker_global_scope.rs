@@ -19,7 +19,7 @@ fn schedule<'s>(
     } else {
         0.0
     };
-    let due = cx.realm.clock.get() + if kind == TimerKind::Interval { period } else { delay };
+    let due = cx.realm.now() + if kind == TimerKind::Interval { period } else { delay };
     let callback = v8::Global::new(cx.scope, handler);
     let arguments = arguments
         .into_iter()

@@ -64,7 +64,7 @@ pub(crate) fn initialize<'s>(
     cx.set(state, "phase", zero.into());
     let trusted = v8::Boolean::new(cx.scope, trusted);
     cx.set(state, "trusted", trusted.into());
-    let time = v8::Number::new(cx.scope, cx.realm.clock.get());
+    let time = v8::Number::new(cx.scope, cx.realm.now());
     cx.set(state, "time", time.into());
     set_state(event, state.into());
     Ok(state)

@@ -15,14 +15,16 @@ pub(crate) fn set_src<'s>(cx: &mut Cx<'_, 's, '_>, this: NodeId, value: v8::Loca
     cx.realm.set_attribute(this, "src", &text)
 }
 
-/// `async`: the content attribute's presence. (A script-created script is
-/// also async until a script says otherwise; the host runs every inserted
-/// script when it arrives, so the difference is not observable here.)
+/// `async`: true if the content attribute is present or the element's
+/// "force async" flag is set (a script made it and no script has written
+/// `async` since).
 pub(crate) fn async_(cx: &mut Cx<'_, '_, '_>, this: NodeId) -> Result<bool, Throw> {
-    reflect::boolean(cx, this, "async")
+    Ok(reflect::boolean(cx, this, "async")? || cx.realm.force_async.borrow().contains(&this.get()))
 }
 
+/// Writing `async` clears "force async", then sets or removes the attribute.
 pub(crate) fn set_async(cx: &mut Cx<'_, '_, '_>, this: NodeId, value: bool) -> Result<(), Throw> {
+    cx.realm.force_async.borrow_mut().remove(&this.get());
     reflect::set_boolean(cx, this, "async", value)
 }
 
