@@ -347,7 +347,13 @@ fn arguments(list: &[Argument<'_>]) -> Vec<Arg> {
         .map(|argument| match argument {
             Argument::Single(single) => Arg {
                 name: single.identifier.0.to_owned(),
-                ty: attributed_type(&single.type_),
+                // An extended attribute written before a required argument's
+                // type is parsed as the argument's, not the type's.
+                ty: {
+                    let mut ty = attributed_type(&single.type_);
+                    ty.null_to_empty |= has(&single.attributes, "LegacyNullToEmptyString");
+                    ty
+                },
                 optional: single.optional.is_some(),
                 variadic: false,
             },
@@ -403,6 +409,25 @@ fn reflection(attributes: &Option<ExtendedAttributeList<'_>>, name: &str) -> Opt
     })
 }
 
+/// The type and read-only flag of an attribute as bound. A read-only
+/// attribute marked `[PutForwards=name]` (`location`, `classList`, `style`)
+/// gets a setter that assigns to the named attribute of the object it
+/// returns; that attribute is a string in every specification we bind
+/// (`href`, `value`, `cssText`, `mediaText`), so the setter takes a string.
+/// Reflected ones keep the reflection helpers' handling.
+fn forwarding(
+    attributes: &Option<ExtendedAttributeList<'_>>,
+    reflected: bool,
+    ty: Type,
+    readonly: bool,
+) -> (Type, bool) {
+    if readonly && !reflected && has(attributes, "PutForwards") {
+        (Type::of(Kind::String), false)
+    } else {
+        (ty, readonly)
+    }
+}
+
 fn interface_members(members: &[InterfaceMember<'_>]) -> Vec<Member> {
     members
         .iter()
@@ -411,14 +436,23 @@ fn interface_members(members: &[InterfaceMember<'_>]) -> Vec<Member> {
                 name: constant.identifier.0.to_owned(),
                 value: const_value(&constant.const_value),
             }),
-            InterfaceMember::Attribute(attribute) => Some(Member::Attribute {
-                name: attribute.identifier.0.to_owned(),
-                ty: attributed_type(&attribute.type_),
-                readonly: attribute.readonly.is_some(),
-                is_static: matches!(attribute.modifier, Some(StringifierOrInheritOrStatic::Static(_))),
-                stringifier: matches!(attribute.modifier, Some(StringifierOrInheritOrStatic::Stringifier(_))),
-                reflect: reflection(&attribute.attributes, attribute.identifier.0),
-            }),
+            InterfaceMember::Attribute(attribute) => {
+                let reflect = reflection(&attribute.attributes, attribute.identifier.0);
+                let (ty, readonly) = forwarding(
+                    &attribute.attributes,
+                    reflect.is_some(),
+                    attributed_type(&attribute.type_),
+                    attribute.readonly.is_some(),
+                );
+                Some(Member::Attribute {
+                    name: attribute.identifier.0.to_owned(),
+                    ty,
+                    readonly,
+                    is_static: matches!(attribute.modifier, Some(StringifierOrInheritOrStatic::Static(_))),
+                    stringifier: matches!(attribute.modifier, Some(StringifierOrInheritOrStatic::Stringifier(_))),
+                    reflect,
+                })
+            }
             InterfaceMember::Constructor(constructor) => Some(Member::Constructor {
                 args: arguments(&constructor.args.body.list),
             }),
@@ -446,14 +480,23 @@ fn mixin_members(members: &[MixinMember<'_>]) -> Vec<Member> {
                 name: constant.identifier.0.to_owned(),
                 value: const_value(&constant.const_value),
             }),
-            MixinMember::Attribute(attribute) => Some(Member::Attribute {
-                name: attribute.identifier.0.to_owned(),
-                ty: attributed_type(&attribute.type_),
-                readonly: attribute.readonly.is_some(),
-                is_static: false,
-                stringifier: attribute.stringifier.is_some(),
-                reflect: reflection(&attribute.attributes, attribute.identifier.0),
-            }),
+            MixinMember::Attribute(attribute) => {
+                let reflect = reflection(&attribute.attributes, attribute.identifier.0);
+                let (ty, readonly) = forwarding(
+                    &attribute.attributes,
+                    reflect.is_some(),
+                    attributed_type(&attribute.type_),
+                    attribute.readonly.is_some(),
+                );
+                Some(Member::Attribute {
+                    name: attribute.identifier.0.to_owned(),
+                    ty,
+                    readonly,
+                    is_static: false,
+                    stringifier: attribute.stringifier.is_some(),
+                    reflect,
+                })
+            }
             MixinMember::Operation(operation) => operation.identifier.map(|identifier| Member::Operation {
                 name: identifier.0.to_owned(),
                 args: arguments(&operation.args.body.list),
@@ -571,7 +614,9 @@ impl Model {
         let mut resolved = ty.clone();
         for _ in 0..4 {
             let Kind::Named(name) = &resolved.kind else { break };
-            if self.enums.contains(name) {
+            // CSSOM leaves the choice between DOMString and USVString to the
+            // implementation and declares no typedef for it.
+            if self.enums.contains(name) || name == "CSSOMString" {
                 resolved.kind = Kind::String;
             } else if let Some(target) = self.typedefs.get(name) {
                 resolved.kind = target.kind.clone();
@@ -733,6 +778,36 @@ interface Element : Node { stringifier attribute USVString href; static boolean 
             Member::Attribute { stringifier: true, .. }
         ));
         assert!(model.inherits("Element", "EventTarget") && !model.inherits("EventTarget", "Node"));
+    }
+
+    #[test]
+    fn null_to_empty_is_read_before_the_argument_and_on_its_type() {
+        let mut model = Model::default();
+        model.add_source(
+            r#"interface S { undefined setProperty(DOMString property, [LegacyNullToEmptyString] DOMString value, optional [LegacyNullToEmptyString] DOMString priority = ""); };"#,
+        );
+        let Member::Operation { args, .. } = &model.interfaces["S"].members[0] else {
+            panic!()
+        };
+        let flags: Vec<bool> = args.iter().map(|arg| arg.ty.null_to_empty).collect();
+        assert_eq!(flags, [false, true, true]);
+    }
+
+    #[test]
+    fn put_forwards_gives_a_string_setter() {
+        let mut model = Model::default();
+        model.add_source(
+            "interface W { [PutForwards=href, LegacyUnforgeable] readonly attribute Location location; [SameObject, PutForwards=value, Reflect=\"rel\"] readonly attribute DOMTokenList relList; };",
+        );
+        let members = &model.interfaces["W"].members;
+        let Member::Attribute { ty, readonly, .. } = &members[0] else {
+            panic!()
+        };
+        assert_eq!((&ty.kind, *readonly), (&Kind::String, false));
+        let Member::Attribute { readonly, .. } = &members[1] else {
+            panic!()
+        };
+        assert!(*readonly, "a reflected attribute keeps the reflection's handling");
     }
 
     #[test]
