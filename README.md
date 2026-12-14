@@ -48,6 +48,15 @@ all on the same machine. Numbers, method and raw data are in
 to the baseline they have to beat. No number in this repository is estimated
 without being labelled an estimate.
 
+### With page JavaScript (2026-12-14)
+
+Same method, same run as Obscura, 5 passes ([RESULTS.md](bench/RESULTS.md),
+section 11): per question 1,046 tokens at 88.4% answers present (Obscura's
+full snapshot: 4,874 at 96.5%); real-world pages rendered 72 of 98 by the
+strict rule (Obscura 89); on the pages both rendered, 0.79 vs 0.97 MB, 5.4 vs
+5.4 s, 47 vs 75 MB. The answer rate, the render count and the time target are
+**not met**.
+
 ### First measurements (2026-11-11, static load, no page JavaScript)
 
 Same machine, same run, 5 passes, against Obscura v0.2.6. The engine does not
