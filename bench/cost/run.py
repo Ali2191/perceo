@@ -15,7 +15,10 @@ each chosen engine, one cold process loads the page through a local counting pro
     sessions per GB     1024 / median peak footprint, one page per session
                         (also given for summed RSS)
 
-A load by Obscura or Chrome counts as rendered by the suite's own rule: exit 0,
+Moli (added 15 Dec 2026, a baseline under the 14 Dec rules) runs `moli fetch
+--dump html` with its default wait, through the same proxy.
+
+A load by Obscura, Moli or Chrome counts as rendered by the suite's own rule: exit 0,
 at least 512 bytes of DOM and a non-empty <title>. Each URL is loaded `--runs`
 times per engine (default 5); per-URL medians come first, corpus statistics are
 taken over them.
@@ -79,10 +82,12 @@ from harness.common import (  # noqa: E402
     log,
     machine_info,
     median,
+    moli_bin,
     now_iso,
     obscura_bin,
     ours_bin,
     ours_info,
+    p95,
     timev_bin,
     today,
     write_json,
@@ -168,6 +173,11 @@ def chrome_command(url: str, proxy_port: int) -> list[str]:
     ]
 
 
+def moli_command(url: str, proxy_port: int) -> list[str]:
+    """Moli's default fetch (waits for "done", 25 s cap) through the proxy, serialized HTML."""
+    return [str(moli_bin()), "fetch", "--http-proxy", f"http://127.0.0.1:{proxy_port}", "--dump", "html", url]
+
+
 def ours_engine_command(url: str, proxy_port: int) -> list[str]:
     """Our static load and level 2 snapshot, as JSON, through the proxy."""
     return ours_command(ours_bin(), url, level=2, proxy_port=proxy_port)
@@ -175,6 +185,7 @@ def ours_engine_command(url: str, proxy_port: int) -> list[str]:
 
 ENGINES: dict[str, Callable[[str, int], list[str]]] = {
     "obscura": obscura_command,
+    "moli": moli_command,
     "chrome": chrome_command,
     "ours": ours_engine_command,
 }
@@ -426,6 +437,7 @@ def corpus_stats(per_url: Sequence[dict[str, Any]]) -> dict[str, Any]:
         "bytes_per_page_mean_mb": round(statistics.fmean(page_bytes) / megabyte, 3),
         "bytes_total_mb": round(sum(page_bytes) / megabyte, 1),
         "time_to_ready_median_ms": median(row["ms"] for row in per_url),
+        "time_to_ready_p95_ms": p95(row["ms"] for row in per_url),
         "time_to_ready_mean_ms": round(statistics.fmean(row["ms"] for row in per_url), 1),
         "max_process_rss_median_mb": median(row["max_process_rss_mb"] for row in per_url),
         "connections_per_page_median": median((row["connections"] for row in per_url), 0),
