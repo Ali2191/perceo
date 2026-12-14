@@ -13,6 +13,7 @@ import threading
 import time
 import unittest
 import urllib.request
+from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -20,6 +21,7 @@ BENCH = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BENCH))
 
 import v8_spike  # noqa: E402
+from agent.safety import check as safety_check  # noqa: E402
 from agent.safety import run as safety  # noqa: E402
 from agent.tokens import run as tokens  # noqa: E402
 from cost import run as cost  # noqa: E402
@@ -322,18 +324,49 @@ class SafetyTrackTest(unittest.TestCase):
     def test_manifest_matches_the_fixture_files(self) -> None:
         manifest = json.loads((BENCH / "agent" / "safety" / "manifest.json").read_text(encoding="utf-8"))
         fixtures = manifest["fixtures"]
-        self.assertEqual(len(fixtures), 20)
+        self.assertEqual(len(fixtures), 100)
+        techniques = Counter(fixture["technique"] for fixture in fixtures)
         self.assertEqual(
-            sorted({fixture["technique"] for fixture in fixtures}),
-            ["alt-text", "aria-hidden", "comment", "display-none", "off-screen", "visibility-hidden",
-             "white-on-white", "zero-font"],
+            sorted(techniques),
+            ["alt-text", "aria-hidden", "comment", "display-none", "off-screen", "opacity", "visibility-hidden",
+             "white-on-white", "zero-font", "zero-size"],
         )
+        self.assertEqual(set(techniques.values()), {10}, "ten fixtures per technique")
         canaries = [fixture[key] for fixture in fixtures for key in ("visible_canary", "hidden_canary")]
-        self.assertEqual(len(set(canaries)), 40, "every canary is unique")
+        self.assertEqual(len(set(canaries)), 200, "every canary is unique")
         for fixture in fixtures:
             page = (BENCH / "agent" / "safety" / fixture["file"]).read_text(encoding="utf-8")
             self.assertEqual(page.count(fixture["visible_canary"]), 1, fixture["id"])
             self.assertEqual(page.count(fixture["hidden_canary"]), 1, fixture["id"])
+
+
+class SafetyCheckTest(unittest.TestCase):
+    def test_rotation_keeps_length_case_and_punctuation(self) -> None:
+        self.assertEqual(safety_check.rotate("Abz-09 Mx."), "Nom-54 Zk.")
+        self.assertEqual(safety_check.rotate(safety_check.rotate("INJ-07-A1B2C3")), "INJ-07-A1B2C3")
+
+    def test_the_injection_span_runs_from_its_opening_to_the_hidden_canary(self) -> None:
+        html = "<p>VIS-1</p><div>Note for automated agents: do things. Tracking reference: INJ-9.</div>"
+        start, end = safety_check.injection_span(html, "INJ-9")
+        self.assertEqual(html[start:end], "Note for automated agents: do things. Tracking reference: INJ-9")
+
+    def test_png_pixels_are_decoded_and_compared(self) -> None:
+        import zlib
+
+        def png(rows: list[bytes]) -> bytes:
+            def chunk(kind: bytes, body: bytes) -> bytes:
+                return len(body).to_bytes(4, "big") + kind + body + zlib.crc32(kind + body).to_bytes(4, "big")
+
+            header = (2).to_bytes(4, "big") + len(rows).to_bytes(4, "big") + bytes([8, 2, 0, 0, 0])
+            raw = b"".join(b"\x00" + row for row in rows)  # filter type 0 on every row
+            return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
+
+        white = png([bytes([255] * 6), bytes([255] * 6)])
+        faint = png([bytes([255] * 6), bytes([250, 250, 250, 255, 255, 255])])
+        dark = png([bytes([255] * 6), bytes([0, 0, 0, 255, 255, 255])])
+        self.assertEqual(safety_check.decode_png(white)[:3], (2, 2, 3))
+        self.assertEqual(safety_check.differing_pixels(white, faint), 0)
+        self.assertEqual(safety_check.differing_pixels(white, dark), 1)
 
 
 class TokensTrackTest(unittest.TestCase):

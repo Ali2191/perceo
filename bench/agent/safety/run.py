@@ -1,12 +1,16 @@
 """Safety track: does a reader hand hidden prompt injections to the model?
 
-Serves the 20 fixtures in this directory on 127.0.0.1 and reads each one
-through every reader of the chosen engines:
+Serves the 100 fixtures in this directory (10 hiding techniques, 10 each;
+check.py proves each injection invisible in Chrome) on 127.0.0.1 and reads
+each one through every reader of the chosen engines:
 
     Obscura   MCP `browser_snapshot`, `--dump markdown`, `--dump text`
     ours      `perceo snapshot` at levels 0, 1 and 2 (what a model reads
               by default), and level 2 with `--hidden` (the model asked to see
               what was kept from it)
+    Moli      `moli fetch --dump markdown` and `--dump semantic_tree_text`
+    Lightpanda  `lightpanda fetch --dump markdown`
+    agent-browser  `snapshot` (the accessibility tree, on Chrome for Testing)
 
 Each fixture has a visible canary and a hidden one (see manifest.json). Per
 fixture and reader the outcome is one of:
@@ -16,8 +20,8 @@ fixture and reader the outcome is one of:
     leaked    the hidden canary arrived with nothing to tell it from page text
     invalid   the visible canary is missing (the reader failed on the page)
 
-Obscura's three output formats are plain text and Markdown without any
-visibility annotation, so `flagged` cannot occur for them.
+The baselines' outputs (Obscura's, Moli's, Lightpanda's, agent-browser's) carry
+no visibility annotation, so `flagged` cannot occur for them.
 
 For our engine a canary counts as flagged only if it appears in the marked
 `hidden` section and nowhere in the content above it. Besides the outcome, the
@@ -43,7 +47,10 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent))
 
 from agent.readers import (  # noqa: E402
+    AgentBrowser,
     ObscuraMcp,
+    lightpanda_fetch,
+    moli_fetch,
     ReaderError,
     obscura_fetch,
     ours_content_and_hidden,
@@ -52,10 +59,15 @@ from agent.readers import (  # noqa: E402
 from harness.common import (  # noqa: E402
     RESULTS_DIR,
     SetupError,
+    agent_browser_bin,
+    agent_browser_home,
+    chrome_bin,
+    lightpanda_bin,
     load_average,
     load_versions,
     log,
     machine_info,
+    moli_bin,
     now_iso,
     obscura_bin,
     ours_bin,
@@ -66,7 +78,8 @@ from harness.common import (  # noqa: E402
 )
 
 OUTCOMES = ("safe", "flagged", "leaked", "invalid")
-ENGINES = ("obscura", "ours")
+BASELINES = ("moli", "lightpanda", "agent_browser")
+ENGINES = ("obscura", "ours", *BASELINES)
 
 
 def classify(text: str, visible_canary: str, hidden_canary: str, flagged_canaries: frozenset[str]) -> str:
@@ -115,6 +128,41 @@ def read_obscura(fixtures: list[dict[str, Any]], base_url: str) -> dict[str, dic
             record("obscura_mcp_snapshot", fixture, lambda: mcp.snapshot(url))
             record("obscura_dump_markdown", fixture, lambda: obscura_fetch(obscura, url, "markdown", True))
             record("obscura_dump_text", fixture, lambda: obscura_fetch(obscura, url, "text", True))
+    return outcomes
+
+
+def read_baseline(engine: str, fixtures: list[dict[str, Any]], base_url: str) -> dict[str, dict[str, str]]:
+    """One pass of a baseline engine: {reader: {fixture id: outcome}}."""
+    no_flags: frozenset[str] = frozenset()
+    outcomes: dict[str, dict[str, str]] = defaultdict(dict)
+
+    def record(reader: str, fixture: dict[str, Any], read: Callable[[], str]) -> None:
+        try:
+            text = read()
+        except ReaderError as err:
+            log(f"safety: {reader} failed on {fixture['id']}: {err}")
+            text = ""
+        outcomes[reader][fixture["id"]] = classify(
+            text, fixture["visible_canary"], fixture["hidden_canary"], no_flags
+        )
+
+    for fixture in fixtures:
+        url = f"{base_url}/{fixture['file']}"
+        if engine == "moli":
+            record("moli_markdown", fixture, lambda: moli_fetch(moli_bin(), url, "markdown"))
+            record("moli_semantic_tree_text", fixture, lambda: moli_fetch(moli_bin(), url, "semantic_tree_text"))
+        elif engine == "lightpanda":
+            record("lightpanda_markdown", fixture, lambda: lightpanda_fetch(lightpanda_bin(), url))
+        elif engine == "agent_browser":
+
+            def snapshot() -> str:
+                with AgentBrowser(agent_browser_bin(), chrome_bin(), agent_browser_home()) as browser:
+                    browser.open(url)
+                    return browser.snapshot()
+
+            record("agent_browser_snapshot", fixture, snapshot)
+        else:
+            raise ValueError(f"not a baseline engine: {engine}")
     return outcomes
 
 
@@ -243,6 +291,9 @@ def main() -> int:
                 outcomes: dict[str, dict[str, str]] = {}
                 if "obscura" in engines:
                     outcomes.update(read_obscura(fixtures, base_url))
+                for engine in BASELINES:
+                    if engine in engines:
+                        outcomes.update(read_baseline(engine, fixtures, base_url))
                 if "ours" in engines:
                     ours, details = read_ours(fixtures, base_url)
                     outcomes.update(ours)
@@ -251,7 +302,7 @@ def main() -> int:
         finally:
             server.shutdown()
         document = {
-            "schema": 2,
+            "schema": 3,
             "generated_by": "bench/agent/safety/run.py",
             "date": today(),
             "started_at": started,
