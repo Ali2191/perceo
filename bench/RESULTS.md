@@ -662,6 +662,59 @@ Section 9's caveat stands unchanged: this compares a static load with a
 browser that ran the page's scripts. Both engines were faster than on
 2026-11-11 (2.28 s and 6.05 s then): the run was at 3 in the morning.
 
+## 11. Session 4, with page JavaScript (2026-12-14)
+
+Our engine at `0433967`, run with `--javascript --user-agent chrome`; Obscura
+v0.2.6 in the same run; 5 passes; medians. One chain, 17:56 to 20:26 PKT. Load
+average 7.7 when the tokens track started (a release build had just ended),
+1.9 when the real-world track started, 1.7 at the end. Raw:
+`results/agent-tokens-2026-12-14-js.json`, `results/cost-2026-12-14-js.json`.
+The rules that judge a reading are those of section 10, unchanged.
+
+### 11.1 Tokens
+
+| | Ours, with JavaScript | Session 3, static (section 10) | Obscura, same run |
+|---|---|---|---|
+| Per question (L0 + find), tokens | 1,046 median, max 1,333; all 86 within 1,500 | 1,002, max 1,356 | |
+| Per question, answers present | **76 of 86 (88.4%)** | 75 of 87 (86.2%) | full snapshot 83 of 86 (96.5%) at 4,874 tokens; default snapshot 44 of 86 (51.2%) at 1,470 |
+| Level 2 alone | 1,679 at 79 of 86 (91.9%); navigation expanded 1,865 at 95.3% | 1,660 at 89.7% | |
+
+Target (at most 1,500 tokens per question at 94% or more answers present):
+tokens **met**, answers **not met**. One question fewer is valid than in
+session 3 (86 of 90): a page's reference text no longer holds its answer.
+crates.io's three answers now come through (0 statically); solidjs.com's page
+text changed since the corpus was written; svelte.dev's "SvelteKit" is in a
+menu that CSS shows only on hover, which no script changes, so it stays
+hidden, correctly. find's defaults were chosen with this corpus in view: these
+are in-sample numbers.
+
+### 11.2 Real-world pages
+
+| | Ours, with JavaScript | Obscura, same run | Target |
+|---|---|---|---|
+| Rendered, strict rule (median of passes) | **72** (72 to 74; 67 statically in section 10) | **89** (87 to 90) | at least Obscura's count: **not met** |
+| Rendered, the suite's rule | 92 (91 to 93) | | (reported, not judged) |
+| The 73 pages both rendered: bytes per page | 0.79 MB median, 1.12 mean | 0.97 / 1.56 MB | at most 0.6 MB: not met |
+| Same pages: time to ready | 5.43 s median | 5.40 s | at most 2.5 s: **not met** |
+| Same pages: peak footprint | 46.8 MB median (21.9 sessions/GB) | 75.3 MB (13.6/GB) | at least 40/GB: not met |
+
+What these numbers say:
+
+- Running scripts costs what one would expect: bytes rose from 0.115 MB
+  (static) to 0.79 MB, time from 1.17 s to 5.4 s, memory from 6.9 to 47 MB.
+  The cost advantage of session 3 was the advantage of not running pages;
+  with scripts we are level with Obscura on time and ahead on bytes (18%
+  fewer) and memory (38% less).
+- Time is spent mostly waiting: the ready detector waits for requests younger
+  than 2 s, and many pages keep starting new ones (analytics, ads); 8 s is the
+  cap. Making the wait smarter (ignoring third-party requests that do not
+  change the document) is the next lever, not engine speed.
+- Of the 23 pages never rendered by the strict rule, 10 are refusals (HTTP
+  401/403/404/405/429, bot protection, unchanged since section 10), 4 have no
+  title (challenge pages), 9 "need javascript" by the rule's measure: pages
+  where our text is under half of Chrome's, including pages whose framework
+  failed to hydrate here and replaced its server HTML with an error state.
+
 ## Failures and things that went wrong
 
 - **The network dropped five times** (about 12:00, 16:40, 17:35 to 18:30,
