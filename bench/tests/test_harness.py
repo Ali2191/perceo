@@ -21,6 +21,7 @@ BENCH = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BENCH))
 
 import v8_spike  # noqa: E402
+from agent import refs  # noqa: E402
 from agent.safety import check as safety_check  # noqa: E402
 from agent.safety import false_positives  # noqa: E402
 from agent.safety import run as safety  # noqa: E402
@@ -387,6 +388,26 @@ class FalsePositiveTest(unittest.TestCase):
         self.assertEqual(result["runs"], {"false_positive": 1, "hidden_in_chrome": 2, "unmatched": 1})
         self.assertEqual(result["words"], {"false_positive": 3, "checked": 9})
         self.assertEqual(result["examples"], [{"reason": "opacity", "text": "seen by all"}])
+
+
+class RefStabilityTest(unittest.TestCase):
+    def test_references_are_read_from_each_engines_format(self) -> None:
+        ours = "map 1 x\nL0\npb page | 2 links\nL1\npb page\n e1v link \"Skydive\" -> a.com/\n f3 field \"Name\""
+        self.assertEqual(
+            refs.ours_pairs(ours),
+            [("pb", "page"), ("e1v", 'link "Skydive" -> a.com/'), ("f3", 'field "Name"')],
+        )
+        self.assertEqual(refs.marked_pairs('ref=e1-2 a "News" role=link', refs.OBSCURA_REF), [("e1-2", 'a "News" role=link')])
+        self.assertEqual(
+            refs.marked_pairs('  - link "News" [ref=e7]\n  - generic', refs.AGENT_BROWSER_REF), [("e7", 'link "News"')]
+        )
+
+    def test_elements_match_by_description_in_order(self) -> None:
+        first = [("a", "link x"), ("b", "link x"), ("c", "link 3 hours ago"), ("d", "button go")]
+        second = [("a", "link x"), ("q", "link x"), ("c", "link 4 hours ago"), ("d", "button go")]
+        self.assertEqual(
+            refs.stability(first, second), {"elements_first": 4, "elements_second": 4, "matched": 3, "same": 2}
+        )
 
 
 class TokensTrackTest(unittest.TestCase):
