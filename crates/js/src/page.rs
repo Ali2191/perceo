@@ -531,6 +531,21 @@ impl Page {
         self.realm.navigation_request.borrow().clone()
     }
 
+    /// Takes the address a script asked to navigate to, so that the host
+    /// can follow it once and a later request is seen as new.
+    pub fn take_navigation_request(&mut self) -> Option<String> {
+        self.realm.navigation_request.borrow_mut().take()
+    }
+
+    /// Changes the document from the host (an agent typing into a field),
+    /// counted as a change to the document like a script's. Nothing runs:
+    /// the host fires whatever events should follow.
+    pub fn edit_document<R>(&mut self, edit: impl FnOnce(&mut Document) -> R) -> R {
+        let result = edit(&mut self.realm.document.borrow_mut());
+        self.realm.mutated();
+        result
+    }
+
     /// How many nodes have a JavaScript wrapper.
     pub fn wrapper_count(&self) -> usize {
         self.realm.wrapper_count()

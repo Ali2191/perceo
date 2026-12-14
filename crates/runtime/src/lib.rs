@@ -11,6 +11,7 @@
 //! Not built yet, though the design has them: the per-core shards, pausing
 //! the clock between agent actions, replay and hibernation.
 
+pub mod actions;
 pub mod scripts;
 
 use std::collections::HashMap;
@@ -19,8 +20,8 @@ use std::time::{Duration, Instant};
 
 use perceo_css::{stylesheet_links, StaticStyle, Viewport};
 use perceo_dom::{Document, Namespace, NodeId};
-use perceo_net::{Client, NetError, ResourceKind, Url};
-pub use scripts::{ScriptError, ScriptOptions, ScriptReport};
+use perceo_net::{Client, NetError, PageRequest, ResourceKind, Url};
+pub use scripts::{has_scripts, LivePage, ScriptError, ScriptOptions, ScriptReport};
 
 /// How a page is loaded.
 #[derive(Debug, Clone)]
@@ -110,21 +111,236 @@ pub struct Page {
     pub timing: Timing,
     /// What the page's scripts did, if they ran.
     pub scripts: Option<ScriptReport>,
+    sheets: SheetCache,
+    options: LoadOptions,
+}
+
+impl Page {
+    /// Recomputes visibility after the document changed (an agent opened a
+    /// `<details>`), fetching any stylesheet not fetched before.
+    pub async fn restyle(&mut self, client: &Arc<Client>) {
+        let document = &self.document;
+        let styled = style_document(client, || document, &self.url, &self.options, &mut self.sheets).await;
+        self.style = styled.style;
+    }
 }
 
 fn milliseconds(since: Instant) -> f64 {
     since.elapsed().as_secs_f64() * 1000.0
 }
 
-/// Loads `url` as a static page through `client`.
+/// The address of a page an agent or a person typed: `example.com/path`
+/// means `https://example.com/path`; only `http` and `https` load.
+///
+/// # Errors
+///
+/// Fails for text that is not a URL and for any other scheme.
+pub fn page_address(given: &str) -> Result<Url, String> {
+    let url = match Url::parse(given) {
+        Ok(url) => url,
+        Err(_) if !given.contains("://") => {
+            Url::parse(&format!("https://{given}")).map_err(|err| format!("{given:?} is not a URL: {err}"))?
+        }
+        Err(err) => return Err(format!("{given:?} is not a URL: {err}")),
+    };
+    match url.scheme() {
+        "http" | "https" => Ok(url),
+        other => Err(format!("only http and https pages can be loaded, not {other}:")),
+    }
+}
+
+/// A request for a document: what an address, a link or a form asks the
+/// browser to load.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Navigation {
+    /// Where.
+    pub url: Url,
+    /// `GET` or `POST`.
+    pub method: String,
+    /// The body of a `POST`, with its media type.
+    pub body: Option<(String, Vec<u8>)>,
+}
+
+impl Navigation {
+    /// A plain `GET` of `url`.
+    pub fn get(url: Url) -> Self {
+        Self {
+            url,
+            method: String::from("GET"),
+            body: None,
+        }
+    }
+}
+
+/// Loads `url` through `client`: statically, or running its scripts when
+/// [`LoadOptions::javascript`] is set.
 ///
 /// # Errors
 ///
 /// Fails if the document cannot be fetched or is not text. A stylesheet that
 /// fails only reduces what the visibility analysis knows.
 pub async fn load(client: &Arc<Client>, url: &Url, options: &LoadOptions) -> Result<Page, LoadError> {
+    navigate(client, &Navigation::get(url.clone()), options).await
+}
+
+/// Like [`load`], for any [`Navigation`] (a form's `POST` too).
+///
+/// # Errors
+///
+/// As [`load`].
+pub async fn navigate(client: &Arc<Client>, navigation: &Navigation, options: &LoadOptions) -> Result<Page, LoadError> {
+    let fetched = fetch_document(client, navigation).await?;
     let started = Instant::now();
-    let response = client.fetch(url, ResourceKind::Document).await?;
+    let (document, scripts) = match &options.javascript {
+        Some(script_options) => {
+            let (document, report) =
+                scripts::run(client, fetched.document, &fetched.url, &fetched.base, script_options).await?;
+            (document, Some(report))
+        }
+        None => (fetched.document, None),
+    };
+    let scripts_ms = milliseconds(started);
+    let mut sheets = SheetCache::new();
+    let styled = style_document(client, || &document, &fetched.url, options, &mut sheets).await;
+    Ok(Page {
+        url: fetched.url,
+        status: fetched.status,
+        document,
+        style: styled.style,
+        encoding: fetched.encoding,
+        truncated: fetched.truncated,
+        document_bytes: fetched.document_bytes,
+        stylesheets_wanted: styled.wanted,
+        stylesheets_loaded: styled.loaded,
+        scripts,
+        timing: Timing {
+            document_ms: fetched.document_ms,
+            parse_ms: fetched.parse_ms,
+            scripts_ms,
+            stylesheets_ms: styled.stylesheets_ms,
+            style_ms: styled.style_ms,
+        },
+        sheets,
+        options: options.clone(),
+    })
+}
+
+/// A page loaded with its scripts, which stay alive so that an agent can
+/// act on it: fire events, let it run, read it again.
+#[derive(Debug)]
+pub struct LiveLoad {
+    /// The URL that answered, after redirects.
+    pub url: Url,
+    /// The document's HTTP status.
+    pub status: u16,
+    /// The encoding the document was decoded with.
+    pub encoding: &'static str,
+    /// True if the parser's work budget cut the document short.
+    pub truncated: bool,
+    /// Bytes of the decoded document.
+    pub document_bytes: usize,
+    /// Where the time of the load went.
+    pub timing: Timing,
+    /// The running page.
+    pub scripts: scripts::LivePage,
+    /// Which of its text a human would see, as of the last [`LiveLoad::restyle`].
+    pub style: StaticStyle,
+    sheets: SheetCache,
+    options: LoadOptions,
+}
+
+impl LiveLoad {
+    /// Recomputes visibility after the document changed, fetching any
+    /// stylesheet not fetched before.
+    pub async fn restyle(&mut self, client: &Arc<Client>) {
+        let scripts = &self.scripts;
+        let styled = style_document(
+            client,
+            || scripts.document(),
+            &self.url,
+            &self.options,
+            &mut self.sheets,
+        )
+        .await;
+        self.style = styled.style;
+    }
+}
+
+/// Loads a page with its scripts and keeps them running (see [`LiveLoad`]).
+/// `options.javascript` gives the limits; when it is `None` the defaults are used.
+///
+/// # Errors
+///
+/// As [`load`], and if the JavaScript engine cannot start.
+pub async fn load_live(
+    client: &Arc<Client>,
+    navigation: &Navigation,
+    options: &LoadOptions,
+) -> Result<LiveLoad, LoadError> {
+    let fetched = fetch_document(client, navigation).await?;
+    let script_options = options.javascript.clone().unwrap_or_default();
+    let started = Instant::now();
+    let live = scripts::start(client, fetched.document, &fetched.url, &fetched.base, &script_options).await?;
+    let scripts_ms = milliseconds(started);
+    let mut sheets = SheetCache::new();
+    let styled = style_document(client, || live.document(), &fetched.url, options, &mut sheets).await;
+    Ok(LiveLoad {
+        url: fetched.url,
+        status: fetched.status,
+        encoding: fetched.encoding,
+        truncated: fetched.truncated,
+        document_bytes: fetched.document_bytes,
+        timing: Timing {
+            document_ms: fetched.document_ms,
+            parse_ms: fetched.parse_ms,
+            scripts_ms,
+            stylesheets_ms: styled.stylesheets_ms,
+            style_ms: styled.style_ms,
+        },
+        scripts: live,
+        style: styled.style,
+        sheets,
+        options: options.clone(),
+    })
+}
+
+/// A fetched and parsed document, before scripts and style.
+struct Fetched {
+    url: Url,
+    status: u16,
+    document: Document,
+    base: Url,
+    encoding: &'static str,
+    truncated: bool,
+    document_bytes: usize,
+    document_ms: f64,
+    parse_ms: f64,
+}
+
+async fn fetch_document(client: &Arc<Client>, navigation: &Navigation) -> Result<Fetched, LoadError> {
+    let started = Instant::now();
+    let response = match &navigation.body {
+        None if navigation.method.eq_ignore_ascii_case("GET") => {
+            client.fetch(&navigation.url, ResourceKind::Document).await?
+        }
+        body => {
+            let (headers, body) = match body {
+                Some((media_type, bytes)) => (
+                    vec![(String::from("content-type"), media_type.clone())],
+                    Some(bytes.clone()),
+                ),
+                None => (Vec::new(), None),
+            };
+            let request = PageRequest {
+                method: navigation.method.to_ascii_uppercase(),
+                headers,
+                body,
+            };
+            client
+                .fetch_request(&navigation.url, ResourceKind::Document, &request)
+                .await?
+        }
+    };
     let document_ms = milliseconds(started);
 
     let started = Instant::now();
@@ -139,60 +355,83 @@ pub async fn load(client: &Arc<Client>, url: &Url, options: &LoadOptions) -> Res
         }
         _ => return Err(LoadError::NotADocument { media_type }),
     };
-    let document = parsed.document;
-    let parse_ms = milliseconds(started);
-    let base = base_url(&document, &response.url);
-
-    let started = Instant::now();
-    let (document, scripts) = match &options.javascript {
-        Some(script_options) => {
-            let (document, report) = scripts::run(client, document, &response.url, &base, script_options).await?;
-            (document, Some(report))
-        }
-        None => (document, None),
-    };
-    let scripts_ms = milliseconds(started);
-
-    let started = Instant::now();
-    let links = if options.stylesheets {
-        stylesheet_links(&document, options.viewport)
-    } else {
-        Vec::new()
-    };
-    // A script may have changed <base href>.
-    let base = base_url(&document, &response.url);
-    let wanted: Vec<(NodeId, Url)> = links
-        .iter()
-        .take(options.max_stylesheets)
-        .filter_map(|link| Some((link.element, base.join(&link.href).ok()?)))
-        .collect();
-    let stylesheets_wanted = wanted.len();
-    let external = fetch_stylesheets(client, wanted, options.stylesheet_deadline).await;
-    let stylesheets_ms = milliseconds(started);
-
-    let started = Instant::now();
-    let style = StaticStyle::compute(&document, &external, options.viewport);
-    let style_ms = milliseconds(started);
-
-    Ok(Page {
+    let base = base_url(&parsed.document, &response.url);
+    Ok(Fetched {
         url: response.url,
         status: response.status,
-        document,
-        style,
+        document: parsed.document,
+        base,
         encoding: parsed.encoding,
         truncated: parsed.truncated,
         document_bytes: response.body.len(),
-        stylesheets_wanted,
-        stylesheets_loaded: external.len(),
-        scripts,
-        timing: Timing {
-            document_ms,
-            parse_ms,
-            scripts_ms,
-            stylesheets_ms,
-            style_ms,
-        },
+        document_ms,
+        parse_ms: milliseconds(started),
     })
+}
+
+/// Stylesheets fetched for a page, by address: `None` for one that failed.
+type SheetCache = HashMap<Url, Option<String>>;
+
+/// A document's visibility and what computing it cost.
+struct Styled {
+    style: StaticStyle,
+    wanted: usize,
+    loaded: usize,
+    stylesheets_ms: f64,
+    style_ms: f64,
+}
+
+/// Fetches the stylesheets the document links (those not in `sheets` yet)
+/// and computes which of its text a human would see. `document` gives the
+/// document; it is borrowed before and after the fetches, never across them.
+async fn style_document<D: std::ops::Deref<Target = Document>>(
+    client: &Arc<Client>,
+    document: impl Fn() -> D,
+    page_url: &Url,
+    options: &LoadOptions,
+    sheets: &mut SheetCache,
+) -> Styled {
+    let started = Instant::now();
+    let wanted: Vec<(NodeId, Url)> = {
+        let document = document();
+        let links = if options.stylesheets {
+            stylesheet_links(&document, options.viewport)
+        } else {
+            Vec::new()
+        };
+        // A script may have changed <base href>.
+        let base = base_url(&document, page_url);
+        links
+            .iter()
+            .take(options.max_stylesheets)
+            .filter_map(|link| Some((link.element, base.join(&link.href).ok()?)))
+            .collect()
+    };
+    let missing: Vec<Url> = wanted
+        .iter()
+        .map(|(_, url)| url.clone())
+        .filter(|url| !sheets.contains_key(url))
+        .collect();
+    let fetched = fetch_stylesheets(client, missing.clone(), options.stylesheet_deadline).await;
+    for url in missing {
+        let css = fetched.get(&url).cloned();
+        sheets.insert(url, css);
+    }
+    let external: HashMap<NodeId, String> = wanted
+        .iter()
+        .filter_map(|(element, url)| Some((*element, sheets.get(url)?.clone()?)))
+        .collect();
+    let stylesheets_ms = milliseconds(started);
+
+    let started = Instant::now();
+    let style = StaticStyle::compute(&document(), &external, options.viewport);
+    Styled {
+        style,
+        wanted: wanted.len(),
+        loaded: external.len(),
+        stylesheets_ms,
+        style_ms: milliseconds(started),
+    }
 }
 
 /// A document that shows `body` as preformatted text.
@@ -213,6 +452,10 @@ fn plain_text_page(body: &[u8], charset: Option<&str>) -> Result<perceo_html::Pa
 }
 
 /// The URL relative links resolve against: the first `<base href>`, or the page's own.
+pub fn document_base(document: &Document, page: &Url) -> Url {
+    base_url(document, page)
+}
+
 fn base_url(document: &Document, page: &Url) -> Url {
     document
         .descendants(document.root())
@@ -224,25 +467,21 @@ fn base_url(document: &Document, page: &Url) -> Url {
 
 /// Fetches stylesheets concurrently. Returns the text of those that arrived
 /// in time with a success status and a CSS (or unstated) media type.
-async fn fetch_stylesheets(
-    client: &Arc<Client>,
-    wanted: Vec<(NodeId, Url)>,
-    deadline: Duration,
-) -> HashMap<NodeId, String> {
+async fn fetch_stylesheets(client: &Arc<Client>, wanted: Vec<Url>, deadline: Duration) -> HashMap<Url, String> {
     let mut fetches = tokio::task::JoinSet::new();
-    for (element, url) in wanted {
+    for url in wanted {
         let client = Arc::clone(client);
         fetches.spawn(async move {
             let response = client.fetch(&url, ResourceKind::Stylesheet).await.ok()?;
             let is_css = response.media_type().is_none_or(|media_type| media_type == "text/css");
-            (response.is_success() && is_css).then(|| (element, String::from_utf8_lossy(&response.body).into_owned()))
+            (response.is_success() && is_css).then(|| (url, String::from_utf8_lossy(&response.body).into_owned()))
         });
     }
     let mut external = HashMap::new();
     let collect = async {
         while let Some(finished) = fetches.join_next().await {
-            if let Ok(Some((element, css))) = finished {
-                external.insert(element, css);
+            if let Ok(Some((url, css))) = finished {
+                external.insert(url, css);
             }
         }
     };
@@ -260,4 +499,33 @@ async fn fetch_stylesheets(
 pub fn block_on<F: std::future::Future>(future: F) -> std::io::Result<F::Output> {
     let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
     Ok(runtime.block_on(future))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn addresses_may_omit_the_scheme_but_only_web_pages_load() {
+        assert_eq!(
+            page_address("https://example.com/a?b#c").unwrap().as_str(),
+            "https://example.com/a?b#c"
+        );
+        assert_eq!(
+            page_address("example.com/docs").unwrap().as_str(),
+            "https://example.com/docs"
+        );
+        assert_eq!(
+            page_address("http://127.0.0.1:8080").unwrap().as_str(),
+            "http://127.0.0.1:8080/"
+        );
+        assert!(page_address("file:///etc/passwd")
+            .unwrap_err()
+            .contains("only http and https"));
+        assert!(page_address("javascript:alert(1)")
+            .unwrap_err()
+            .contains("only http and https"));
+        assert!(page_address("").unwrap_err().contains("is not a URL"));
+        assert!(page_address("http://").unwrap_err().contains("is not a URL"));
+    }
 }

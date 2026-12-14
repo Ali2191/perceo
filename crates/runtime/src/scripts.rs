@@ -228,6 +228,16 @@ fn collect(document: &Document, base: &Url) -> Vec<Script> {
         .collect()
 }
 
+/// True if `document` has a script that a browser would run (data blocks
+/// and `nomodule` fallbacks do not count).
+pub fn has_scripts(document: &Document) -> bool {
+    document
+        .descendants(document.root())
+        .filter(|id| document.tag(*id) == Some("script") && document.namespace(*id) == Some(Namespace::Html))
+        .filter(|id| !in_template(document, *id))
+        .any(|id| script_kind(document, id).is_some())
+}
+
 /// The text of a script or module.
 async fn fetch_source(client: Arc<Client>, url: Url) -> Result<String, String> {
     match client.fetch(&url, ResourceKind::Script).await {
@@ -288,6 +298,23 @@ pub async fn run(
     base: &Url,
     options: &ScriptOptions,
 ) -> Result<(Document, ScriptReport), ScriptError> {
+    Ok(start(client, document, url, base, options).await?.finish())
+}
+
+/// Runs the scripts of `document` until the page is ready, and keeps the
+/// page alive: an agent can then fire events at it ([`LivePage::dispatch`])
+/// and let it run again ([`LivePage::settle`]).
+///
+/// # Errors
+///
+/// Fails only if the JavaScript engine cannot start.
+pub async fn start(
+    client: &Arc<Client>,
+    document: Document,
+    url: &Url,
+    base: &Url,
+    options: &ScriptOptions,
+) -> Result<LivePage, ScriptError> {
     perceo_js::initialize();
     let started = Instant::now();
     let scripts = collect(&document, base);
@@ -320,32 +347,107 @@ pub async fn run(
     let watchdog = Watchdog::start(driver.page.interrupter(), options.budget);
     driver.run_document_scripts(scripts).await;
     let settled = driver.event_loop().await;
-    let interrupted = watchdog.finish();
-    let settled = match settled {
-        Err(pending) if interrupted => Err(format!(
-            "a script was stopped after running {:?}; {pending}",
-            options.budget
-        )),
+    let settled = watched(settled, watchdog.finish(), options.budget);
+    Ok(LivePage {
+        driver,
+        active: started.elapsed(),
+        settled,
+    })
+}
+
+/// Says that the watchdog stopped a script, when it did.
+fn watched(settled: Result<(), String>, interrupted: bool, budget: Duration) -> Result<(), String> {
+    match settled {
+        Err(pending) if interrupted => Err(format!("a script was stopped after running {budget:?}; {pending}")),
         other => other,
-    };
-    let mut report = driver.report;
-    report.settled = settled.is_ok();
-    report.pending = settled.err();
-    report.virtual_ms = driver.page.clock_ms();
-    report.mutations = driver.page.mutations();
-    report.errors = driver.page.errors().into_iter().take(MAX_REPORTED_ERRORS).collect();
-    report.console = driver
-        .page
-        .console()
-        .into_iter()
-        .filter(|message| matches!(message.level, "error" | "warn"))
-        .take(MAX_REPORTED_ERRORS)
-        .map(|message| format!("{}: {}", message.level, message.text))
-        .collect();
-    report.elapsed_ms = started.elapsed().as_secs_f64() * 1000.0;
-    // Requests still in flight are dropped with the set.
-    drop(driver.in_flight);
-    Ok((driver.page.into_document(), report))
+    }
+}
+
+/// A page whose scripts have run, kept alive for more events. Not `Send`:
+/// it stays on the thread that created it.
+pub struct LivePage {
+    driver: Driver,
+    /// Wall time spent running the page so far (loading and every settle).
+    active: Duration,
+    /// How the last run ended: ready, or what was pending when a limit hit.
+    settled: Result<(), String>,
+}
+
+impl std::fmt::Debug for LivePage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("LivePage")
+            .field("url", &self.driver.document_url.as_str())
+            .field("settled", &self.settled)
+            .finish_non_exhaustive()
+    }
+}
+
+impl LivePage {
+    /// What the scripts have done so far.
+    pub fn report(&self) -> ScriptReport {
+        let page = &self.driver.page;
+        let mut report = self.driver.report.clone();
+        report.settled = self.settled.is_ok();
+        report.pending = self.settled.clone().err();
+        report.virtual_ms = page.clock_ms();
+        report.mutations = page.mutations();
+        report.errors = page.errors().into_iter().take(MAX_REPORTED_ERRORS).collect();
+        report.console = page
+            .console()
+            .into_iter()
+            .filter(|message| matches!(message.level, "error" | "warn"))
+            .take(MAX_REPORTED_ERRORS)
+            .map(|message| format!("{}: {}", message.level, message.text))
+            .collect();
+        report.elapsed_ms = self.active.as_secs_f64() * 1000.0;
+        report
+    }
+
+    /// The document as scripts have left it so far.
+    pub fn document(&self) -> std::cell::Ref<'_, Document> {
+        self.driver.page.document()
+    }
+
+    /// Dispatches an event at `target` and runs the microtasks after it.
+    /// Returns false if a listener cancelled it (`preventDefault`).
+    pub fn dispatch(&mut self, target: NodeId, kind: &str, bubbles: bool, cancelable: bool) -> bool {
+        self.driver
+            .page
+            .fire_event(EventTarget::Node(target), kind, bubbles, cancelable)
+    }
+
+    /// Changes the document from the host (see [`Page::edit_document`]).
+    pub fn edit_document<R>(&mut self, edit: impl FnOnce(&mut Document) -> R) -> R {
+        self.driver.page.edit_document(edit)
+    }
+
+    /// The address a script asked to navigate to since the last call, if any.
+    pub fn take_navigation_request(&mut self) -> Option<String> {
+        self.driver.page.take_navigation_request()
+    }
+
+    /// Runs the page until it is ready again, with a fresh budget, after
+    /// the host fired events at it. Returns what was pending if a limit
+    /// ended the wait.
+    pub async fn settle(&mut self) -> Result<(), String> {
+        let started = Instant::now();
+        let budget = self.driver.options.budget;
+        self.driver.deadline = started + budget;
+        let watchdog = Watchdog::start(self.driver.page.interrupter(), budget);
+        let settled = self.driver.event_loop().await;
+        self.settled = watched(settled, watchdog.finish(), budget);
+        self.active += started.elapsed();
+        self.settled.clone()
+    }
+
+    /// Ends the page and returns its document and what its scripts did.
+    pub fn finish(self) -> (Document, ScriptReport) {
+        let report = self.report();
+        let Self { driver, .. } = self;
+        // Requests still in flight are dropped with the set.
+        drop(driver.in_flight);
+        (driver.page.into_document(), report)
+    }
 }
 
 /// A thread that stops the page's JavaScript if the script phase outlives

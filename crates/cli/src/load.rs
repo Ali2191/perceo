@@ -33,20 +33,10 @@ pub(crate) struct Loaded {
 
 /// Accepts `example.com/path` for `https://example.com/path`.
 pub(crate) fn parse_url(given: &str) -> Result<Url, String> {
-    let url = match Url::parse(given) {
-        Ok(url) => url,
-        Err(_) if !given.contains("://") => {
-            Url::parse(&format!("https://{given}")).map_err(|err| format!("{given:?} is not a URL: {err}"))?
-        }
-        Err(err) => return Err(format!("{given:?} is not a URL: {err}")),
-    };
-    match url.scheme() {
-        "http" | "https" => Ok(url),
-        other => Err(format!("only http and https pages can be loaded, not {other}:")),
-    }
+    perceo_runtime::page_address(given)
 }
 
-fn client_config(args: &LoadArgs) -> Result<ClientConfig, String> {
+pub(crate) fn client_config(args: &LoadArgs) -> Result<ClientConfig, String> {
     let mut config = ClientConfig {
         allow_private_network: args.allow_private_network,
         ..ClientConfig::default()
@@ -223,33 +213,4 @@ fn request_report(record: &RequestRecord) -> Value {
         }
     }
     entry
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn urls_may_omit_the_scheme_but_only_web_pages_load() {
-        assert_eq!(
-            parse_url("https://example.com/a?b#c").unwrap().as_str(),
-            "https://example.com/a?b#c"
-        );
-        assert_eq!(
-            parse_url("example.com/docs").unwrap().as_str(),
-            "https://example.com/docs"
-        );
-        assert_eq!(
-            parse_url("http://127.0.0.1:8080").unwrap().as_str(),
-            "http://127.0.0.1:8080/"
-        );
-        assert!(parse_url("file:///etc/passwd")
-            .unwrap_err()
-            .contains("only http and https"));
-        assert!(parse_url("javascript:alert(1)")
-            .unwrap_err()
-            .contains("only http and https"));
-        assert!(parse_url("").unwrap_err().contains("is not a URL"));
-        assert!(parse_url("http://").unwrap_err().contains("is not a URL"));
-    }
 }

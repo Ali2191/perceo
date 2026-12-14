@@ -448,6 +448,12 @@ impl Client {
         lock(&self.records).clone()
     }
 
+    /// Takes the records kept so far, leaving none: a client that lives for
+    /// many pages (a server's) keeps its memory bounded this way.
+    pub fn take_records(&self) -> Vec<RequestRecord> {
+        std::mem::take(&mut *lock(&self.records))
+    }
+
     /// Number of cookies in the jar.
     pub fn cookie_count(&self) -> usize {
         lock(&self.cookies).len()

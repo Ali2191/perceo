@@ -19,6 +19,7 @@ perceo-js = { workspace = true }
 perceo-net = { workspace = true }
 thiserror = { workspace = true }
 tokio = { workspace = true }
+url = { workspace = true }
 
 [dev-dependencies]
 perceo-snapshot = { workspace = true }
