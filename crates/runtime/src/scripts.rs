@@ -315,8 +315,19 @@ pub async fn run(
         inline_modules: 0,
         report: ScriptReport::default(),
     };
+    // A script in an endless loop never yields to this thread's timers, so
+    // a watchdog thread stops it when the budget runs out.
+    let watchdog = Watchdog::start(driver.page.interrupter(), options.budget);
     driver.run_document_scripts(scripts).await;
     let settled = driver.event_loop().await;
+    let interrupted = watchdog.finish();
+    let settled = match settled {
+        Err(pending) if interrupted => Err(format!(
+            "a script was stopped after running {:?}; {pending}",
+            options.budget
+        )),
+        other => other,
+    };
     let mut report = driver.report;
     report.settled = settled.is_ok();
     report.pending = settled.err();
@@ -335,6 +346,30 @@ pub async fn run(
     // Requests still in flight are dropped with the set.
     drop(driver.in_flight);
     Ok((driver.page.into_document(), report))
+}
+
+/// A thread that stops the page's JavaScript if the script phase outlives
+/// its budget.
+struct Watchdog {
+    finished: std::sync::mpsc::Sender<()>,
+    thread: std::thread::JoinHandle<bool>,
+}
+
+impl Watchdog {
+    fn start(interrupter: perceo_js::Interrupter, budget: Duration) -> Self {
+        let (finished, wait) = std::sync::mpsc::channel::<()>();
+        let thread = std::thread::spawn(move || match wait.recv_timeout(budget) {
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => interrupter.interrupt(),
+            Ok(()) | Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => false,
+        });
+        Self { finished, thread }
+    }
+
+    /// Ends the watch; true if the watchdog had to stop a script.
+    fn finish(self) -> bool {
+        let _ = self.finished.send(());
+        self.thread.join().unwrap_or(false)
+    }
 }
 
 struct Driver {
@@ -522,6 +557,14 @@ impl Driver {
                     .filter_map(|element| script_of(&document, *element, &base))
                     .collect()
             };
+            // Fetch every inserted classic script at once (as a browser does),
+            // then run each in the order it was inserted.
+            let urls: Vec<Url> = scripts
+                .iter()
+                .filter(|script| script.kind == Kind::Classic)
+                .filter_map(|script| script.src.clone())
+                .collect();
+            let mut sources = self.fetch_sources(&urls).await.into_iter();
             for script in scripts {
                 if Instant::now() >= self.deadline {
                     return;
@@ -530,11 +573,7 @@ impl Driver {
                     Kind::Module => self.run_module_script(&script).await,
                     Kind::Classic => {
                         let source = match &script.src {
-                            Some(src) => self
-                                .fetch_sources(std::slice::from_ref(src))
-                                .await
-                                .pop()
-                                .unwrap_or_else(|| Err(String::from("not fetched"))),
+                            Some(_) => sources.next().unwrap_or_else(|| Err(String::from("not fetched"))),
                             None => Ok(script.text.clone()),
                         };
                         let ok = source.is_ok();

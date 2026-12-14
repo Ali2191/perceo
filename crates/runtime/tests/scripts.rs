@@ -270,3 +270,26 @@ fn a_request_that_never_answers_does_not_hold_the_page_and_polling_ends() {
     })
     .unwrap();
 }
+
+#[test]
+fn a_script_that_never_returns_is_stopped_at_the_budget() {
+    const PAGE: &str =
+        r#"<body><p>server text</p><script>for (;;) {}</script><script>document.body.append('after');</script>"#;
+    block_on(async {
+        let (port, _) = serve(vec![("/", 200, "text/html", PAGE.to_owned())]).await;
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        let mut options = with_javascript();
+        if let Some(scripts) = options.javascript.as_mut() {
+            scripts.budget = Duration::from_secs(1);
+        }
+        let page = load(&client(), &url, &options).await.unwrap();
+        let report = page.scripts.clone().unwrap();
+        assert!(text(&page).contains("server text"));
+        assert!(
+            !report.settled && report.pending.as_deref().unwrap_or("").contains("stopped"),
+            "{report:?}"
+        );
+        assert!(report.elapsed_ms < 3_000.0, "{report:?}");
+    })
+    .unwrap();
+}

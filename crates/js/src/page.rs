@@ -55,6 +55,27 @@ pub struct NextTimer {
     pub fired: u32,
 }
 
+/// Stops a page's running JavaScript from any thread: a script in an
+/// endless loop never returns to the host, so only another thread can end
+/// it. The script (and the microtasks after it) ends with an uncatchable
+/// termination; the page stays usable afterwards.
+#[derive(Clone)]
+pub struct Interrupter(v8::IsolateHandle);
+
+impl Interrupter {
+    /// Stops whatever JavaScript the page is running now. Returns false if
+    /// the page is gone.
+    pub fn interrupt(&self) -> bool {
+        self.0.terminate_execution()
+    }
+}
+
+impl std::fmt::Debug for Interrupter {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Interrupter")
+    }
+}
+
 /// A page and its JavaScript context. Not `Send`: it stays on the thread
 /// that created it.
 pub struct Page {
@@ -332,6 +353,11 @@ impl Page {
     /// How many requests and imports the page is waiting on.
     pub fn pending_requests(&self) -> usize {
         self.realm.waiters.borrow().len() + self.realm.import_waiters.borrow().len()
+    }
+
+    /// A handle another thread can use to stop this page's JavaScript.
+    pub fn interrupter(&self) -> Interrupter {
+        Interrupter(self.session.isolate.thread_safe_handle())
     }
 
     /// Runs the microtasks that are queued (promise reactions, `queueMicrotask`).

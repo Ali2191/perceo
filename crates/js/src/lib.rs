@@ -35,7 +35,7 @@ mod snapshot;
 
 pub use engine::{initialize, initialize_for_tests, pointer_compression, v8_version};
 pub use error::JsError;
-pub use page::{EventTarget, NextTimer, Page, PageOptions};
+pub use page::{EventTarget, Interrupter, NextTimer, Page, PageOptions};
 pub use pool::SessionPool;
 pub use realm::{ConsoleMessage, HostRequest, HostResponse, ImportRequest, ReadyState, TimerKind};
 pub use session::{ContextId, HeapStats, Session};

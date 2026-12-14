@@ -223,6 +223,23 @@ fn errors_are_reported_and_do_not_stop_the_page() {
 }
 
 #[test]
+fn an_endless_script_can_be_stopped_from_another_thread() {
+    let mut page = page("<body>");
+    let interrupter = page.interrupter();
+    let watchdog = std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        interrupter.interrupt()
+    });
+    let started = std::time::Instant::now();
+    let error = page
+        .run_script("for (;;) {}", "loop.js", None)
+        .expect_err("it was stopped");
+    assert!(watchdog.join().unwrap());
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "{error}");
+    assert_eq!(eval(&mut page, "return 'still usable'"), "still usable");
+}
+
+#[test]
 fn location_reflects_the_url() {
     let mut page = page("<body>");
     assert_eq!(
