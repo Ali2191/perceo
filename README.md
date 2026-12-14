@@ -7,12 +7,13 @@ is designed from the cost of an agent task backwards: what the model has to
 read, what has to be downloaded, how long the agent waits, and how many
 sessions fit in a gigabyte.
 
-**Status: early.** It loads real pages **statically**: it fetches a page,
-parses it, works out which text a human would see, and prints a compact map of
-the page for a model. It does **not run page JavaScript yet**, so a page that
-builds its content with scripts loads as whatever its server sent. The V8
-embedding exists but is not connected to pages. See
-[what works](#what-works-and-what-does-not).
+**Status: early.** It loads real pages: it fetches a page, parses it, works
+out which text a human would see, and prints a compact map of the page for a
+model. With `--javascript` it also **runs the page's scripts** first (classic
+scripts, ES modules, `fetch`, timers on a virtual clock), so pages that build
+their content in the browser can be read; without it, a page loads as its
+server sent it. JavaScript is off by default while its compatibility is
+measured. See [what works](#what-works-and-what-does-not).
 
 ## Goals
 
@@ -73,18 +74,20 @@ when JavaScript is connected. Details and caveats:
 
 | Area | State |
 |------|-------|
-| `perceo snapshot <url> --level 0\|1\|2` | **Works** for pages that do not need JavaScript. Level 0: regions; level 1: interactive elements with stable references; level 2: readable text. `--budget`, `--hidden`, `--region`, `--json`, `--proxy` |
-| Networking (`crates/net`) | **Works**, tested. hyper 1.x, HTTP/1.1 and HTTP/2, rustls with aws-lc-rs, gzip/deflate/br/zstd, redirects, a basic cookie jar, cached DNS, pooled connections, HTTP proxy, byte counting at the socket. Images, fonts, media and known trackers are never fetched; private addresses are refused. No HTTP cache, no single-flight, no HTTP/3, `GET` only |
+| `perceo snapshot <url> --level 0\|1\|2` | **Works**; with `--javascript` also for many pages that build their content with scripts (see below). Level 0: regions; level 1: interactive elements with stable references; level 2: readable text. `--budget`, `--hidden`, `--region`, `--json`, `--proxy` |
+| Networking (`crates/net`) | **Works**, tested. hyper 1.x, HTTP/1.1 and HTTP/2, rustls with aws-lc-rs, gzip/deflate/br/zstd, redirects, a basic cookie jar, cached DNS, pooled connections, HTTP proxy, byte counting at the socket. Images, fonts, media and known trackers are never fetched; private addresses are refused. No HTTP cache, no single-flight, no HTTP/3. Page loads use `GET`; page scripts may send any method |
 | HTML parsing (`crates/html`) | **Works**, tested. html5ever into the arena, encoding sniffing, a depth cap and a work budget against hostile markup. Parsed whole, not streamed |
-| Arena DOM (`crates/dom`) | **Works**, tested. 32-byte nodes, `u32` ids, interned names, namespaces. Mutation only as far as a parser needs it; no mutation records |
+| Arena DOM (`crates/dom`) | **Works**, tested. 32-byte nodes, `u32` ids, interned names, namespaces. Scripts' writes: attributes, text, inserting and moving nodes, fragments, clones, `innerHTML` (html5ever's fragment parser). No mutation records |
 | Selectors and visibility (`crates/css`) | **Works**, tested. Servo's `selectors` and `cssparser`; a small cascade over the properties that hide text, from `<style>`, `style` attributes and fetched stylesheets. **No layout**: it recognises the hiding idioms and stays silent where it would need geometry. Stylo and Taffy replace it later, behind the same trait |
-| Action Map snapshots (`crates/snapshot`) | **Works**, tested: levels 0 to 2, token budget, hidden text reported by reason. Find, schema extraction and per-step diffs are designed, not built |
+| Action Map snapshots (`crates/snapshot`) | **Works**, tested: levels 0 to 2, token budget, hidden text reported by reason; `perceo find` (only what matches a question) and `perceo extract` (a JSON schema filled from text and attributes). Per-step diffs are designed, not built |
 | Trust layer | **Works for the static case**: 20 of 20 hidden-injection fixtures kept out of every level and reported. See the limits above (no layout) |
-| V8 embedding (`crates/js`): start-up snapshot, one isolate per session, one context per frame, warm pool, script evaluation | **Works**, tested, and **not connected to pages**. No DOM bindings, no modules, no event loop, no timers |
+| V8 embedding (`crates/js`): start-up snapshot, one isolate per session, one context per frame, warm pool | **Works**, tested |
+| Page JavaScript (`--javascript`): DOM bindings generated from the WebIDL, classic scripts, ES modules and `import()`, `fetch` and `XMLHttpRequest` (any method; the headers scripts may not set are dropped), events, timers, storage in memory, history | **Works**, tested, off by default. Partial: no layout (every box is empty), MutationObserver delivers no records, Web Workers and WebSockets do not run, no Shadow DOM rendering, no import maps, no IndexedDB. Some frameworks fail to hydrate and replace their server HTML with an error state; in a one-pass sweep of the 98 real-world pages, about 10 read much better with scripts and about 8 much worse |
+| Event loop, ready detector, virtual time (`crates/runtime`) | **Works**: the clock jumps over idle timers; ready when nothing the page waits for is in flight and timers have gone quiet; 8 s wall budget with a watchdog for scripts that never return. Not built: freezing the clock between agent actions, real-time mode |
 | `perceo eval <script>` | **Works** |
 | Benchmark harness: Obscura's suite on macOS, cost, tokens and safety tracks | **Works.** Baseline recorded for Obscura v0.2.6 and Chrome 157; our engine measured in the cost, tokens and safety tracks |
-| Page JavaScript, the event loop, the ready detector, virtual time (`crates/runtime`) | Designed. Only the static page load is built |
-| Layout (`crates/layout`), WebIDL binding generator (`crates/webidl-codegen`) | Not started. Empty crates |
+| WebIDL binding generator (`crates/webidl-codegen`) | **Works**, tested: weedle2 over ten vendored IDL files, a manifest of what is implemented, reflected attributes with no hand-written code, no `unsafe` in its output |
+| Layout (`crates/layout`) | Not started. Empty crate |
 | MCP, CDP, WebDriver BiDi | Not started |
 | Linux | CI builds and tests on Linux x86-64; nothing has been benchmarked there |
 
@@ -99,6 +102,7 @@ cargo test --workspace                       # all Rust tests (none needs the ne
 cargo run --release -p perceo-cli -- snapshot https://httpbin.org/forms/post            # regions and form fields
 cargo run --release -p perceo-cli -- snapshot https://en.wikipedia.org/wiki/Web_scraping --level 2 --budget 1500
 cargo run --release -p perceo-cli -- snapshot https://example.com --level 2 --hidden --json
+cargo run --release -p perceo-cli -- snapshot https://crates.io/crates/serde --level 2 --javascript   # a client-rendered page
 cargo run -p perceo-cli -- eval "[1,2,3].map(n => n * n).join(' ')"    # prints: 1 4 9
 cargo run --release -p perceo-js --example v8_spike -- timing          # isolate, context and snapshot costs
 ```
@@ -129,9 +133,10 @@ crates/
   html/             html5ever into the arena, encoding sniffing (built)
   css/              selectors and the visibility analysis (built; no layout)
   snapshot/         Action Map levels 0 to 2 (built)
-  runtime/          static page load (built); event loop and the rest are design
-  js/               V8 embedding (built, not connected to pages)
-  layout/ webidl-codegen/    empty, documented
+  runtime/          page load, script loading, event loop, ready detector (built)
+  js/               V8 embedding, pages with generated DOM bindings, the prelude (built)
+  webidl-codegen/   WebIDL to V8 bindings generator, vendored IDL (built)
+  layout/           empty, documented
   cli/              the perceo binary
 bench/
   harness/          runs Obscura's suite on this host; shared helpers

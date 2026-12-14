@@ -18,6 +18,14 @@ snapshots at levels 0 to 2 (`crates/snapshot`) and the static page load
 (`crates/runtime`) are built. The V8 embedding (`crates/js`) is built but not
 connected to pages: **no page JavaScript runs yet**. Everything else is design.
 
+As of session 4 (December 2026) **pages can run their JavaScript**
+(`--javascript`, off by default): DOM bindings generated from the WebIDL
+(section 8), classic scripts, ES modules and `import()`, `fetch` and
+`XMLHttpRequest` through the engine's own client, timers on a virtual clock,
+and a ready detector (section 7) are **built**. Layout, style computed for
+scripts, Fast API calls, the snapshot of the binding templates, pausing the
+clock between agent actions, and the protocol servers are still design.
+
 ## 1. What we optimise, in order
 
 The browser's user is a model, and a model's work is billed in this order
@@ -145,10 +153,21 @@ the whole page. Nothing is reference counted and no node is freed on its own;
 detached nodes stay in the arena until the page ends (acceptable for pages that
 live seconds to minutes; compaction for long-lived pages is in section 15).
 
-**Wrappers are lazy** (**design**). A node gets a JavaScript object only when a
-script first asks for it. The wrapper holds the node's `u32` id and the arena's
-generation, not a pointer, so a stale wrapper from a previous navigation fails
-a generation check instead of touching freed memory.
+**Wrappers are lazy** (**built**, `crates/js/src/realm.rs`). A node gets a
+JavaScript object only when a script first asks for it, and keeps the same one
+(`a === a`, and properties a script puts on a node stay). The wrapper holds the
+node's `u32` id in an internal field, not a pointer. A wrapper is held strongly
+until the page ends: the arena frees nothing before then either, and isolates
+shared between threads have no weak handles (section 14, item 2). A page owns
+its document, its context and its isolate, so a wrapper cannot outlive the
+arena it points into, and no generation check is needed.
+
+**How a callback finds its page** (**built**). A page's JavaScript runs only
+while the host has entered the page, one page per thread at a time; entering
+sets a thread-local "current realm", restored on exit. Callbacks read it.
+(V8 context slots and embedder data would be the usual place, but the `v8`
+crate keeps both through a weak handle, which shared isolates do not support:
+every page test panicked on it.)
 
 ## 5. Memory budget: 15 MB for a cold page
 
@@ -280,7 +299,20 @@ connection (the check is on the address actually dialled, so DNS rebinding does
 not pass). Through a proxy the proxy resolves names, so only literal addresses
 can be checked.
 
-## 7. Readiness and virtual time (**design**)
+## 7. Readiness and virtual time (**built** in part, `crates/runtime/src/scripts.rs`)
+
+*Built in session 4:* the event loop, the virtual clock with warp, and the
+ready detector, with these rules: a page is ready when no script or module is
+loading, no request younger than 2 s (real time) is in flight, no
+`setTimeout` is due within 5 s of virtual time of now *and* of the last change
+to the document, and intervals and animation frames have run 1 s of virtual
+time without changing the document. A request open longer than 2 s is treated
+as a long-poll, stream or beacon: its answer is still delivered if it arrives.
+Limits: 8 s of wall time (a watchdog thread terminates a script that never
+returns), 10 s of virtual time, 2,000 timer callbacks; the report says what was
+still pending. *Not built:* freezing the clock between agent actions,
+real-time mode, the per-counter "why not ready" breakdown beyond the pending
+counts. The text below is the design.
 
 "Wait 3 seconds" is the most expensive line in an agent's script. Obscura's
 default settle is adaptive with a 5 s cap; headless Chrome is given a virtual
@@ -327,7 +359,25 @@ it is needed on the real-world corpus.
 about 5 s median for both Obscura and Chrome from this network, in
 RESULTS.md). The target is 2.5 s median cold and 1.0 s warm.
 
-## 8. WebIDL bindings (**design**)
+## 8. WebIDL bindings (**built** in part, `crates/webidl-codegen`, `crates/js/src/bindings`)
+
+*Built in session 4:* the generator reads the vendored WebIDL (ten files from
+w3c/webref at a pinned commit, now including SVG 2) and the manifest
+(`crates/js/src/bindings/manifest.txt`), and writes one V8 callback per exposed
+member; reflected attributes need no hand-written code. About 70 interfaces
+are exposed with real members (Node, Element, Document, events, lists,
+Location, Window's timers, console, CSSStyleDeclaration, the HTML and SVG
+element interfaces), plus every other HTML and SVG element interface with its
+reflected attributes. APIs that are simpler and safer in JavaScript (URL,
+TextEncoder, fetch, XMLHttpRequest, storage, history, observers, TreeWalker,
+Range) are written in an engine prelude (`crates/js/src/prelude.js`) over a
+handful of native primitives that the prelude removes from the global object
+before any page script runs. What is partial is said in the prelude where it is
+defined (for example: MutationObserver delivers no records; IntersectionObserver
+reports every target visible once; there is no layout, so every box is empty).
+*Not built:* Fast API calls, instantiating the templates into the startup
+snapshot (each page builds them), Web Platform Tests. The text below is the
+design.
 
 The DOM API surface is thousands of methods. Writing them by hand is where
 engines lose correctness, and writing `unsafe` V8 callbacks by hand is where
@@ -362,7 +412,9 @@ specs/*.webidl ──weedle──▶ IR ──▶ generated Rust (crates/js/src/
   takes 0.94 ms (**measured**), and interfaces installed lazily would cost
   nothing until used.
 - **All `unsafe` binding code is generated.** It is produced by one generator,
-  reviewed once, and fuzzed as a whole.
+  reviewed once, and fuzzed as a whole. (*As built, the generated code has no
+  `unsafe` at all; four hand-written blocks exist elsewhere, see section 14,
+  item 13.*)
 
 Conformance is tracked with Web Platform Tests, using the same tiers as
 Obscura's suite so that the numbers are comparable.
@@ -609,16 +661,19 @@ agent's sake, the **text** on them.
 | Boundary | Threat | Defence | Status |
 |----------|--------|---------|--------|
 | Page → other sessions | read another agent's data | isolate per session; isolates never reused; cache partitioning | isolate rule **built** |
-| Page → engine memory | exploit a binding | generated bindings; receiver and generation checks; fuzzing; V8 sandbox where prebuilt libraries have it | design |
+| Page → engine memory | exploit a binding | generated bindings with no `unsafe`; V8's receiver checks on every member; fuzzing; V8 sandbox where prebuilt libraries have it | generated bindings and receiver checks **built**; fuzzing design |
+| Page → network, through scripts | requests the agent did not intend | every script, module and `fetch` goes through the client's resource policy (trackers blocked, private addresses refused); headers a script may not set (`Host`, `Cookie`, `Origin`, `Sec-*`, `Proxy-*`, ...) are dropped; request bodies capped at 4 MiB | **built** |
 | Page → host | exploit V8 or us | sandboxed process per shard group: seccomp-bpf + Landlock on Linux, no filesystem beyond the cache directory, no new processes | design |
 | Page → internal network | SSRF | private ranges refused after DNS, on every hop | **built** |
-| Page → resources | CPU or memory exhaustion | per-isolate heap limit, termination watchdog, wall-clock caps, response size caps | caps on bodies, redirects, parse work, tree depth and CSS size **built**; the JavaScript limits are design |
+| Page → resources | CPU or memory exhaustion | per-isolate heap limit, termination watchdog, wall-clock caps, response size caps | caps on bodies, redirects, parse work, tree depth and CSS size **built**; script wall-clock budget, termination watchdog, virtual-time and timer-run limits **built**; per-isolate heap limit design |
 | Page text → model | prompt injection | trust layer; page text marked as data | **built** for static pages without layout; measured |
 | Engine → sites | being a bad citizen | honest identity via Web Bot Auth request signing; `robots.txt` available per session | design |
 
-Unsafe code: there is one `unsafe` block in the product crates
-(`try_into_shared` in `crates/js`, with its safety argument next to it) and FFI
-calls in the benchmark helpers. Session 2 added none. The workspace denies `unsafe_op_in_unsafe_fn` and
+Unsafe code: the product crates have five `unsafe` blocks, all in `crates/js`,
+each with its safety argument next to it: `try_into_shared`, and the four
+`v8::callback_scope!` blocks session 4 added for V8 callbacks that come
+without a scope (section 14, item 13). The generated bindings have none.
+FFI calls are in the benchmark helpers. The workspace denies `unsafe_op_in_unsafe_fn` and
 undocumented `unsafe` blocks.
 
 Not a goal: stealth. The engine does not impersonate a browser's TLS
@@ -714,7 +769,52 @@ sharpen it in six places.
     as section 13 says. Sites that answer only mainstream browsers refuse it;
     RESULTS.md counts how many of the real-world pages did.
 
+### Found in session 4
+
+13. **Four `unsafe` blocks outside generated code.** V8 calls four callbacks
+    without giving them a scope: resolving a module's import, filling
+    `import.meta`, a promise rejected with no handler, and an exception thrown
+    in a microtask. Turning their arguments into Rust strings, or returning a
+    module handle, needs a scope, and the `v8` crate's only way to make one
+    there is `v8::callback_scope!`, which is `unsafe`. All four are in
+    `crates/js/src/modules.rs`, each with a SAFETY note: V8 calls them
+    synchronously on the thread that holds the isolate's lock, inside the
+    context, which is the case the macro exists for. The alternative (no
+    modules, errors printed to standard output) is worse.
+
+14. **Wrapper lifetime, decided: option (a).** Wrappers are held strongly
+    for the life of the page (section 4). The memory it costs is bounded by
+    the nodes scripts touch; the measurement of bytes per wrapper is still to
+    do (section 15).
+
+15. **The WebIDL describes Trusted Types, which pages never meet here.** The
+    current HTML IDL types `script.src`, `innerHTML` and others as unions
+    such as `(TrustedScriptURL or USVString)` and drops `[Reflect]` from
+    `script.src`. A generator that took the IDL literally exposed no `src` on
+    scripts, so no dynamically inserted script ever loaded. Those members
+    are implemented by hand (a trusted value is its text).
+
+16. **Script loaders wait for events the engine must fire.** Vite's preload
+    helper waits for the `load` event of the stylesheet links it inserts;
+    webpack waits for `load` on the scripts it inserts. The runtime fires
+    `load` at inserted stylesheet and preload links (the stylesheet itself is
+    fetched later, for the visibility analysis of the final document) and at
+    inserted scripts after they run.
+
+17. **Running a page's scripts can make it read worse than its server HTML.**
+    A framework whose hydration throws on an API this engine lacks may
+    replace good server-rendered text with an error page. In the session 4
+    robustness sweep of the 98 pages (one pass, not a benchmark) about ten
+    pages read much better with scripts and about eight much worse. Which
+    one an agent should get by default is open (section 15).
+
 ## 15. Open questions
+
+- Whether `--javascript` should be the default, and whether to fall back to
+  the server's HTML when scripts leave a page with far less readable text
+  and uncaught errors (a rule to decide before looking at benchmark results).
+- Bytes per wrapper and template set-up time per page (each page builds its
+  binding templates; the snapshot would remove that).
 
 - Level 1 on link-heavy pages is large: every link is a line. Denser link
   lines, or links only on request, to be decided with measurements.
