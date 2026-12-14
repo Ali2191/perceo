@@ -158,7 +158,6 @@ def chrome_command(url: str, proxy_port: int) -> list[str]:
     return [
         str(chrome_bin()),
         "--headless",
-        "--no-sandbox",
         "--disable-gpu",
         "--disable-dev-shm-usage",
         "--virtual-time-budget=4000",

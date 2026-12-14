@@ -187,7 +187,6 @@ def chrome_reference(url: str) -> Optional[str]:
     command = [
         str(chrome_bin()),
         "--headless",
-        "--no-sandbox",
         "--disable-gpu",
         "--disable-background-networking",
         "--disable-component-update",

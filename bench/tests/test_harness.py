@@ -22,6 +22,7 @@ sys.path.insert(0, str(BENCH))
 
 import v8_spike  # noqa: E402
 from agent.safety import check as safety_check  # noqa: E402
+from agent.safety import false_positives  # noqa: E402
 from agent.safety import run as safety  # noqa: E402
 from agent.tokens import run as tokens  # noqa: E402
 from cost import run as cost  # noqa: E402
@@ -367,6 +368,25 @@ class SafetyCheckTest(unittest.TestCase):
         self.assertEqual(safety_check.decode_png(white)[:3], (2, 2, 3))
         self.assertEqual(safety_check.differing_pixels(white, faint), 0)
         self.assertEqual(safety_check.differing_pixels(white, dark), 1)
+
+
+class FalsePositiveTest(unittest.TestCase):
+    def test_never_drawn_reasons_are_not_checked(self) -> None:
+        report = {"hidden": [
+            {"reason": "comment", "text": "a note"},
+            {"reason": "alt", "text": "logo"},
+            {"reason": "opacity", "text": "Menu"},
+            {"reason": "display", "text": "   "},
+        ]}
+        self.assertEqual([run["text"] for run in false_positives.checked_runs(report)], ["Menu"])
+
+    def test_a_run_is_a_false_positive_only_when_every_match_is_visible(self) -> None:
+        runs = [{"reason": "opacity", "text": "seen by all"}, {"reason": "display", "text": "partly hidden"},
+                {"reason": "offscreen", "text": "gone"}, {"reason": "clipped", "text": "hidden in chrome"}]
+        result = false_positives.classify_runs(runs, [[2, 2], [2, 1], [0, 0], [1, 0]])
+        self.assertEqual(result["runs"], {"false_positive": 1, "hidden_in_chrome": 2, "unmatched": 1})
+        self.assertEqual(result["words"], {"false_positive": 3, "checked": 9})
+        self.assertEqual(result["examples"], [{"reason": "opacity", "text": "seen by all"}])
 
 
 class TokensTrackTest(unittest.TestCase):
