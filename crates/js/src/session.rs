@@ -35,7 +35,7 @@ pub struct Session {
     // Fields drop in this order: context handles, then the isolate, and only
     // then the registration that says a session is alive.
     contexts: Vec<Option<v8::Global<v8::Context>>>,
-    isolate: v8::SharedIsolate,
+    pub(crate) isolate: v8::SharedIsolate,
     _registration: Registration,
 }
 

@@ -22,15 +22,21 @@
 //! timers, the code cache or resource limits. Scripts run to completion on the
 //! calling thread.
 
+mod bindings;
 mod engine;
 mod error;
+mod modules;
+mod page;
 mod pool;
+mod realm;
 mod registry;
 mod session;
 mod snapshot;
 
 pub use engine::{initialize, initialize_for_tests, pointer_compression, v8_version};
 pub use error::JsError;
+pub use page::{EventTarget, NextTimer, Page, PageOptions};
 pub use pool::SessionPool;
+pub use realm::{ConsoleMessage, HostRequest, HostResponse, ImportRequest, ReadyState, TimerKind};
 pub use session::{ContextId, HeapStats, Session};
 pub use snapshot::Snapshot;

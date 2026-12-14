@@ -18,8 +18,16 @@ workspace = true
 pointer-compression = ["v8/v8_enable_pointer_compression"]
 
 [dependencies]
+perceo-css = { workspace = true }
+perceo-dom = { workspace = true }
+perceo-html = { workspace = true }
+getrandom = { workspace = true }
 thiserror = { workspace = true }
+url = { workspace = true }
 v8 = { workspace = true }
+
+[build-dependencies]
+perceo-webidl-codegen = { path = "../webidl-codegen" }
 
 [dev-dependencies]
 mimalloc = { workspace = true }

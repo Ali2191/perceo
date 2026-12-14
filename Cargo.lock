@@ -1516,11 +1516,17 @@ dependencies = [
 name = "perceo-js"
 version = "0.0.1"
 dependencies = [
+ "getrandom 0.4.3",
  "libc",
  "mimalloc",
+ "perceo-css",
+ "perceo-dom",
+ "perceo-html",
+ "perceo-webidl-codegen",
  "serde",
  "serde_json",
  "thiserror",
+ "url",
  "v8",
 ]
 

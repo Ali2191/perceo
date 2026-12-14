@@ -1,0 +1,335 @@
+//! A page's JavaScript against its document: the bindings, events, timers
+//! and the console, through the public `Page` API only.
+
+use perceo_js::{EventTarget, Page, PageOptions};
+use url::Url;
+
+fn page(html: &str) -> Page {
+    perceo_js::initialize_for_tests();
+    let parsed = perceo_html::parse_str(html).expect("the fixture parses");
+    let url = Url::parse("https://example.test/dir/page.html?q=1#top").expect("a valid URL");
+    let options = PageOptions {
+        user_agent: String::from("perceo-test"),
+        time_origin_ms: 1_700_000_000_000.0,
+    };
+    Page::new(parsed.document, url, options).expect("the page starts")
+}
+
+/// Runs `script` and returns `String(result)` through the console.
+fn eval(page: &mut Page, script: &str) -> String {
+    let before = page.console().len();
+    let wrapped = format!("console.log(String((() => {{ {script} }})()))");
+    if let Err(error) = page.run_script(&wrapped, "test.js", None) {
+        panic!("script failed: {error}\n{script}");
+    }
+    let console = page.console();
+    assert_eq!(console.len(), before + 1, "one line logged");
+    console[before].text.clone()
+}
+
+fn body_html(page: &Page) -> String {
+    let document = page.document();
+    let body = document
+        .descendants(document.root())
+        .find(|id| document.tag(*id) == Some("body"))
+        .expect("a body");
+    perceo_html::serialize_children(&document, body)
+}
+
+#[test]
+fn scripts_read_and_change_the_document() {
+    let mut page = page("<!doctype html><title>T</title><body><div id=app class='a b'><p>one</p><p>two</p></div>");
+    assert_eq!(eval(&mut page, "return document.title"), "T");
+    assert_eq!(eval(&mut page, "return document.querySelectorAll('p').length"), "2");
+    assert_eq!(
+        eval(
+            &mut page,
+            "return document.getElementById('app').firstElementChild.textContent"
+        ),
+        "one"
+    );
+    assert_eq!(
+        eval(&mut page, "return document.body.children[0].classList.contains('b')"),
+        "true"
+    );
+
+    page.run_script(
+        "const app = document.getElementById('app');
+         const h = document.createElement('h1');
+         h.textContent = 'Hello';
+         h.setAttribute('data-x', '1');
+         app.prepend(h);
+         app.lastElementChild.remove();
+         app.classList.add('c');
+         app.dataset.ready = 'yes';",
+        "change.js",
+        None,
+    )
+    .expect("the script runs");
+    assert_eq!(
+        body_html(&page),
+        r#"<div id="app" class="a b c" data-ready="yes"><h1 data-x="1">Hello</h1><p>one</p></div>"#
+    );
+    assert!(page.mutations() > 0);
+}
+
+#[test]
+fn wrappers_are_stable_and_keep_expando_properties() {
+    let mut page = page("<body><div id=x></div>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const a = document.getElementById('x'); a.custom = 7;
+             return a === document.querySelector('#x') && document.body.firstChild.custom === 7"
+        ),
+        "true"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "return document.body instanceof HTMLBodyElement && document.body instanceof Node"
+        ),
+        "true"
+    );
+}
+
+#[test]
+fn inner_html_parses_and_serializes() {
+    let mut page = page("<body><ul id=l></ul>");
+    page.run_script(
+        "document.getElementById('l').innerHTML = '<li>a</li><li class=x>b &amp; c</li>';",
+        "inner.js",
+        None,
+    )
+    .expect("the script runs");
+    assert_eq!(
+        body_html(&page),
+        r#"<ul id="l"><li>a</li><li class="x">b &amp; c</li></ul>"#
+    );
+    assert_eq!(
+        eval(&mut page, "return document.querySelector('.x').textContent"),
+        "b & c"
+    );
+    assert_eq!(
+        eval(&mut page, "return document.getElementById('l').outerHTML.length > 20"),
+        "true"
+    );
+}
+
+#[test]
+fn events_bubble_and_can_be_cancelled() {
+    let mut page = page("<body><div id=outer><button id=b>go</button></div>");
+    page.run_script(
+        "window.seen = [];
+         document.getElementById('outer').addEventListener('click', e => seen.push('outer:' + e.target.id));
+         document.getElementById('b').addEventListener('click', e => { seen.push('button'); e.preventDefault(); });
+         document.addEventListener('custom', e => seen.push('doc:' + e.detail));",
+        "listen.js",
+        None,
+    )
+    .expect("the script runs");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const ok = document.getElementById('b').dispatchEvent(new Event('click', { bubbles: true, cancelable: true }));
+             document.dispatchEvent(new CustomEvent('custom', { detail: 5 }));
+             return seen.join(',') + ' ' + ok"
+        ),
+        "button,outer:b,doc:5 false"
+    );
+}
+
+#[test]
+fn the_host_fires_load_events() {
+    let mut page = page("<body>");
+    page.run_script(
+        "window.order = [];
+         document.addEventListener('DOMContentLoaded', () => order.push('dcl'));
+         window.addEventListener('load', () => order.push('load'));",
+        "events.js",
+        None,
+    )
+    .expect("the script runs");
+    page.fire_event(EventTarget::Document, "DOMContentLoaded", true, false);
+    page.fire_event(EventTarget::Window, "load", false, false);
+    assert_eq!(eval(&mut page, "return order.join()"), "dcl,load");
+}
+
+#[test]
+fn timers_run_on_the_virtual_clock_in_order() {
+    let mut page = page("<body>");
+    page.run_script(
+        "window.log = [];
+         setTimeout(() => log.push('b'), 20);
+         setTimeout(() => log.push('a'), 10);
+         const i = setInterval(() => { log.push('i'); if (log.filter(x => x === 'i').length === 2) clearInterval(i); }, 15);
+         Promise.resolve().then(() => log.push('micro'));",
+        "timers.js",
+        None,
+    )
+    .expect("the script runs");
+    assert_eq!(eval(&mut page, "return log.join()"), "micro");
+    while let Some(next) = page.next_timer() {
+        page.advance_clock_to(next.due_ms);
+        assert!(page.run_due_timer());
+    }
+    assert_eq!(eval(&mut page, "return log.join()"), "micro,a,i,b,i");
+    assert_eq!(page.clock_ms(), 30.0);
+    assert_eq!(eval(&mut page, "return performance.now()"), "30");
+}
+
+#[test]
+fn errors_are_reported_and_do_not_stop_the_page() {
+    let mut page = page("<body>");
+    let error = page.run_script("null.x", "bad.js", None).expect_err("it throws");
+    assert!(error.contains("TypeError"), "{error}");
+    assert_eq!(page.errors().len(), 1);
+    assert_eq!(eval(&mut page, "return 1 + 1"), "2");
+    assert_eq!(
+        eval(
+            &mut page,
+            "try { document.body.appendChild('x'); } catch (e) { return e instanceof TypeError; }"
+        ),
+        "true"
+    );
+}
+
+#[test]
+fn location_reflects_the_url() {
+    let mut page = page("<body>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "return [location.href, location.origin, location.pathname, location.search, location.hash].join(' ')"
+        ),
+        "https://example.test/dir/page.html?q=1#top https://example.test /dir/page.html ?q=1 #top"
+    );
+}
+
+#[test]
+fn the_prelude_provides_common_web_apis() {
+    let mut page = page("<body>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const u = new URL('../x?a=1&b=2#h', location.href);
+             u.searchParams.append('c', 'd e');
+             return [u.href, u.searchParams.get('b'), URL.canParse('nope'), typeof __perceo].join(' ')"
+        ),
+        "https://example.test/x?a=1&b=2&c=d+e#h 2 false undefined"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const bytes = new TextEncoder().encode('héllo');
+             return bytes.length + ' ' + new TextDecoder().decode(bytes) + ' ' + atob(btoa('hi'))"
+        ),
+        "6 héllo hi"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "localStorage.setItem('k', 1); history.replaceState({ n: 1 }, '', '/other?z');
+             return [localStorage.getItem('k'), location.pathname + location.search, history.state.n,
+                     navigator.userAgent, crypto.randomUUID().length, matchMedia('(min-width: 600px)').matches].join(' ')"
+        ),
+        "1 /other?z 1 perceo-test 36 true"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "try { history.pushState(null, '', 'https://elsewhere.test/'); } catch (e) { return e.name; }"
+        ),
+        "SecurityError"
+    );
+}
+
+#[test]
+fn fetch_and_xhr_are_answered_by_the_host() {
+    let mut page = page("<body>");
+    page.run_script(
+        "window.out = [];
+         fetch('/api/data.json', { headers: { accept: 'application/json' } })
+           .then(r => { out.push(r.status + ' ' + r.headers.get('content-type')); return r.json(); })
+           .then(data => out.push('json ' + data.n));
+         fetch('https://down.test/').catch(e => out.push(e.name));
+         const xhr = new XMLHttpRequest();
+         xhr.open('GET', 'text.txt');
+         xhr.onload = () => out.push('xhr ' + xhr.status + ' ' + xhr.responseText);
+         xhr.send();",
+        "fetch.js",
+        None,
+    )
+    .expect("the script runs");
+    let requests = page.take_requests();
+    assert_eq!(requests.len(), 3);
+    assert_eq!(requests[0].url, "https://example.test/api/data.json");
+    assert_eq!(requests[0].method, "GET");
+    assert_eq!(
+        requests[0].headers,
+        [(String::from("accept"), String::from("application/json"))]
+    );
+    assert_eq!(requests[2].url, "https://example.test/dir/text.txt");
+    assert_eq!(page.pending_requests(), 3);
+    let answer = |url: &str, body: &str| perceo_js::HostResponse {
+        url: url.to_owned(),
+        status: 200,
+        headers: vec![(String::from("content-type"), String::from("application/json"))],
+        body: body.as_bytes().to_vec(),
+    };
+    page.deliver(requests[0].id, Ok(answer(&requests[0].url, r#"{"n": 42}"#)));
+    page.deliver(requests[1].id, Err(String::from("connection refused")));
+    page.deliver(requests[2].id, Ok(answer(&requests[2].url, "plain")));
+    assert_eq!(page.pending_requests(), 0);
+    assert_eq!(
+        eval(&mut page, "return out.join('; ')"),
+        "200 application/json; json 42; TypeError; xhr 200 plain"
+    );
+}
+
+#[test]
+fn modules_load_through_the_host_and_run_in_order() {
+    let mut page = page("<body><div id=app></div>");
+    let main = "https://example.test/app/main.js";
+    let imports = page
+        .compile_module(
+            main,
+            "import { greet } from './lib.js'; document.getElementById('app').textContent = greet('modules');",
+        )
+        .expect("main compiles");
+    assert_eq!(imports, ["https://example.test/app/lib.js"]);
+    assert!(!page.has_module(&imports[0]));
+    let lib_imports = page
+        .compile_module(&imports[0], "export const greet = (who) => `hello ${who}`;")
+        .expect("lib compiles");
+    assert!(lib_imports.is_empty());
+    page.run_module(main).expect("the graph runs");
+    assert_eq!(body_html(&page), r#"<div id="app">hello modules</div>"#);
+
+    let error = page
+        .compile_module("https://example.test/bare.js", "import x from 'react';")
+        .expect_err("bare specifiers need an import map");
+    assert!(error.contains("import maps"), "{error}");
+}
+
+#[test]
+fn dynamic_import_settles_when_the_host_has_loaded_the_graph() {
+    let mut page = page("<body>");
+    page.run_script(
+        "window.got = [];
+         import('./dyn.js').then(m => got.push(m.value), e => got.push('error ' + e.message));
+         import('./missing.js').catch(e => got.push(e.name));",
+        "https://example.test/dir/page.html",
+        None,
+    )
+    .expect("the script runs");
+    let imports = page.take_imports();
+    assert_eq!(imports.len(), 2);
+    assert_eq!(imports[0].url, "https://example.test/dir/dyn.js");
+    page.compile_module(&imports[0].url, "export const value = await Promise.resolve(7);")
+        .expect("it compiles");
+    page.finish_import(&imports[0], Ok(()));
+    page.finish_import(&imports[1], Err(String::from("404")));
+    // The two settle in one microtask checkpoint; their order is not the point.
+    assert_eq!(eval(&mut page, "return got.sort().join()"), "7,TypeError");
+}
