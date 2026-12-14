@@ -31,6 +31,12 @@ jobs:
       - name: Install the Rust toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The v8 crate's build script downloads V8 as target/<profile>/gn_out/obj/librusty_v8.a,
+      # outside its OUT_DIR. rust-cache does not keep gn_out but keeps the script's fingerprint,
+      # so after a partial cache match cargo recompiles v8 without rerunning the script and the
+      # link fails ("could not find native static library rusty_v8"). Forget the script's run.
+      - name: Make the v8 build script fetch V8 again
+        run: rm -rf target/debug/build/v8-* target/debug/.fingerprint/v8-*
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
