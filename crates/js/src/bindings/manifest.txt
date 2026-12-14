@@ -115,4 +115,7 @@ mixin ElementCSSInlineStyle
 namespace console
     log info warn error debug trace
 
+interface SVGElement
+
 html-elements
+svg-elements

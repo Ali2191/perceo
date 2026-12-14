@@ -15,6 +15,7 @@
 //! namespace console
 //!     log
 //! html-elements
+//! svg-elements
 //! ```
 //!
 //! A section starts at the left margin; its members are the indented words
@@ -25,7 +26,7 @@
 //! says the interface has indexed or named properties that hand-written
 //! code installs. `html-elements` on its own exposes every interface that
 //! inherits from `HTMLElement` and is not listed, with its reflected
-//! attributes.
+//! attributes; `svg-elements` does the same for `SVGElement`.
 
 use crate::Error;
 
@@ -67,6 +68,8 @@ pub struct Manifest {
     pub entries: Vec<Entry>,
     /// Expose every unlisted `HTMLElement` descendant with its reflected attributes.
     pub html_elements: bool,
+    /// Expose every unlisted `SVGElement` descendant with its reflected attributes.
+    pub svg_elements: bool,
 }
 
 impl Manifest {
@@ -110,6 +113,10 @@ impl Manifest {
                     manifest.html_elements = true;
                     continue;
                 }
+                "svg-elements" if words.len() == 1 => {
+                    manifest.svg_elements = true;
+                    continue;
+                }
                 other => return Err(at(format!("unknown directive {other:?}"))),
             };
             let name = *words.get(1).ok_or_else(|| at(format!("{} needs a name", words[0])))?;
@@ -150,10 +157,10 @@ mod tests {
     #[test]
     fn sections_list_their_members() {
         let manifest = Manifest::parse(
-            "# bindings\ninterface Node\n    consts nodeType   # the type\n\tappendChild\n\ninterface Window global\n  document\ninterface NodeList special\nmixin ParentNode\n  reflect querySelector\nnamespace console\n  log\nhtml-elements\n",
+            "# bindings\ninterface Node\n    consts nodeType   # the type\n\tappendChild\n\ninterface Window global\n  document\ninterface NodeList special\nmixin ParentNode\n  reflect querySelector\nnamespace console\n  log\nhtml-elements\nsvg-elements\n",
         )
         .unwrap();
-        assert!(manifest.html_elements);
+        assert!(manifest.html_elements && manifest.svg_elements);
         let node = manifest.entry("Node").unwrap();
         assert_eq!(
             (node.section, node.consts, node.reflect),

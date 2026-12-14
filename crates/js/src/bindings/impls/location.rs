@@ -5,9 +5,11 @@ use url::Url;
 
 use crate::bindings::prelude::*;
 
-/// The location object.
+/// The location object: one per page, shared by `window` and `document`.
 pub(crate) fn object<'s>(cx: &mut Cx<'_, 's, '_>) -> Result<v8::Local<'s, v8::Object>, Throw> {
-    new_object(cx, InterfaceId::Location)
+    cx.realm
+        .singleton(cx.scope, InterfaceId::Location)
+        .ok_or(Throw::Pending)
 }
 
 /// A script asked to go to `target`.

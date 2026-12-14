@@ -193,7 +193,7 @@ mod tests {
             .filter(|path| path.extension().is_some_and(|extension| extension == "idl"))
             .collect();
         files.sort();
-        assert_eq!(files.len(), 9);
+        assert_eq!(files.len(), 10);
         for file in files {
             model.add_source(&std::fs::read_to_string(file).unwrap());
         }
@@ -204,7 +204,7 @@ mod tests {
                 "interface HTMLProgressElement"
             ]
         );
-        assert_eq!((model.interfaces.len(), model.mixins.len()), (231, 49));
+        assert_eq!((model.interfaces.len(), model.mixins.len()), (290, 54));
         for needed in [
             "EventTarget",
             "Event",
@@ -229,6 +229,9 @@ mod tests {
             "Text",
             "DocumentFragment",
             "HTMLTemplateElement",
+            "SVGElement",
+            "SVGAElement",
+            "SVGSVGElement",
         ] {
             assert!(
                 model.interfaces.get(needed).is_some_and(|interface| interface.defined),

@@ -129,6 +129,14 @@ impl Timers {
             .map(|((due, _), timer)| (*due as f64 / 1000.0, timer.kind, timer.fired))
     }
 
+    /// When the first one-shot timer (`setTimeout`) is due, if any.
+    pub(crate) fn next_timeout(&self) -> Option<f64> {
+        self.due
+            .iter()
+            .find(|(_, timer)| timer.kind == TimerKind::Timeout)
+            .map(|((due, _), _)| *due as f64 / 1000.0)
+    }
+
     /// Removes and returns the first timer due at or before `now_ms`.
     pub(crate) fn take_due(&mut self, now_ms: f64) -> Option<Timer> {
         let key = *self.due.keys().next()?;
@@ -237,6 +245,8 @@ pub struct Realm {
     pub(crate) document: RefCell<Document>,
     pub(crate) url: RefCell<Url>,
     wrappers: RefCell<HashMap<u32, v8::Global<v8::Object>>>,
+    /// Objects there is one of per page (`location`, `performance`).
+    singletons: RefCell<HashMap<InterfaceId, v8::Global<v8::Object>>>,
     templates: RefCell<Vec<v8::Global<v8::FunctionTemplate>>>,
     pub(crate) timers: RefCell<Timers>,
     /// Virtual milliseconds since the navigation started.
@@ -262,8 +272,11 @@ pub struct Realm {
     /// How many times a script has changed the document.
     pub(crate) mutations: Cell<u64>,
     pub(crate) console: RefCell<Vec<ConsoleMessage>>,
-    /// Uncaught exceptions and rejected promises, as text.
+    /// Uncaught exceptions and rejected module evaluations, as text.
     pub(crate) errors: RefCell<Vec<String>>,
+    /// Promises rejected with no handler, and the text of their reason; one
+    /// leaves the list when a handler is added after all.
+    pub(crate) unhandled: RefCell<Vec<(v8::Global<v8::Promise>, String)>>,
     /// The fragment holding each `<template>`'s content, by the template's id.
     pub(crate) template_contents: RefCell<HashMap<u32, NodeId>>,
     pub(crate) current_script: Cell<Option<NodeId>>,
@@ -271,7 +284,10 @@ pub struct Realm {
     /// `<script>` elements a script put into the document, waiting for the
     /// host to load and run them.
     pub(crate) inserted_scripts: RefCell<Vec<NodeId>>,
-    /// Scripts that have been handed to the host or run: each runs once.
+    /// `<link>` elements that load something (a stylesheet, a preload) a
+    /// script put into the document: the host fires their `load` event.
+    pub(crate) inserted_links: RefCell<Vec<NodeId>>,
+    /// Scripts and links that have been handed to the host or run: each once.
     pub(crate) started_scripts: RefCell<HashSet<u32>>,
     /// The address a script asked to navigate to, if any.
     pub(crate) navigation_request: RefCell<Option<String>>,
@@ -294,6 +310,7 @@ impl Realm {
             document: RefCell::new(document),
             url: RefCell::new(url),
             wrappers: RefCell::new(HashMap::new()),
+            singletons: RefCell::new(HashMap::new()),
             templates: RefCell::new(Vec::new()),
             timers: RefCell::new(Timers::default()),
             clock: Cell::new(0.0),
@@ -310,10 +327,12 @@ impl Realm {
             mutations: Cell::new(0),
             console: RefCell::new(Vec::new()),
             errors: RefCell::new(Vec::new()),
+            unhandled: RefCell::new(Vec::new()),
             template_contents: RefCell::new(HashMap::new()),
             current_script: Cell::new(None),
             ready_state: Cell::new(ReadyState::Loading),
             inserted_scripts: RefCell::new(Vec::new()),
+            inserted_links: RefCell::new(Vec::new()),
             started_scripts: RefCell::new(HashSet::new()),
             navigation_request: RefCell::new(None),
         }
@@ -365,6 +384,9 @@ impl Realm {
             Ok(NodeKind::Element(tag)) if document.namespace(id) == Some(Namespace::Html) => {
                 crate::bindings::html_interface(tag)
             }
+            Ok(NodeKind::Element(tag)) if document.namespace(id) == Some(Namespace::Svg) => {
+                crate::bindings::svg_interface(tag)
+            }
             Ok(NodeKind::Element(_)) | Err(_) => InterfaceId::Element,
         }
     }
@@ -378,6 +400,22 @@ impl Realm {
         let interface = self.interface_of(id);
         let object = self.instantiate(scope, interface)?;
         self.adopt(scope, id, object);
+        Some(object)
+    }
+
+    /// The page's one object of `interface`, made the first time it is asked for.
+    pub(crate) fn singleton<'s>(
+        &self,
+        scope: &mut v8::PinScope<'s, '_>,
+        interface: InterfaceId,
+    ) -> Option<v8::Local<'s, v8::Object>> {
+        if let Some(object) = self.singletons.borrow().get(&interface) {
+            return Some(v8::Local::new(scope, object));
+        }
+        let object = self.instantiate(scope, interface)?;
+        self.singletons
+            .borrow_mut()
+            .insert(interface, v8::Global::new(scope, object));
         Some(object)
     }
 
@@ -406,11 +444,27 @@ impl Realm {
     }
 
     /// Notes the `<script>` elements among nodes a script just inserted, if
-    /// they are now in the document and have not run: the host loads them.
+    /// they are now in the document and have not run, and the `<link>`
+    /// elements that load something: the host loads the scripts and fires
+    /// the links' `load` events. Each element is handed over once.
     pub(crate) fn note_inserted(&self, inserted: &[NodeId]) {
         let document = self.document.borrow();
-        let is_script =
-            |id: NodeId| document.tag(id) == Some("script") && document.namespace(id) == Some(Namespace::Html);
+        let html =
+            |id: NodeId, tag: &str| document.tag(id) == Some(tag) && document.namespace(id) == Some(Namespace::Html);
+        let is_script = |id: NodeId| html(id, "script");
+        let is_loading_link = |id: NodeId| {
+            html(id, "link")
+                && document
+                    .attribute(id, "href")
+                    .is_some_and(|href| !href.trim().is_empty())
+                && document.attribute(id, "rel").is_some_and(|rel| {
+                    rel.split_ascii_whitespace().any(|token| {
+                        ["stylesheet", "preload", "modulepreload", "prefetch"]
+                            .iter()
+                            .any(|kind| token.eq_ignore_ascii_case(kind))
+                    })
+                })
+        };
         for root in inserted {
             if !document.is_connected(*root) {
                 continue;
@@ -424,6 +478,8 @@ impl Realm {
             for id in candidates {
                 if is_script(id) && self.started_scripts.borrow_mut().insert(id.get()) {
                     self.inserted_scripts.borrow_mut().push(id);
+                } else if is_loading_link(id) && self.started_scripts.borrow_mut().insert(id.get()) {
+                    self.inserted_links.borrow_mut().push(id);
                 }
             }
         }
@@ -554,9 +610,11 @@ impl Realm {
     /// Drops every handle into V8. Called before the isolate goes away.
     pub(crate) fn release(&self) {
         self.wrappers.borrow_mut().clear();
+        self.singletons.borrow_mut().clear();
         self.templates.borrow_mut().clear();
         *self.timers.borrow_mut() = Timers::default();
         self.waiters.borrow_mut().clear();
+        self.unhandled.borrow_mut().clear();
         self.modules.borrow_mut().clear();
         self.module_urls.borrow_mut().clear();
         self.import_waiters.borrow_mut().clear();

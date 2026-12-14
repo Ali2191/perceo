@@ -92,6 +92,8 @@ impl Page {
             // Microtasks run when the host says so: after each script and task.
             locker.set_microtasks_policy(v8::MicrotasksPolicy::Explicit);
             locker.set_host_import_module_dynamically_callback(modules::dynamic_import_callback);
+            locker.set_promise_reject_callback(modules::promise_reject_callback);
+            locker.set_host_initialize_import_meta_object_callback(modules::import_meta_callback);
             v8::scope!(let scope, &mut *locker);
             let templates = build_templates(scope);
             let global_template = templates[GLOBAL_INTERFACE as usize].instance_template(scope);
@@ -317,6 +319,15 @@ impl Page {
         scope.perform_microtask_checkpoint();
     }
 
+    /// True if the page has handed the host something not yet taken: a
+    /// request, an `import()`, an inserted script or link.
+    pub fn has_host_work(&self) -> bool {
+        !self.realm.requests.borrow().is_empty()
+            || !self.realm.imports.borrow().is_empty()
+            || !self.realm.inserted_scripts.borrow().is_empty()
+            || !self.realm.inserted_links.borrow().is_empty()
+    }
+
     /// How many requests and imports the page is waiting on.
     pub fn pending_requests(&self) -> usize {
         self.realm.waiters.borrow().len() + self.realm.import_waiters.borrow().len()
@@ -380,6 +391,13 @@ impl Page {
             .borrow()
             .next()
             .map(|(due_ms, kind, fired)| NextTimer { due_ms, kind, fired })
+    }
+
+    /// When the first one-shot timer (`setTimeout`) is due, in virtual
+    /// milliseconds, if any: unlike intervals and animation frames, one is
+    /// work the page has said it will do.
+    pub fn next_timeout_ms(&self) -> Option<f64> {
+        self.realm.timers.borrow().next_timeout()
     }
 
     /// How many timers are pending.
@@ -447,6 +465,13 @@ impl Page {
         std::mem::take(&mut *self.realm.inserted_scripts.borrow_mut())
     }
 
+    /// The `<link>` elements scripts have inserted since the last call that
+    /// load a stylesheet or preload a resource, for the host to fire their
+    /// `load` (or `error`) event.
+    pub fn take_inserted_links(&mut self) -> Vec<NodeId> {
+        std::mem::take(&mut *self.realm.inserted_links.borrow_mut())
+    }
+
     /// How many times scripts have changed the document so far.
     pub fn mutations(&self) -> u64 {
         self.realm.mutations.get()
@@ -467,9 +492,11 @@ impl Page {
         self.realm.console.borrow().clone()
     }
 
-    /// Uncaught exceptions, oldest first.
+    /// Uncaught exceptions, then promises rejected with no handler, oldest first.
     pub fn errors(&self) -> Vec<String> {
-        self.realm.errors.borrow().clone()
+        let mut errors = self.realm.errors.borrow().clone();
+        errors.extend(self.realm.unhandled.borrow().iter().map(|(_, text)| text.clone()));
+        errors
     }
 
     /// The address a script asked to navigate to, if any (not followed yet).

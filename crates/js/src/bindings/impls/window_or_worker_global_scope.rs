@@ -72,5 +72,7 @@ pub(crate) fn queue_microtask<'s>(
 }
 
 pub(crate) fn performance<'s>(cx: &mut Cx<'_, 's, '_>, _this: Global) -> Result<v8::Local<'s, v8::Object>, Throw> {
-    new_object(cx, InterfaceId::Performance)
+    cx.realm
+        .singleton(cx.scope, InterfaceId::Performance)
+        .ok_or(Throw::Pending)
 }

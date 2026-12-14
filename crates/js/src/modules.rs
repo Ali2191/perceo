@@ -114,6 +114,73 @@ fn queue_import(realm: &Rc<Realm>, url: Url, resolver: v8::Global<v8::PromiseRes
     realm.import_waiters.borrow_mut().insert(id, resolver);
 }
 
+/// Fills `import.meta` the first time a module reads it: `url` is the
+/// address the module was fetched from (bundlers build chunk addresses with
+/// `new URL(path, import.meta.url)`).
+pub(crate) extern "C" fn import_meta_callback(
+    context: v8::Local<'_, v8::Context>,
+    module: v8::Local<'_, v8::Module>,
+    meta: v8::Local<'_, v8::Object>,
+) {
+    // SAFETY: V8 calls this function synchronously while a module of this
+    // context first reads `import.meta`, on the thread that holds the
+    // isolate's lock: the case `CallbackScope` exists for. The scope lives
+    // only within this call.
+    v8::callback_scope!(unsafe let scope, context);
+    let Some(realm) = Realm::current() else { return };
+    let Some(url) = realm.module_url(scope, module) else {
+        return;
+    };
+    let (Some(key), Some(value)) = (v8::String::new(scope, "url"), v8::String::new(scope, url.as_str())) else {
+        return;
+    };
+    let _ = meta.create_data_property(scope, key.into(), value.into());
+}
+
+/// The isolate's promise-reject callback: keeps the reasons of promises
+/// rejected with no handler, for `Page::errors`.
+pub(crate) extern "C" fn promise_reject_callback(message: v8::PromiseRejectMessage<'_>) {
+    // SAFETY: V8 calls this function synchronously, on the thread that holds
+    // the isolate's lock and inside the context of the rejected promise: the
+    // case `CallbackScope` exists for. The scope lives only within this call.
+    v8::callback_scope!(unsafe let scope, &message);
+    let Some(realm) = Realm::current() else { return };
+    let promise = message.get_promise();
+    match message.get_event() {
+        v8::PromiseRejectEvent::PromiseRejectWithNoHandler => {
+            let reason = message
+                .get_value()
+                .map(|value| describe(scope, value))
+                .unwrap_or_else(|| String::from("undefined"));
+            let mut unhandled = realm.unhandled.borrow_mut();
+            // A page in a rejection loop must not grow the list without bound.
+            if unhandled.len() < 200 {
+                unhandled.push((
+                    v8::Global::new(scope, promise),
+                    format!("Uncaught (in promise) {reason}"),
+                ));
+            }
+        }
+        v8::PromiseRejectEvent::PromiseHandlerAddedAfterReject => {
+            realm
+                .unhandled
+                .borrow_mut()
+                .retain(|(rejected, _)| v8::Local::new(scope, rejected) != promise);
+        }
+        v8::PromiseRejectEvent::PromiseRejectAfterResolved | v8::PromiseRejectEvent::PromiseResolveAfterResolved => {}
+    }
+}
+
+/// A thrown value as text: an error's stack (its first lines) if it has one.
+fn describe(scope: &mut v8::PinScope<'_, '_>, value: v8::Local<'_, v8::Value>) -> String {
+    let stack = v8::Local::<v8::Object>::try_from(value).ok().and_then(|object| {
+        let key = v8::String::new(scope, "stack")?;
+        object.get(scope, key.into()).filter(|stack| stack.is_string())
+    });
+    let text = stack.unwrap_or(value).to_rust_string_lossy(scope);
+    text.lines().take(3).collect::<Vec<_>>().join(" | ")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

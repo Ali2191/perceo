@@ -120,6 +120,46 @@ pub(crate) fn html_interface(tag: &str) -> InterfaceId {
     }
 }
 
+/// The interface of an SVG element, by its tag name (SVG 2's element
+/// index; html5ever gives SVG tags their camel case). Elements SVG 2 does
+/// not give an interface of their own are `SVGElement`.
+pub(crate) fn svg_interface(tag: &str) -> InterfaceId {
+    use InterfaceId as I;
+    match tag {
+        "a" => I::SVGAElement,
+        "circle" => I::SVGCircleElement,
+        "defs" => I::SVGDefsElement,
+        "desc" => I::SVGDescElement,
+        "ellipse" => I::SVGEllipseElement,
+        "foreignObject" => I::SVGForeignObjectElement,
+        "g" => I::SVGGElement,
+        "image" => I::SVGImageElement,
+        "line" => I::SVGLineElement,
+        "linearGradient" => I::SVGLinearGradientElement,
+        "marker" => I::SVGMarkerElement,
+        "metadata" => I::SVGMetadataElement,
+        "path" => I::SVGPathElement,
+        "pattern" => I::SVGPatternElement,
+        "polygon" => I::SVGPolygonElement,
+        "polyline" => I::SVGPolylineElement,
+        "radialGradient" => I::SVGRadialGradientElement,
+        "rect" => I::SVGRectElement,
+        "script" => I::SVGScriptElement,
+        "stop" => I::SVGStopElement,
+        "style" => I::SVGStyleElement,
+        "svg" => I::SVGSVGElement,
+        "switch" => I::SVGSwitchElement,
+        "symbol" => I::SVGSymbolElement,
+        "text" => I::SVGTextElement,
+        "textPath" => I::SVGTextPathElement,
+        "title" => I::SVGTitleElement,
+        "tspan" => I::SVGTSpanElement,
+        "use" => I::SVGUseElement,
+        "view" => I::SVGViewElement,
+        _ => I::SVGElement,
+    }
+}
+
 /// Creates an event of type `kind` and dispatches it at `target`. Returns
 /// false if a listener cancelled it.
 pub(crate) fn fire<'s>(

@@ -63,6 +63,327 @@
   eventClass("StorageEvent", { key: null, oldValue: null, newValue: null, url: "", storageArea: null });
   eventClass("MessageEvent", { data: null, origin: "", lastEventId: "", source: null, ports: [] });
 
+  // ---- Geometry. There is no layout engine behind scripts yet, so every
+  // box is empty at the origin, as in other engines without layout.
+  class DOMRectReadOnly {
+    constructor(x = 0, y = 0, width = 0, height = 0) {
+      Object.assign(this, { x, y, width, height, top: Math.min(y, y + height), left: Math.min(x, x + width), right: Math.max(x, x + width), bottom: Math.max(y, y + height) });
+    }
+    static fromRect(rect = {}) { return new this(rect.x, rect.y, rect.width, rect.height); }
+    toJSON() { return { ...this }; }
+  }
+  class DOMRect extends DOMRectReadOnly {}
+  define(global, "DOMRectReadOnly", DOMRectReadOnly);
+  define(global, "DOMRect", DOMRect);
+  define(Element.prototype, "getBoundingClientRect", function getBoundingClientRect() { return new DOMRect(); });
+  define(Element.prototype, "getClientRects", function getClientRects() { return []; });
+  define(Element.prototype, "scrollIntoView", function scrollIntoView() {});
+  for (const name of ["scroll", "scrollTo", "scrollBy"]) define(Element.prototype, name, () => {});
+  for (const name of ["clientWidth", "clientHeight", "clientTop", "clientLeft", "scrollWidth", "scrollHeight"]) {
+    getter(Element.prototype, name, () => 0);
+  }
+  for (const name of ["scrollTop", "scrollLeft"]) {
+    Object.defineProperty(Element.prototype, name, { get: () => 0, set: () => {}, configurable: true, enumerable: true });
+  }
+  for (const name of ["offsetWidth", "offsetHeight", "offsetTop", "offsetLeft"]) getter(HTMLElement.prototype, name, () => 0);
+  getter(HTMLElement.prototype, "offsetParent", () => null);
+
+  // ---- Canvas: a 2D context that accepts drawing and draws nothing (no
+  // pixels are ever read by the engine; text drawn on a canvas was never
+  // page text). WebGL is not offered: getContext answers null, which
+  // libraries handle.
+  const gradient = () => ({ addColorStop() {} });
+  const context2d = (canvas) => {
+    const context = {
+      canvas,
+      fillStyle: "#000000", strokeStyle: "#000000", lineWidth: 1, lineCap: "butt", lineJoin: "miter", miterLimit: 10,
+      lineDashOffset: 0, font: "10px sans-serif", textAlign: "start", textBaseline: "alphabetic", direction: "ltr",
+      globalAlpha: 1, globalCompositeOperation: "source-over", imageSmoothingEnabled: true, shadowBlur: 0,
+      shadowColor: "rgba(0, 0, 0, 0)", shadowOffsetX: 0, shadowOffsetY: 0, filter: "none",
+      getLineDash: () => [],
+      getTransform: () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 }),
+      // Without fonts, a width proportional to the text's length is the
+      // least wrong answer for code that lays text out.
+      measureText: (text) => ({ width: String(text).length * 6, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2, fontBoundingBoxAscent: 8, fontBoundingBoxDescent: 2 }),
+      createLinearGradient: gradient, createRadialGradient: gradient, createConicGradient: gradient, createPattern: () => null,
+      getImageData: (_x, _y, width, height) => ({ width, height, data: new Uint8ClampedArray(Math.max(0, width * height * 4)) }),
+      createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(Math.max(0, width * height * 4)) }),
+      isPointInPath: () => false, isPointInStroke: () => false, getContextAttributes: () => ({ alpha: true }),
+    };
+    for (const name of ["fillRect", "clearRect", "strokeRect", "beginPath", "closePath", "moveTo", "lineTo", "bezierCurveTo",
+      "quadraticCurveTo", "arc", "arcTo", "ellipse", "rect", "roundRect", "fill", "stroke", "clip", "save", "restore",
+      "translate", "rotate", "scale", "transform", "setTransform", "resetTransform", "drawImage", "fillText", "strokeText",
+      "putImageData", "setLineDash", "drawFocusIfNeeded", "reset"]) context[name] = () => {};
+    return context;
+  };
+  const contexts = new WeakMap();
+  define(HTMLCanvasElement.prototype, "getContext", function getContext(kind) {
+    if (kind !== "2d") return null;
+    if (!contexts.has(this)) contexts.set(this, context2d(this));
+    return contexts.get(this);
+  });
+  define(HTMLCanvasElement.prototype, "toDataURL", () => "data:,");
+  define(HTMLCanvasElement.prototype, "toBlob", (callback) => setTimeout(() => callback(null), 0));
+
+  // ---- Media: nothing plays (media is never fetched). play() resolves so
+  // pages that autoplay carry on; the element stays paused at time 0.
+  const media = HTMLMediaElement.prototype;
+  define(media, "play", function play() { return Promise.resolve(); });
+  for (const name of ["pause", "load", "fastSeek", "addTextTrack"]) define(media, name, () => {});
+  define(media, "canPlayType", () => "");
+  for (const [name, value] of Object.entries({ paused: true, ended: false, seeking: false, duration: NaN, readyState: 0, networkState: 0, playbackRate: 1, volume: 1, muted: false, currentTime: 0 })) {
+    Object.defineProperty(media, name, { get() { return this["_" + name] ?? value; }, set(v) { this["_" + name] = v; }, configurable: true, enumerable: true });
+  }
+  // The text tracks of the element's <track> children, as they are now.
+  getter(media, "textTracks", function () {
+    const tracks = Array.from(this.children).filter((child) => child instanceof HTMLTrackElement).map((child) => child.track);
+    return Object.assign(tracks, { addEventListener() {}, removeEventListener() {}, getTrackById: (id) => tracks.find((track) => track.id === id) ?? null });
+  });
+  getter(media, "buffered", () => ({ length: 0, start: () => 0, end: () => 0 }));
+  getter(HTMLTrackElement.prototype, "track", function () {
+    return this._track ??= Object.assign(new EventTarget(), { kind: this.getAttribute("kind") || "subtitles", label: this.getAttribute("label") || "", language: this.getAttribute("srclang") || "", mode: "disabled", cues: null, activeCues: null });
+  });
+
+  // ---- Messaging. Ports and window.postMessage deliver asynchronously (a
+  // task), which schedulers such as React's rely on. Workers do not run:
+  // a Worker can be created and posted to, and never answers.
+  class MessagePort extends EventTarget {
+    constructor() { super(); define(this, "onmessage", null); define(this, "_other", null); }
+    postMessage(data) {
+      const other = this._other;
+      if (other) setTimeout(() => other.dispatchEvent(new MessageEvent("message", { data, origin: "" })), 0);
+    }
+    start() {}
+    close() { this._other = null; }
+  }
+  class MessageChannel {
+    constructor() {
+      define(this, "port1", new MessagePort());
+      define(this, "port2", new MessagePort());
+      this.port1._other = this.port2;
+      this.port2._other = this.port1;
+    }
+  }
+  define(global, "MessagePort", MessagePort);
+  define(global, "MessageChannel", MessageChannel);
+  define(global, "postMessage", function postMessage(data) {
+    setTimeout(() => global.dispatchEvent(new MessageEvent("message", { data, origin: location.origin, source: global })), 0);
+  });
+  class Worker extends EventTarget {
+    constructor(url) { super(); define(this, "onmessage", null); define(this, "onerror", null); define(this, "_url", String(url)); }
+    postMessage() {}
+    terminate() {}
+  }
+  define(global, "Worker", Worker);
+  define(global, "SharedWorker", class SharedWorker extends EventTarget { constructor() { super(); define(this, "port", new MessagePort()); } });
+  define(global, "BroadcastChannel", class BroadcastChannel extends EventTarget {
+    constructor(name) { super(); define(this, "name", String(name)); define(this, "onmessage", null); }
+    postMessage() {}
+    close() {}
+  });
+
+  // ---- Traversal: NodeFilter, TreeWalker and NodeIterator, over the tree
+  // as it is when each step is taken.
+  const NodeFilter = Object.freeze({
+    FILTER_ACCEPT: 1, FILTER_REJECT: 2, FILTER_SKIP: 3,
+    SHOW_ALL: 0xffffffff, SHOW_ELEMENT: 0x1, SHOW_ATTRIBUTE: 0x2, SHOW_TEXT: 0x4, SHOW_CDATA_SECTION: 0x8,
+    SHOW_PROCESSING_INSTRUCTION: 0x40, SHOW_COMMENT: 0x80, SHOW_DOCUMENT: 0x100, SHOW_DOCUMENT_TYPE: 0x200,
+    SHOW_DOCUMENT_FRAGMENT: 0x400,
+  });
+  define(global, "NodeFilter", NodeFilter);
+  const accepts = (walker, node) => {
+    if (!((1 << (node.nodeType - 1)) & walker.whatToShow)) return NodeFilter.FILTER_SKIP;
+    const filter = walker.filter;
+    if (!filter) return NodeFilter.FILTER_ACCEPT;
+    return typeof filter === "function" ? filter(node) : filter.acceptNode(node);
+  };
+  // The node after `node` in document order, staying inside `root`.
+  const following = (node, root, skipChildren = false) => {
+    if (!skipChildren && node.firstChild) return node.firstChild;
+    for (let current = node; current && current !== root; current = current.parentNode) {
+      if (current.nextSibling) return current.nextSibling;
+    }
+    return null;
+  };
+  const preceding = (node, root) => {
+    if (node === root) return null;
+    let current = node.previousSibling;
+    if (!current) return node.parentNode;
+    while (current.lastChild) current = current.lastChild;
+    return current;
+  };
+  class TreeWalker {
+    constructor(root, whatToShow, filter) {
+      define(this, "root", root);
+      define(this, "whatToShow", whatToShow >>> 0);
+      define(this, "filter", filter ?? null);
+      this.currentNode = root;
+    }
+    _walk(step, skipRejected) {
+      for (let node = step(this.currentNode, false); node; ) {
+        const verdict = accepts(this, node);
+        if (verdict === NodeFilter.FILTER_ACCEPT) return (this.currentNode = node);
+        node = step(node, skipRejected && verdict === NodeFilter.FILTER_REJECT);
+      }
+      return null;
+    }
+    nextNode() { return this._walk((node, skip) => following(node, this.root, skip), true); }
+    previousNode() { return this._walk((node) => preceding(node, this.root), false); }
+    parentNode() {
+      for (let node = this.currentNode; node && node !== this.root; ) {
+        node = node.parentNode;
+        if (node && accepts(this, node) === NodeFilter.FILTER_ACCEPT) return (this.currentNode = node);
+      }
+      return null;
+    }
+    _child(first) {
+      for (let node = first ? this.currentNode.firstChild : this.currentNode.lastChild; node; node = first ? node.nextSibling : node.previousSibling) {
+        if (accepts(this, node) === NodeFilter.FILTER_ACCEPT) return (this.currentNode = node);
+      }
+      return null;
+    }
+    firstChild() { return this._child(true); }
+    lastChild() { return this._child(false); }
+    _sibling(next) {
+      for (let node = next ? this.currentNode.nextSibling : this.currentNode.previousSibling; node; node = next ? node.nextSibling : node.previousSibling) {
+        if (accepts(this, node) === NodeFilter.FILTER_ACCEPT) return (this.currentNode = node);
+      }
+      return null;
+    }
+    nextSibling() { return this._sibling(true); }
+    previousSibling() { return this._sibling(false); }
+  }
+  class NodeIterator {
+    constructor(root, whatToShow, filter) {
+      define(this, "root", root);
+      define(this, "whatToShow", whatToShow >>> 0);
+      define(this, "filter", filter ?? null);
+      this._reference = root;
+      this._before = true;
+    }
+    get referenceNode() { return this._reference; }
+    get pointerBeforeReferenceNode() { return this._before; }
+    nextNode() {
+      for (let node = this._before ? this._reference : following(this._reference, this.root); node; node = following(node, this.root)) {
+        this._reference = node;
+        this._before = false;
+        if (accepts(this, node) === NodeFilter.FILTER_ACCEPT) return node;
+      }
+      return null;
+    }
+    previousNode() {
+      for (let node = this._before ? preceding(this._reference, this.root) : this._reference; node; node = preceding(node, this.root)) {
+        this._reference = node;
+        this._before = true;
+        if (accepts(this, node) === NodeFilter.FILTER_ACCEPT) return node;
+      }
+      return null;
+    }
+    detach() {}
+  }
+  define(global, "TreeWalker", TreeWalker);
+  define(global, "NodeIterator", NodeIterator);
+  define(Document.prototype, "createTreeWalker", function createTreeWalker(root, whatToShow = NodeFilter.SHOW_ALL, filter = null) {
+    return new TreeWalker(root, whatToShow, filter);
+  });
+  define(Document.prototype, "createNodeIterator", function createNodeIterator(root, whatToShow = NodeFilter.SHOW_ALL, filter = null) {
+    return new NodeIterator(root, whatToShow, filter);
+  });
+
+  // ---- Selection and ranges. Nothing is ever selected (no one types or
+  // drags here); a range records its boundary points and can make a
+  // fragment from markup.
+  class Range {
+    constructor() {
+      Object.assign(this, { startContainer: document, startOffset: 0, endContainer: document, endOffset: 0 });
+    }
+    get collapsed() { return this.startContainer === this.endContainer && this.startOffset === this.endOffset; }
+    get commonAncestorContainer() {
+      for (let node = this.startContainer; node; node = node.parentNode) if (node.contains(this.endContainer)) return node;
+      return document;
+    }
+    setStart(node, offset) { Object.assign(this, { startContainer: node, startOffset: offset }); }
+    setEnd(node, offset) { Object.assign(this, { endContainer: node, endOffset: offset }); }
+    setStartBefore(node) { this.setStart(node.parentNode, Array.prototype.indexOf.call(node.parentNode.childNodes, node)); }
+    setStartAfter(node) { this.setStart(node.parentNode, Array.prototype.indexOf.call(node.parentNode.childNodes, node) + 1); }
+    setEndBefore(node) { this.setEnd(node.parentNode, Array.prototype.indexOf.call(node.parentNode.childNodes, node)); }
+    setEndAfter(node) { this.setEnd(node.parentNode, Array.prototype.indexOf.call(node.parentNode.childNodes, node) + 1); }
+    selectNode(node) { this.setStartBefore(node); this.setEndAfter(node); }
+    selectNodeContents(node) { this.setStart(node, 0); this.setEnd(node, node.childNodes.length); }
+    collapse(toStart = false) { if (toStart) this.setEnd(this.startContainer, this.startOffset); else this.setStart(this.endContainer, this.endOffset); }
+    cloneRange() { const range = new Range(); Object.assign(range, this); return range; }
+    detach() {}
+    getBoundingClientRect() { return new DOMRect(); }
+    getClientRects() { return []; }
+    createContextualFragment(markup) {
+      const template = document.createElement("template");
+      template.innerHTML = String(markup);
+      const fragment = document.createDocumentFragment();
+      while (template.firstChild) fragment.appendChild(template.firstChild);
+      return fragment;
+    }
+    toString() { return ""; }
+  }
+  define(global, "Range", Range);
+  define(Document.prototype, "createRange", function createRange() { return new Range(); });
+  const selection = {
+    anchorNode: null, anchorOffset: 0, focusNode: null, focusOffset: 0, isCollapsed: true, rangeCount: 0, type: "None",
+    getRangeAt() { throw new DOMException("The index is not in the allowed range.", "IndexSizeError"); },
+    addRange() {}, removeRange() {}, removeAllRanges() {}, empty() {}, collapse() {}, collapseToStart() {}, collapseToEnd() {},
+    extend() {}, setBaseAndExtent() {}, selectAllChildren() {}, deleteFromDocument() {}, containsNode: () => false,
+    modify() {}, toString: () => "",
+  };
+  define(global, "getSelection", () => selection);
+  // Focus: the page never has it (no one is typing into it); the body is the
+  // active element, as in a page nobody has interacted with.
+  define(Document.prototype, "hasFocus", () => false);
+  getter(Document.prototype, "activeElement", function () { return this.body || this.documentElement; });
+  define(Document.prototype, "getSelection", () => selection);
+
+  // ---- performance: no timeline is recorded, so there are no entries.
+  const noEntries = () => [];
+  for (const name of ["getEntries", "getEntriesByType", "getEntriesByName"]) define(performance, name, noEntries);
+  for (const name of ["clearMarks", "clearMeasures", "clearResourceTimings", "setResourceTimingBufferSize"]) define(performance, name, () => {});
+  define(performance, "mark", (name, options = {}) => ({ name: String(name), entryType: "mark", startTime: options.startTime ?? performance.now(), duration: 0, detail: options.detail ?? null }));
+  define(performance, "measure", (name) => ({ name: String(name), entryType: "measure", startTime: 0, duration: 0, detail: null }));
+  define(performance, "toJSON", () => ({ timeOrigin: performance.timeOrigin }));
+  // The legacy navigation timing: every milestone at the time origin.
+  const origin = Math.round(performance.timeOrigin);
+  const timing = {};
+  for (const name of ["navigationStart", "fetchStart", "domainLookupStart", "domainLookupEnd", "connectStart", "connectEnd",
+    "requestStart", "responseStart", "responseEnd", "domLoading", "domInteractive", "domContentLoadedEventStart",
+    "domContentLoadedEventEnd", "domComplete", "loadEventStart", "loadEventEnd"]) timing[name] = origin;
+  Object.assign(timing, { unloadEventStart: 0, unloadEventEnd: 0, redirectStart: 0, redirectEnd: 0, secureConnectionStart: 0 });
+  define(performance, "timing", Object.freeze(timing));
+  define(performance, "navigation", Object.freeze({ type: 0, redirectCount: 0, TYPE_NAVIGATE: 0, TYPE_RELOAD: 1, TYPE_BACK_FORWARD: 2 }));
+
+  // ---- The HTML Standard's legacy factory functions.
+  const factory = (name, tag, init) => {
+    const make = function (...args) {
+      if (!new.target) throw new TypeError(`Failed to construct '${name}': Please use the 'new' operator.`);
+      const element = document.createElement(tag);
+      init(element, ...args);
+      return element;
+    };
+    Object.defineProperty(make, "name", { value: name });
+    make.prototype = document.createElement(tag).constructor.prototype;
+    define(global, name, make);
+  };
+  factory("Image", "img", (img, width, height) => {
+    if (width !== undefined) img.setAttribute("width", String(width));
+    if (height !== undefined) img.setAttribute("height", String(height));
+  });
+  factory("Audio", "audio", (audio, src) => {
+    audio.setAttribute("preload", "auto");
+    if (src !== undefined) audio.setAttribute("src", String(src));
+  });
+  factory("Option", "option", (option, text = "", value, defaultSelected = false, selected = false) => {
+    if (text !== "") option.textContent = String(text);
+    if (value !== undefined) option.setAttribute("value", String(value));
+    if (defaultSelected) option.setAttribute("selected", "");
+    if (selected) option._selected = true;
+  });
+
   // ---- navigator.
   const userAgent = host.userAgent();
   const navigator = {

@@ -185,6 +185,19 @@ fn errors_are_reported_and_do_not_stop_the_page() {
     assert!(error.contains("TypeError"), "{error}");
     assert_eq!(page.errors().len(), 1);
     assert_eq!(eval(&mut page, "return 1 + 1"), "2");
+    page.run_script(
+        "(async () => { throw new RangeError('lost'); })();
+         Promise.reject(new Error('handled late')).catch(() => {});",
+        "async.js",
+        None,
+    )
+    .expect("the script itself does not throw");
+    let errors = page.errors();
+    assert_eq!(errors.len(), 2, "{errors:?}");
+    assert!(
+        errors[1].starts_with("Uncaught (in promise) RangeError: lost"),
+        "{errors:?}"
+    );
     assert_eq!(
         eval(
             &mut page,
@@ -203,6 +216,13 @@ fn location_reflects_the_url() {
             "return [location.href, location.origin, location.pathname, location.search, location.hash].join(' ')"
         ),
         "https://example.test/dir/page.html?q=1#top https://example.test /dir/page.html ?q=1 #top"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "return location === document.location && performance === window.performance"
+        ),
+        "true"
     );
 }
 
@@ -300,11 +320,14 @@ fn modules_load_through_the_host_and_run_in_order() {
     assert_eq!(imports, ["https://example.test/app/lib.js"]);
     assert!(!page.has_module(&imports[0]));
     let lib_imports = page
-        .compile_module(&imports[0], "export const greet = (who) => `hello ${who}`;")
+        .compile_module(
+            &imports[0],
+            "export const greet = (who) => `hello ${who} from ${new URL('.', import.meta.url).pathname}`;",
+        )
         .expect("lib compiles");
     assert!(lib_imports.is_empty());
     page.run_module(main).expect("the graph runs");
-    assert_eq!(body_html(&page), r#"<div id="app">hello modules</div>"#);
+    assert_eq!(body_html(&page), r#"<div id="app">hello modules from /app/</div>"#);
 
     let error = page
         .compile_module("https://example.test/bare.js", "import x from 'react';")

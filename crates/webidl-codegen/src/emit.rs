@@ -473,10 +473,16 @@ pub(crate) fn emit(model: &Model, manifest: &Manifest) -> Result<Generated, Erro
             Section::Mixin | Section::Namespace => {}
         }
     }
-    if manifest.html_elements {
+    for (wanted, family) in [
+        (manifest.html_elements, "HTMLElement"),
+        (manifest.svg_elements, "SVGElement"),
+    ] {
+        if !wanted {
+            continue;
+        }
         for (name, interface) in &model.interfaces {
             let listed = manifest.entry(name).is_some();
-            if interface.defined && !listed && name != "HTMLElement" && model.inherits(name, "HTMLElement") {
+            if interface.defined && !listed && name != family && model.inherits(name, family) {
                 chosen.push((name.as_str(), interface, &implied));
             }
         }

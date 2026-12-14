@@ -8,6 +8,20 @@ const MAX_MESSAGES: usize = 1000;
 /// One message is cut at this many bytes.
 const MAX_MESSAGE_BYTES: usize = 4096;
 
+/// The first lines of an error's stack (its message and where it was
+/// thrown), which is what makes a logged error useful. Reading `stack` can
+/// run the page's `Error.prepareStackTrace`; nothing of the realm is
+/// borrowed meanwhile.
+fn stack_of<'s>(cx: &mut Cx<'_, 's, '_>, value: v8::Local<'s, v8::Value>) -> Option<String> {
+    if !value.is_native_error() {
+        return None;
+    }
+    let object = v8::Local::<v8::Object>::try_from(value).ok()?;
+    let stack = cx.get(object, "stack").filter(|stack| stack.is_string())?;
+    let stack = stack.to_rust_string_lossy(cx.scope);
+    Some(stack.lines().take(4).map(str::trim).collect::<Vec<_>>().join(" | "))
+}
+
 fn record<'s>(cx: &mut Cx<'_, 's, '_>, level: &'static str, data: Vec<v8::Local<'s, v8::Value>>) -> Result<(), Throw> {
     if cx.realm.console.borrow().len() >= MAX_MESSAGES {
         return Ok(());
@@ -17,10 +31,14 @@ fn record<'s>(cx: &mut Cx<'_, 's, '_>, level: &'static str, data: Vec<v8::Local<
         if !text.is_empty() {
             text.push(' ');
         }
-        // `to_detail_string` never runs page code, so logging cannot re-enter the page.
-        match value.to_detail_string(cx.scope) {
-            Some(part) => text.push_str(&part.to_rust_string_lossy(cx.scope)),
-            None => text.push_str("[unprintable]"),
+        if let Some(stack) = stack_of(cx, value) {
+            text.push_str(&stack);
+        } else {
+            // `to_detail_string` never runs page code, so logging cannot re-enter the page.
+            match value.to_detail_string(cx.scope) {
+                Some(part) => text.push_str(&part.to_rust_string_lossy(cx.scope)),
+                None => text.push_str("[unprintable]"),
+            }
         }
         if text.len() > MAX_MESSAGE_BYTES {
             let mut cut = MAX_MESSAGE_BYTES;
