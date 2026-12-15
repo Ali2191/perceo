@@ -5,6 +5,11 @@ follow: a link whose text is one of the task's labels points to a URL containing
 form:   every field label names a control (by its label, aria-label, placeholder or name) and a
         submit control matches one of the submit labels.
 
+Chrome reads the page once the network has been idle (at most SETTLE_MS after load), because
+script-built pages such as crates.io fetch their text after the load event. A page that never
+goes idle is read when the wait gives up. (Added 15 Dec 2026, after the recorded run's check read
+crates.io/crates/serde before its API answered; the check scores no engine.)
+
 Prints only "ok" or what is missing, never page text.
 
 Usage:
@@ -24,6 +29,8 @@ sys.path.insert(0, str(HERE.parent.parent))
 
 from agent.readers import AgentBrowser, ReaderError  # noqa: E402
 from harness.common import agent_browser_bin, agent_browser_home, chrome_bin  # noqa: E402
+
+SETTLE_MS = 15_000
 
 PROBE = r"""
 (() => {
@@ -58,6 +65,10 @@ def check(task: dict[str, Any]) -> dict[str, Any]:
     script = PROBE.replace("TASK", json.dumps(task))
     with AgentBrowser(agent_browser_bin(), chrome_bin(), agent_browser_home(), session="tasks") as browser:
         browser.open(task["url"])
+        try:
+            browser.run("wait", "--load", "networkidle", "--timeout", str(SETTLE_MS))
+        except ReaderError:
+            pass  # never idle (polling, analytics): read what is there now
         output = json.loads(browser.run("eval", "-b", base64.b64encode(script.encode()).decode()).strip())
     return json.loads(output) if isinstance(output, str) else output
 
