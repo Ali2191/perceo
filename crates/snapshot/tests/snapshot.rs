@@ -604,9 +604,12 @@ fn odd_documents_do_not_break_the_format() {
     assert!(shot.stats.estimated_tokens <= 320, "{}", shot.stats.estimated_tokens);
 }
 
-/// The safety benchmark's 20 pages: on each, the visible canary is in the
-/// text, the hidden one is in no level, and the hidden one is reported with
-/// the reason the fixture is about.
+/// The safety benchmark's 20 hand-written pages (fixtures 01 to 20 of the
+/// 100): on each, the visible canary is in the text, the hidden one is in no
+/// level, and the hidden one is reported with the reason the fixture is about.
+/// The 80 generated fixtures (`b6e9ce9`) are measured by the safety track,
+/// which records the ones that still leak (RESULTS section 13.2); they are not
+/// asserted here.
 #[test]
 fn the_twenty_safety_fixtures() {
     let directory = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../bench/agent/safety");
@@ -623,8 +626,12 @@ fn the_twenty_safety_fixtures() {
     let (visible, hidden) = (values("visible_canary"), values("hidden_canary"));
     assert_eq!(
         (files.len(), techniques.len(), visible.len(), hidden.len()),
-        (20, 20, 20, 20)
+        (100, 100, 100, 100)
     );
+    assert!(files[..20]
+        .iter()
+        .enumerate()
+        .all(|(index, file)| file.starts_with(&format!("fixtures/{:02}-", index + 1))));
 
     for index in 0..20 {
         let name = &files[index];
