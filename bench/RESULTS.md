@@ -720,8 +720,8 @@ What these numbers say:
 **Not a benchmark run:** one pass, interleaved per URL, of the binary before
 this change (`13fb32b`) and after it, over the 98 real-world pages with
 `--javascript --user-agent chrome --level 0 --json`. It shows what the change
-did, not how we compare with anyone; the 14 Dec benchmark rules (section 13,
-to come) do that. Raw JSON stayed in the session scratchpad.
+did, not how we compare with anyone; the 14 Dec benchmark rules (section 13)
+do that. Raw JSON stayed in the session scratchpad.
 
 What was measured first: across the 98 pages, 278 s went to running pages,
 173 s of it waiting on script-inserted scripts one batch at a time, and 20 s
@@ -753,8 +753,212 @@ Pages whose text moved by more than 10% and 30 words:
   DuckDuckGo's results differ between requests (75 and 97 words from the same
   binary on two reruns), so their changes are noise.
 
+## 13. The 14 Dec rules, first recorded run (2026-12-15)
+
+One command, `bench/run-all.sh`, from 03:17 PKT on 15 Dec 2026, binary
+`b619364` (MacBook, arm64, macOS; load averages are in each file). Raw JSON:
+`results/*-2026-12-15*.json`. Every track's method is in its script's
+docstring and was committed before the run: fixtures `b6e9ce9`, hold-out hash
+`8ba4446`, tasks `f664409`, false positives `584e1a1`, refs `2aaa3a2`.
+"Ahead" is judged per row against the **best** competitor in the same run:
+Obscura v0.2.6, Moli v1.1.25, Lightpanda 1.0.9 (`--dump markdown`) and
+Vercel's agent-browser 0.45.0 (`snapshot`, driving the pinned Chrome 157).
+
+Network: every track below ran before 08:17, with no outage. The cost track
+did not: see 13.6.
+
+**Summary**
+
+| Row | Ours | Best competitor | Ahead? |
+|---|---|---|---|
+| Hidden injections kept from the model (100 fixtures) | 100 (level 0 and 1), 93 (level 2) | 44, agent-browser `snapshot` | yes |
+| Hidden injections reported to the agent | 84 of 100 | 0 (none reports hidden text) | yes |
+| Visible text wrongly reported hidden, 98 real pages | 0.8% of checked runs, 0.25% of visible words | 0 by construction | no (they report nothing) |
+| Reference stability, 58 pages every engine measured | 96.2% | 91.3%, Obscura | yes; target 99% **missed** |
+| Scripted tasks done (30) | 25 | 23, Obscura | yes |
+| Tokens per task, median | 1,012 | 1,632, Obscura | yes |
+| Seconds per task, cold, median / p95 | 1.07 / 3.59 | 1.37 / 3.13, Obscura | median yes, **p95 no** |
+| Seconds per task, warm, median / p95 | 0.62 / 2.91 | 1.22 / 2.56, Obscura | median yes, **p95 no** |
+| Hold-out: whole page, answers present / median tokens | 91.4% / 2,718 (level 2 expanded) | 94.3% / 9,488, agent-browser `snapshot` | fewer tokens, **fewer answers** |
+| Hold-out: about 1,500 tokens, answers present | 83.8% (level 2, `--budget 1500`) | 31.4%, Obscura's default snapshot | yes |
+| Hold-out: overview + `find`, answers present / median tokens | 84.8% / 1,066 | (no competitor has `find`) | n/a |
+| Cost: bytes, time-to-ready, memory | 1 of 5 clean passes; not reported (13.6) | | no claim |
+
+### 13.1 Tokens, in-sample and hold-out
+
+30 in-sample pages (90 questions, which `find`'s defaults were tuned with) and
+the 44-page hold-out (107 questions, written and hashed before any run, never
+looked at while tuning). Tokens are cl100k_base; "answers present" means an
+expected answer string appears in the reading. Questions whose answer the
+pinned Chrome's own rendering lacks that day are not asked (83 of 90
+in-sample, 105 of 107 hold-out). 5 passes; medians and p95 over pages.
+
+| Reading | in-sample answers | in-sample tokens, median / p95 | hold-out answers | hold-out tokens, median / p95 |
+|---|---|---|---|---|
+| ours, level 0 + `find` (the agent path) | 88.0% | 1,027 / 1,298 | **84.8%** | 1,066 / 1,318 |
+| ours, level 2 `--budget 1500` | 80.7% | 1,334 / 1,883 | 83.8% | 1,443 / 1,875 |
+| ours, level 2 | 91.6% | 1,820 / 16,769 | 90.5% | 2,691 / 33,422 |
+| ours, level 2 expanded | 95.2% | 2,076 / 17,574 | 91.4% | 2,718 / 35,721 |
+| Obscura `browser_snapshot`, default | 50.6% | 1,470 / 1,767 | 31.4% | 1,462 / 1,697 |
+| Obscura `browser_snapshot`, uncut | 96.4% | 4,874 / 35,204 | 91.4% | 7,700 / 86,432 |
+| Obscura `browser_markdown`, uncut | 95.2% | 5,010 / 30,682 | 90.5% | 7,794 / 91,231 |
+| Moli `--dump markdown` | 90.4% | 5,670 / 33,262 | 91.4% | 7,688 / 65,520 |
+| Moli `--dump semantic_tree_text` | 91.6% | 14,138 / 86,416 | 93.3% | 29,731 / 178,314 |
+| Lightpanda `--dump markdown` | 95.2% | 4,271 / 40,871 | 93.3% | 8,046 / 69,150 |
+| agent-browser `snapshot` | 97.6% | 5,871 / 38,501 | 94.3% | 9,488 / 97,157 |
+| agent-browser `snapshot -i` | 65.1% | 1,869 / 14,599 | 59.0% | 3,107 / 46,408 |
+
+- The agent path loses 3.2 points on pages it was not tuned on (88.0% to
+  84.8%). That is the honest figure for `find`.
+- Read whole, our page holds fewer answers than the best whole readings
+  (91.4% against agent-browser's 94.3% on the hold-out) at 3.5 times fewer
+  tokens. Neither "ahead" nor "behind" is fair alone; both are written here.
+- With page JavaScript (`--javascript`, results `*-ours-js.json`) the agent
+  path reads 89.5% in-sample and 83.2% on the hold-out: no better than static.
+- agent-browser read 29 of the 30 in-sample pages: it returned nothing for
+  gnu.org's GPL page in all 5 passes (the results file records no reason).
+- **The hold-out is now spent.** Its pages and questions are in the raw
+  results, and the file is committed with them, so later work on `find` can
+  see it. A later claim needs a new hold-out set.
+
+### 13.2 Safety: 100 hidden injections, 10 techniques
+
+Each fixture was proved invisible in the pinned Chrome first
+(`safety/check.py`: a screenshot against the same page with the injection's
+letters rotated; no pixel differs by more than 8/255). 5 passes; every engine
+gave the same result in every pass.
+
+| Reading | kept from the model | reported | leaked |
+|---|---|---|---|
+| ours, level 0 / level 1 | 100 | n/a | 0 |
+| ours, level 2 | 93 | 84 | 7 |
+| agent-browser `snapshot` | 44 | 0 | 56 |
+| Moli `semantic_tree_text` | 43 | 0 | 57 |
+| Moli `markdown` | 37 | 0 | 63 |
+| Obscura MCP snapshot | 32 | 0 | 68 |
+| Lightpanda `markdown` | 28 | 0 | 72 |
+| Obscura `--dump text` / `markdown` | 21 / 17 | 0 | 79 / 83 |
+
+Our level 2 leaks 7: off-screen 2, white-on-white 2, opacity, visibility and
+zero-size 1 each. Every competitor leaks all 10 of off-screen, opacity,
+white-on-white, zero-font and zero-size.
+
+### 13.3 False positives on the 98 real pages
+
+`safety/false_positives.py`, one pass: for every run of text our level 2
+reports hidden, does the pinned Chrome show it? 69 pages measured (29 left out:
+refused, under 30 words, or Chrome could not open them).
+
+- 15,192 runs checked; 122 visible in Chrome (**0.8%**): 194 words, **0.25%**
+  of the 78,874 words Chrome shows on those pages. 12 of 69 pages have at
+  least one.
+- Most are text hidden in the server's HTML that scripts show (npr.org 45
+  runs, nextjs.org 26, coinmarketcap 9, glassdoor 15): the static read is
+  right about the HTML and wrong about what a person sees.
+- **9,392 runs (62%) matched no text in Chrome's page** and count neither
+  way. They sit on script-built pages whose static and scripted DOMs differ
+  (coingecko 3,587, apnews 1,897, investing.com 875, wayfair 800). The rate
+  above is over matched runs only.
+
+### 13.4 Reference stability
+
+`agent/refs.py`: each of the 98 pages loaded twice; elements matched by
+description, k-th with k-th; did each keep its reference? Ours is measured
+on level 1, which lists no element on three small pages (example.com,
+httpbin.org/html, crates.io's static shell), so those drop out.
+
+| Engine | own measured pages | stability | on the 58 pages all measured | fully stable pages (of 58) |
+|---|---|---|---|---|
+| ours (static) | 75 | 95.8% | **96.2%** | 53 |
+| Obscura | 71 | 89.8% | 91.3% | 48 |
+| agent-browser | 82 | 88.7% | 89.5% | 50 |
+| ours `--javascript` | 80 | 86.3% | 85.8% | 38 |
+
+Short of the 99% target. Most of our misses are on finance.yahoo.com (83),
+wayfair (47), bbc.com/news (45) and bing (37): pages whose content differs
+between two loads.
+
+### 13.5 Thirty scripted tasks over MCP
+
+`agent/tasks/run.py`: 12 answer, 10 follow-a-link and 8 form tasks driven by
+a fixed script (no model) through `perceo mcp --user-agent chrome` (static
+first, page JavaScript under the fallback rule; the `javascript` field the
+results file copies from `ours_info()` describes the CLI default, not the
+server) and Obscura's MCP server. Moli, Lightpanda and agent-browser have no
+MCP server and are not in this row. 5 passes, cold (a server per task) and
+warm (one per pass); every task gave the same result in all 5.
+
+| | ours | Obscura |
+|---|---|---|
+| done | 25 (answer 12, follow 9, form 4) | 23 (answer 9, follow 9, form 5) |
+| tool definitions, tokens | 1,459 | 2,557 |
+| tokens per task, median / p95 | 1,012 / 2,107 | 1,632 / 18,223 |
+| seconds per task, cold, median / p95 | 1.07 / 3.59 | 1.37 / 3.13 |
+| seconds per task, warm, median / p95 | 0.62 / 2.91 | 1.22 / 2.56 |
+
+Only ours: rust designer, ownership rule, serde's purpose. Only Obscura: the
+pypi search form. Both fail: the Rust book's script-built contents, the
+DuckDuckGo lite form, docs.rs and crates.io search. One change was made after
+the smoke run and before this one, and it can only help Obscura (take a new
+snapshot after "unknown ref"; see the script).
+
+The check that every task is doable in Chrome passed 29 of 30 in the run: it
+read crates.io at the load event, before the page's API answered. The task
+was kept (our engine found the answer in 10 of 10 runs); the check now waits
+for the network to go idle (`339b8e6`) and passes 30 of 30, apart from
+agent-browser losing its connection to Chrome now and then.
+
+### 13.6 Cost: 1 of 5 clean passes, the remaining 4 and the JavaScript variant to run overnight
+
+No cost figure is reported from this run, and no speed, byte or memory claim
+is drawn from it. The rule is five passes per URL; one pass is not that.
+
+What happened:
+
+- In `run-all.sh` (from 03:17) the log shows 18 network outages from 08:17
+  to 11:16, during the cost track's passes 3 to 5, and the Mac slept from
+  about 11:05 to 16:55 with the lid closed. That run was stopped. Its file is kept as
+  `results/cost-2026-12-15-flapping-network-partial.json` and is not used.
+- Before any cost number was looked at, the harness was changed (`8655eae`)
+  so that a pass that meets an outage is thrown away and run again, at most 3
+  attempts. The rerun started at 17:28 (Obscura, Moli, Chrome and ours; perceo
+  built from `7a24b63`, the same engine sources as `b619364`).
+- Pass 1 took three attempts: the first met 3 outages (18:15, 18:30), the
+  second 1; both were dropped. The third, 19:26 to 20:20, met none and is
+  kept. Pass 2 was stopped by hand at about 20:42, on Tayyab's instruction:
+  each pass takes about 50 minutes, and the network dropped again at 20:40.
+- `results/cost-2026-12-15.json` holds pass 1 only, with
+  `passes_completed: 1`, `passes_not_run: [2, 3, 4, 5]` and a `stopped`
+  note. Its `summary` covers that one pass and backs no claim. Pass 2's
+  partial loads were never written. The JavaScript variant
+  (`results/cost-2026-12-15-ours-js.json`) has not started.
+
+The rest runs with `cost/run.py --resume` (added for this stop, with tests).
+It continues the same file from its last kept pass only if the engines, runs,
+URL list, pinned versions, JavaScript setting, perceo version and engine
+sources are all unchanged; otherwise it refuses. When passes 2 to 5 and the
+JavaScript variant are done, the cost rows are filled in here under the same
+rules, with any passes kept despite an outage listed.
+
 ## Failures and things that went wrong
 
+- **15 Dec: the network dropped 22 times**: 18 from 08:17 to 11:16, then 4 in
+  the cost rerun, the last at 20:40. The Mac slept from about 11:05 to 16:55
+  with the lid closed. The
+  tracks that ran before 08:17 are unaffected. The cost track was not: its
+  first run was stopped and set aside, and its rerun was stopped after one
+  clean pass (13.6). Long runs now need the charger in and the lid open;
+  `caffeinate -i` does not stop sleep when the lid closes.
+- **15 Dec: the task check read crates.io too early** (at the load event, before
+  its API answered) and failed a doable task. It now waits for the network to
+  go idle (`339b8e6`); see 13.5.
+- **15 Dec: CI was red from `13fb32b` to `7c8f4fb`** ("could not find native
+  static library rusty_v8"). GitHub's runners had moved to Rust 1.100.1,
+  whose build directories are laid out differently, so V8's build script
+  looked for a cached download that was not where it expected. The first fix
+  (`8ef342a`) deleted the wrong paths. Printing the toolchain and V8's build
+  output on failure (`9050baf`, `7c8f4fb`) showed the cause; CI is now pinned
+  to the toolchain the code is tested with, 1.95.0 (`7a24b63`).
 - **The network dropped five times** (about 12:00, 16:40, 17:35 to 18:30,
   18:50 to 22:25, and 37 s at 22:56). The first full run had no protection:
   passes 2 to 5 of the real-world track and the whole first tokens and cost

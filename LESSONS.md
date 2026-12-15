@@ -3,6 +3,19 @@
 Problem, root cause, fix, how to spot it next time. Newest first. General
 tool and OS lessons live in `~/.claude/LESSONS.md`.
 
+- **CI showed one failure and hid a second: a crate test had been failing since the safety
+  fixtures grew from 20 to 100.** Root cause: the test in `crates/snapshot/tests` reads the
+  bench's manifest and asserted 20 entries; while CI could not build V8, no test ran there, and
+  locally only the crates I touched were tested. Fix: the test asserts 100 and keeps checking the
+  hand-written 20 in full (`07cb3a6`). Spot it: after changing anything under `bench/` that a
+  crate test reads, run `cargo test --workspace`, not just the bench's tests; while CI is red, run
+  its exact commands locally before trusting "the build is the only problem". (2026-12-15, S5)
+
+- **A five-pass, four-hour benchmark had no way to continue after a stop**, so a stop meant
+  throwing away clean passes or mixing runs by hand. Fix: `cost/run.py --resume`, which continues
+  only a file made with identical settings and refuses otherwise. Spot it: any run longer than an
+  hour on a home network or a laptop needs a resume path before it starts. (2026-12-15, S5)
+
 - **A screenshot check called an invisible injection visible (1 of 100 fixtures).** Root cause: the
   hidden box (opacity 0) still took space, and the comparison text (the injection rotated) wrapped
   onto one more line, moving the paragraph below; the pixels that changed were the paragraph's.
