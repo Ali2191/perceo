@@ -451,6 +451,60 @@ class CostPassTest(unittest.TestCase):
             self.assertEqual(cost.run_pass(pages, ["ours"], None), 0)
         self.assertEqual(pages[0]["samples"]["ours"], [{"ok": False}])
 
+    def test_a_resumed_run_keeps_its_passes_and_counts(self) -> None:
+        pages = [{"url": "https://a.test/", "samples": {"ours": [{"ok": True, "kept": 1}]}}]
+        calls: list[tuple] = []
+        with mock.patch.multiple(
+            cost, measure=lambda *_a, **_k: {"ok": True}, online=lambda: True,
+            wait_until_online=lambda: None, log=lambda *_a: None,
+        ):
+            cost.run_passes(pages, ["ours"], None, 3, lambda *a: calls.append(a), done=1, outages=4, dropped=2)
+        self.assertEqual(pages[0]["samples"]["ours"], [{"ok": True, "kept": 1}, {"ok": True}, {"ok": True}])
+        self.assertEqual(calls, [(2, 4, [], 2), (3, 4, [], 2)])
+
+
+class CostResumeTest(unittest.TestCase):
+    """A results file is continued only if it was made with the same settings."""
+
+    PINS = {"OBSCURA_TAG": "v0.2.6"}
+
+    def _document(self, done: int = 1) -> dict:
+        return {
+            "schema": 2,
+            "engines": ["obscura", "ours"],
+            "method": {"runs_per_url": 5},
+            "pins": dict(self.PINS),
+            "perceo": {"version": "perceo 0.0.1", "javascript": False},
+            "passes_completed": done,
+            "pages": [{"url": u, "samples": {"obscura": [{}] * done, "ours": [{}] * done}} for u in ("a", "b")],
+        }
+
+    def _check(self, document: dict, **changes) -> list[str]:
+        settings = dict(
+            engines=["obscura", "ours"], runs=5, urls=["a", "b"], pins=dict(self.PINS),
+            javascript=False, perceo_version="perceo 0.0.1",
+        )
+        settings.update(changes)
+        return cost.resume_mismatches(document, **settings)
+
+    def test_the_same_settings_resume(self) -> None:
+        self.assertEqual(self._check(self._document()), [])
+
+    def test_other_settings_are_refused(self) -> None:
+        document = self._document()
+        self.assertTrue(self._check(document, engines=["ours"]))
+        self.assertTrue(self._check(document, runs=3))
+        self.assertTrue(self._check(document, urls=["a"]))
+        self.assertTrue(self._check(document, pins={"OBSCURA_TAG": "v0.2.7"}))
+        self.assertTrue(self._check(document, javascript=True))
+        self.assertTrue(self._check(document, perceo_version="perceo 0.0.2"))
+
+    def test_a_file_whose_samples_do_not_match_its_pass_count_is_refused(self) -> None:
+        document = self._document()
+        document["pages"][1]["samples"]["ours"].append({})
+        self.assertTrue(self._check(document))
+        self.assertTrue(self._check(self._document(done=6)))
+
 
 class ScriptedTasksTest(unittest.TestCase):
     def test_elements_are_found_by_their_printed_label_or_name(self) -> None:

@@ -46,11 +46,21 @@ the loads that do succeed are slowed too; a pass that overlapped an outage on
 every attempt is kept and listed in `passes_overlapping_an_outage`. (Added
 15 Dec 2026 after the recorded run's passes 3 to 5 met about 15 outages.)
 
+The file is written after every kept pass; `passes_not_run` lists the passes
+still missing, and `finished_at` appears only when all of them ran. With
+--resume, a run continues the --out file from its last kept pass, but only if
+that file was made with the same engines, runs, URL list, pinned versions,
+JavaScript setting, perceo version and engine sources; otherwise it refuses.
+Kept passes and Chrome's reference word counts are reused as they are. A
+finished file is left alone; a missing one is started. (Added 15 Dec 2026, when
+the rerun was stopped after one clean pass.)
+
 Not measured here: warm (cached, second-visit) time-to-ready. Both engines run
 a fresh process per page in this track, so every load is cold.
 
 Usage:
     bench/.venv/bin/python bench/cost/run.py [--runs 5] [--limit N] [--sites FILE] [--engines obscura,chrome,ours]
+        [--ours-javascript] [--out FILE] [--resume]
 """
 
 from __future__ import annotations
@@ -544,16 +554,19 @@ def run_passes(
     proxy: CountingProxy,
     runs: int,
     after_pass: Callable[[int, int, list[int], int], None],
+    done: int = 0,
+    outages: int = 0,
+    dropped: int = 0,
+    overlapping: Optional[list[int]] = None,
 ) -> None:
-    """`runs` passes; a pass that met an outage is dropped and run again, up to MAX_PASS_ATTEMPTS.
+    """Passes done+1 to `runs`; a pass that met an outage is dropped and run again, up to MAX_PASS_ATTEMPTS.
 
     after_pass(passes done, outages so far, passes kept despite an outage, passes dropped) is
-    called after every kept pass, so the caller can checkpoint.
+    called after every kept pass, so the caller can checkpoint. done, outages, dropped and
+    overlapping carry over the counts of a resumed file.
     """
-    outages = 0
-    dropped = 0
-    overlapping: list[int] = []
-    for run in range(runs):
+    overlapping = list(overlapping or [])
+    for run in range(done, runs):
         for attempt in range(1, MAX_PASS_ATTEMPTS + 1):
             log(f"cost: pass {run + 1} of {runs} over {len(pages)} pages (attempt {attempt})")
             wait_until_online()
@@ -573,6 +586,56 @@ def run_passes(
         after_pass(run + 1, outages, overlapping, dropped)
 
 
+def resume_mismatches(
+    document: dict[str, Any],
+    engines: Sequence[str],
+    runs: int,
+    urls: Sequence[str],
+    pins: dict[str, Any],
+    javascript: bool,
+    perceo_version: Optional[str],
+) -> list[str]:
+    """Why `document` cannot be continued with these settings; empty when it can."""
+    problems: list[str] = []
+    if document.get("schema") != 2:
+        problems.append(f"schema {document.get('schema')!r}, expected 2")
+    if document.get("engines") != list(engines):
+        problems.append(f"engines {document.get('engines')} in the file, {list(engines)} asked for")
+    if document.get("method", {}).get("runs_per_url") != runs:
+        problems.append(f"runs {document.get('method', {}).get('runs_per_url')} in the file, {runs} asked for")
+    pages = document.get("pages", [])
+    if [page.get("url") for page in pages] != list(urls):
+        problems.append("the URL list differs")
+    if document.get("pins") != pins:
+        problems.append("the pinned versions differ")
+    if "ours" in engines:
+        recorded = document.get("perceo", {})
+        if recorded.get("javascript") != javascript:
+            problems.append(f"javascript {recorded.get('javascript')} in the file, {javascript} asked for")
+        if recorded.get("version") != perceo_version:
+            problems.append(f"perceo {recorded.get('version')!r} in the file, {perceo_version!r} now")
+    done = document.get("passes_completed", 0)
+    if not isinstance(done, int) or not 0 <= done <= runs:
+        problems.append(f"passes_completed {done!r} is not between 0 and {runs}")
+    elif any(len(page.get("samples", {}).get(engine, [])) != done for page in pages for engine in engines):
+        problems.append(f"some page does not have exactly {done} samples per engine")
+    return problems
+
+
+def engine_sources_changed_since(commit: str) -> bool:
+    """True if the engine's sources differ between `commit` and the working tree.
+
+    Integration tests (crates/*/tests) are left out: they are not built into the binary.
+    """
+    sources = ["crates", ":(exclude,glob)crates/*/tests/**", "Cargo.toml", "Cargo.lock"]
+    result = subprocess.run(
+        ["git", "-C", str(Path(__file__).resolve().parents[2]), "diff", "--quiet", commit, "--", *sources],
+        capture_output=True,
+        timeout=30,
+    )
+    return result.returncode != 0
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=int, default=5, help="loads per URL per engine (default 5)")
@@ -585,6 +648,11 @@ def main() -> int:
         help=f"comma-separated, from: {', '.join(ENGINES)} (default: {','.join(DEFAULT_ENGINES)})",
     )
     parser.add_argument("--ours-javascript", action="store_true", help="run our engine with --javascript")
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="continue --out from its last kept pass if it was made with the same settings (start it if absent)",
+    )
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
@@ -596,6 +664,8 @@ def main() -> int:
 
     try:
         sites = load_sites(args.sites)[: args.limit]
+        if args.resume and args.out.exists():
+            return resume(args, engines, sites)
         document: dict[str, Any] = {
             "schema": 2,
             "generated_by": "bench/cost/run.py",
@@ -614,6 +684,7 @@ def main() -> int:
             "load_before": load_average(),
         }
         pages: list[dict[str, Any]] = [{"url": url, "samples": {engine: [] for engine in engines}} for url in sites]
+        document["passes_not_run"] = list(range(1, args.runs + 1))
         if "ours" in engines:
             document["perceo"] = ours_info()
             document["perceo"]["user_agent"] = OURS_USER_AGENT
@@ -627,31 +698,75 @@ def main() -> int:
             for page in pages:
                 page["chrome_reference_words"] = reference_words(page["url"])
             document.update(reference_finished_at=now_iso(), load_after_reference=load_average())
-        proxy = CountingProxy()
-        proxy.start()
-        try:
-
-            def checkpoint(done: int, outages: int, overlapping: list[int], dropped: int) -> None:
-                document.setdefault("load_per_pass", []).append(load_average())
-                document.update(
-                    passes_completed=done,
-                    network_outages_waited_out=outages,
-                    passes_dropped_for_an_outage=dropped,
-                    passes_overlapping_an_outage=overlapping,
-                    summary=summarize(pages),
-                    pages=pages,
-                )
-                write_json(args.out, document)
-
-            run_passes(pages, engines, proxy, args.runs, checkpoint)
-        finally:
-            proxy.stop()
-        document.update(finished_at=now_iso(), load_after=load_average())
-        write_json(args.out, document)
-        log(f"cost: written to {args.out}")
+        run_and_write(document, pages, engines, args.runs, args.out)
     except (SetupError, NetworkDown) as err:
         print(f"cost: {err}", file=sys.stderr)
         return 2
+    return 0
+
+
+def run_and_write(
+    document: dict[str, Any], pages: list[dict[str, Any]], engines: Sequence[str], runs: int, out: Path
+) -> None:
+    """Runs the passes still missing from `document`, writing it after each kept pass and at the end."""
+    proxy = CountingProxy()
+    proxy.start()
+    try:
+
+        def checkpoint(done: int, outages: int, overlapping: list[int], dropped: int) -> None:
+            document.setdefault("load_per_pass", []).append(load_average())
+            document.update(
+                passes_completed=done,
+                passes_not_run=list(range(done + 1, runs + 1)),
+                network_outages_waited_out=outages,
+                passes_dropped_for_an_outage=dropped,
+                passes_overlapping_an_outage=overlapping,
+                summary=summarize(pages),
+                pages=pages,
+            )
+            write_json(out, document)
+
+        run_passes(
+            pages,
+            engines,
+            proxy,
+            runs,
+            checkpoint,
+            done=document.get("passes_completed", 0),
+            outages=document.get("network_outages_waited_out", 0),
+            dropped=document.get("passes_dropped_for_an_outage", 0),
+            overlapping=document.get("passes_overlapping_an_outage", []),
+        )
+    finally:
+        proxy.stop()
+    document.update(finished_at=now_iso(), load_after=load_average())
+    write_json(out, document)
+    log(f"cost: written to {out}")
+
+
+def resume(args: argparse.Namespace, engines: Sequence[str], sites: Sequence[str]) -> int:
+    """Continues args.out from its last kept pass, or refuses if it was made with other settings."""
+    document = json.loads(args.out.read_text(encoding="utf-8"))
+    perceo = ours_info() if "ours" in engines else {}
+    problems = resume_mismatches(
+        document, engines, args.runs, sites, load_versions(), args.ours_javascript, perceo.get("version")
+    )
+    if "ours" in engines:
+        recorded_commit = document.get("perceo", {}).get("commit", "")
+        if perceo.get("engine_sources_modified") or engine_sources_changed_since(recorded_commit):
+            problems.append(f"the engine's sources changed since {recorded_commit[:7]}, which the file measured")
+    if problems:
+        print(f"cost: will not resume {args.out}: " + "; ".join(problems), file=sys.stderr)
+        return 2
+    if "finished_at" in document:
+        log(f"cost: {args.out} is already finished; nothing to resume")
+        return 0
+    done = document.get("passes_completed", 0)
+    log(f"cost: resuming {args.out} after pass {done} of {args.runs}")
+    document.setdefault("resumed", []).append(
+        {"at": now_iso(), "after_pass": done, "commit": perceo.get("commit"), "load": load_average()}
+    )
+    run_and_write(document, document["pages"], engines, args.runs, args.out)
     return 0
 
 
