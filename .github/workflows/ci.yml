@@ -46,6 +46,8 @@ jobs:
       - name: Show what the v8 build script did (failures only)
         if: failure()
         run: |
+          rustc -Vv; cargo -V
+          find target -maxdepth 5 \( -name gn_out -o -name 'librusty_v8*' -o -path '*build/v8*' -prune \) -print | head -40
           ls -la target/debug/gn_out/obj || true
           ls -d target/debug/build/v8-* target/debug/.fingerprint/v8-* || true
           for f in target/debug/build/v8-*/output target/debug/build/v8-*/stderr; do echo "== $f"; cat "$f"; done || true
