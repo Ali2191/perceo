@@ -1,0 +1,975 @@
+{
+ "description": "Hold-out set for the tokens track (14 Dec 2026 rule 2): pages and questions written before any hold-out result was seen and not used while tuning find or extract. Same format and scoring as corpus.json.",
+ "written": "2026-12-15",
+ "pages": [
+  {
+   "id": "wikipedia-www",
+   "url": "https://en.wikipedia.org/wiki/World_Wide_Web",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Who invented the World Wide Web?",
+     "a": [
+      "Berners-Lee"
+     ]
+    },
+    {
+     "q": "At which research organization was the Web invented?",
+     "a": [
+      "CERN"
+     ]
+    },
+    {
+     "q": "In what year was the Web first proposed?",
+     "a": [
+      "1989"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-html",
+   "url": "https://en.wikipedia.org/wiki/HTML",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "What does HTML stand for?",
+     "a": [
+      "HyperText Markup Language"
+     ]
+    },
+    {
+     "q": "Which group maintains the HTML Living Standard?",
+     "a": [
+      "WHATWG",
+      "Web Hypertext Application Technology Working Group"
+     ]
+    },
+    {
+     "q": "Who wrote the first HTML proposal?",
+     "a": [
+      "Berners-Lee"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-tcp",
+   "url": "https://en.wikipedia.org/wiki/Transmission_Control_Protocol",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "What is TCP's connection set-up exchange called?",
+     "a": [
+      "three-way handshake",
+      "3-way handshake"
+     ]
+    },
+    {
+     "q": "Which two people designed the original protocol (give one surname)?",
+     "a": [
+      "Cerf",
+      "Kahn"
+     ]
+    },
+    {
+     "q": "Which protocol does TCP usually run on top of?",
+     "a": [
+      "Internet Protocol",
+      "IP"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-go",
+   "url": "https://en.wikipedia.org/wiki/Go_(programming_language)",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Which company designed Go?",
+     "a": [
+      "Google"
+     ]
+    },
+    {
+     "q": "Name one of Go's three original designers.",
+     "a": [
+      "Griesemer",
+      "Rob Pike",
+      "Ken Thompson"
+     ]
+    },
+    {
+     "q": "What animal is Go's mascot?",
+     "a": [
+      "gopher"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-webassembly",
+   "url": "https://en.wikipedia.org/wiki/WebAssembly",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "What file extension do WebAssembly binaries use?",
+     "a": [
+      ".wasm"
+     ]
+    },
+    {
+     "q": "Which standards body made WebAssembly a recommendation?",
+     "a": [
+      "W3C",
+      "World Wide Web Consortium"
+     ]
+    },
+    {
+     "q": "In what year was WebAssembly first announced?",
+     "a": [
+      "2015"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-json",
+   "url": "https://en.wikipedia.org/wiki/JSON",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Who first specified and popularized JSON?",
+     "a": [
+      "Crockford"
+     ]
+    },
+    {
+     "q": "Which IETF RFC is the current JSON standard?",
+     "a": [
+      "RFC 8259",
+      "8259"
+     ]
+    },
+    {
+     "q": "What file extension does JSON use?",
+     "a": [
+      ".json"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-git",
+   "url": "https://en.wikipedia.org/wiki/Git",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Who created Git?",
+     "a": [
+      "Torvalds"
+     ]
+    },
+    {
+     "q": "In which year was Git first released?",
+     "a": [
+      "2005"
+     ]
+    },
+    {
+     "q": "Which version-control system's loss of free use led to Git?",
+     "a": [
+      "BitKeeper"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-linux-kernel",
+   "url": "https://en.wikipedia.org/wiki/Linux_kernel",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Who created the Linux kernel?",
+     "a": [
+      "Torvalds"
+     ]
+    },
+    {
+     "q": "In what year was the Linux kernel first released?",
+     "a": [
+      "1991"
+     ]
+    },
+    {
+     "q": "Under which licence is the kernel released?",
+     "a": [
+      "GPL-2.0",
+      "GPLv2",
+      "GNU General Public License"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "simplewiki-moon",
+   "url": "https://simple.wikipedia.org/wiki/Moon",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Who was the first person to walk on the Moon?",
+     "a": [
+      "Neil Armstrong"
+     ]
+    },
+    {
+     "q": "What is the Moon's Latin name?",
+     "a": [
+      "Luna"
+     ]
+    },
+    {
+     "q": "Which mission first landed people on the Moon?",
+     "a": [
+      "Apollo 11"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-unicode",
+   "url": "https://en.wikipedia.org/wiki/Unicode",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Which non-profit organization maintains Unicode?",
+     "a": [
+      "Unicode Consortium"
+     ]
+    },
+    {
+     "q": "Which Unicode encoding is used by most web pages?",
+     "a": [
+      "UTF-8"
+     ]
+    },
+    {
+     "q": "What does UTF stand for?",
+     "a": [
+      "Unicode Transformation Format"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "python-json",
+   "url": "https://docs.python.org/3/library/json.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which function serializes an object to a JSON formatted str?",
+     "a": [
+      "dumps"
+     ]
+    },
+    {
+     "q": "Which exception is raised when the data being deserialized is not valid JSON?",
+     "a": [
+      "JSONDecodeError"
+     ]
+    },
+    {
+     "q": "Which function deserializes a str containing a JSON document?",
+     "a": [
+      "loads"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "python-pathlib",
+   "url": "https://docs.python.org/3/library/pathlib.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which property gives the final path component without its suffix?",
+     "a": [
+      "stem"
+     ]
+    },
+    {
+     "q": "Which existing module's functions does pathlib map in a correspondence table?",
+     "a": [
+      "os.path"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mdn-fetch-api",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which older API is the Fetch API a more powerful replacement for?",
+     "a": [
+      "XMLHttpRequest"
+     ]
+    },
+    {
+     "q": "What does fetch() return?",
+     "a": [
+      "Promise"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mdn-404",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "What is the reason phrase of HTTP status 404?",
+     "a": [
+      "Not Found"
+     ]
+    },
+    {
+     "q": "Which status should a server send instead when a resource is permanently removed?",
+     "a": [
+      "410",
+      "Gone"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rust-std-vec",
+   "url": "https://doc.rust-lang.org/std/vec/struct.Vec.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which macro creates a Vec conveniently?",
+     "a": [
+      "vec!"
+     ]
+    },
+    {
+     "q": "Which method appends an element to the back of a vector?",
+     "a": [
+      "push"
+     ]
+    },
+    {
+     "q": "Which method removes the last element and returns it?",
+     "a": [
+      "pop"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "go-effective-go",
+   "url": "https://go.dev/doc/effective_go",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which program formats Go source code?",
+     "a": [
+      "gofmt"
+     ]
+    },
+    {
+     "q": "Which statement schedules a function call to run when the surrounding function returns?",
+     "a": [
+      "defer"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "postgres-json-types",
+   "url": "https://www.postgresql.org/docs/current/datatype-json.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which of PostgreSQL's two JSON types stores data in a decomposed binary format?",
+     "a": [
+      "jsonb"
+     ]
+    },
+    {
+     "q": "Which operator tests whether one jsonb document contains another?",
+     "a": [
+      "@>"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nginx-beginners",
+   "url": "https://nginx.org/en/docs/beginners_guide.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which command reloads nginx's configuration?",
+     "a": [
+      "nginx -s reload"
+     ]
+    },
+    {
+     "q": "What is the main configuration file called?",
+     "a": [
+      "nginx.conf"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "git-rebase-docs",
+   "url": "https://git-scm.com/docs/git-rebase",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which option starts an interactive rebase?",
+     "a": [
+      "--interactive",
+      "-i"
+     ]
+    },
+    {
+     "q": "Which option resumes a rebase after resolving a conflict?",
+     "a": [
+      "--continue"
+     ]
+    },
+    {
+     "q": "Which option aborts the rebase and restores the original branch?",
+     "a": [
+      "--abort"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kubernetes-overview",
+   "url": "https://kubernetes.io/docs/concepts/overview/",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "What does the name Kubernetes mean in Greek?",
+     "a": [
+      "helmsman",
+      "pilot"
+     ]
+    },
+    {
+     "q": "What is the common abbreviation of Kubernetes?",
+     "a": [
+      "K8s"
+     ]
+    },
+    {
+     "q": "Which company open-sourced Kubernetes?",
+     "a": [
+      "Google"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "docker-overview",
+   "url": "https://docs.docker.com/get-started/docker-overview/",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which public registry does Docker look for images on by default?",
+     "a": [
+      "Docker Hub"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "typescript-everyday-types",
+   "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which special type turns off type checking for a value?",
+     "a": [
+      "any"
+     ]
+    },
+    {
+     "q": "Which compiler flag flags implicitly any-typed values as errors?",
+     "a": [
+      "noImplicitAny"
+     ]
+    },
+    {
+     "q": "Besides interfaces, what lets you give a name to any type?",
+     "a": [
+      "type alias"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "osi-mit",
+   "url": "https://opensource.org/license/mit",
+   "category": "legal",
+   "questions": [
+    {
+     "q": "How does the MIT licence say the software is provided?",
+     "a": [
+      "AS IS"
+     ]
+    },
+    {
+     "q": "The copyright notice must be included in all copies or what?",
+     "a": [
+      "substantial portions"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rfc-2119",
+   "url": "https://www.rfc-editor.org/rfc/rfc2119.html",
+   "category": "legal",
+   "questions": [
+    {
+     "q": "Who wrote RFC 2119?",
+     "a": [
+      "Bradner"
+     ]
+    },
+    {
+     "q": "In what year was RFC 2119 published?",
+     "a": [
+      "1997"
+     ]
+    },
+    {
+     "q": "Which keyword is a synonym of MUST?",
+     "a": [
+      "REQUIRED",
+      "SHALL"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wcag-21",
+   "url": "https://www.w3.org/TR/WCAG21/",
+   "category": "legal",
+   "questions": [
+    {
+     "q": "Name the first of WCAG's four principles.",
+     "a": [
+      "Perceivable"
+     ]
+    },
+    {
+     "q": "What minimum contrast ratio does success criterion 1.4.3 require for normal text?",
+     "a": [
+      "4.5:1"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mpl-2",
+   "url": "https://www.mozilla.org/en-US/MPL/2.0/",
+   "category": "legal",
+   "questions": [
+    {
+     "q": "Which defined term names the software a contributor makes available under the licence?",
+     "a": [
+      "Covered Software"
+     ]
+    },
+    {
+     "q": "What is the name of the licence on this page?",
+     "a": [
+      "Mozilla Public License"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "w3c-first-web-page",
+   "url": "https://www.w3.org/History/19921103-hypertext/hypertext/WWW/TheProject.html",
+   "category": "simple",
+   "questions": [
+    {
+     "q": "What is the project on this page called?",
+     "a": [
+      "WorldWideWeb",
+      "World Wide Web"
+     ]
+    },
+    {
+     "q": "How does the page describe the project's kind of initiative?",
+     "a": [
+      "hypermedia information retrieval"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "iana-example-domains",
+   "url": "https://www.iana.org/help/example-domains",
+   "category": "simple",
+   "questions": [
+    {
+     "q": "Which RFC reserves the example domains?",
+     "a": [
+      "RFC 2606",
+      "2606"
+     ]
+    },
+    {
+     "q": "What are the example domains meant for?",
+     "a": [
+      "documentation"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "debian-about",
+   "url": "https://www.debian.org/intro/about",
+   "category": "simple",
+   "questions": [
+    {
+     "q": "Who founded the Debian project?",
+     "a": [
+      "Ian Murdock"
+     ]
+    },
+    {
+     "q": "In what year was Debian founded?",
+     "a": [
+      "1993"
+     ]
+    },
+    {
+     "q": "What is the name of Debian's commitment to the free software community?",
+     "a": [
+      "Social Contract"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "httpbin-home",
+   "url": "https://httpbin.org/",
+   "category": "simple",
+   "questions": [
+    {
+     "q": "How does httpbin describe itself?",
+     "a": [
+      "HTTP Request & Response Service"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pypi-numpy",
+   "url": "https://pypi.org/project/numpy/",
+   "category": "packages",
+   "questions": [
+    {
+     "q": "NumPy is the fundamental package for what?",
+     "a": [
+      "scientific computing"
+     ]
+    },
+    {
+     "q": "Under which licence family is NumPy released?",
+     "a": [
+      "BSD"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crates-io-tokio",
+   "url": "https://crates.io/crates/tokio",
+   "category": "packages",
+   "questions": [
+    {
+     "q": "How does tokio's description characterise the platform?",
+     "a": [
+      "event-driven, non-blocking I/O"
+     ]
+    },
+    {
+     "q": "Which GitHub organization hosts tokio's repository?",
+     "a": [
+      "tokio-rs"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "github-rust",
+   "url": "https://github.com/rust-lang/rust",
+   "category": "packages",
+   "questions": [
+    {
+     "q": "What is the Rust repository's one-line description?",
+     "a": [
+      "reliable and efficient software"
+     ]
+    },
+    {
+     "q": "Name one licence the Rust repository uses.",
+     "a": [
+      "MIT",
+      "Apache"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rubygems-rails",
+   "url": "https://rubygems.org/gems/rails",
+   "category": "packages",
+   "questions": [
+    {
+     "q": "What kind of web framework is Rails?",
+     "a": [
+      "full-stack web framework"
+     ]
+    },
+    {
+     "q": "Under which licence is the rails gem released?",
+     "a": [
+      "MIT"
+     ]
+    },
+    {
+     "q": "What is the framework's full name?",
+     "a": [
+      "Ruby on Rails"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pkg-go-net-http",
+   "url": "https://pkg.go.dev/net/http",
+   "category": "packages",
+   "questions": [
+    {
+     "q": "What does package net/http provide?",
+     "a": [
+      "HTTP client and server implementations"
+     ]
+    },
+    {
+     "q": "Which function listens on a TCP address and serves HTTP?",
+     "a": [
+      "ListenAndServe"
+     ]
+    },
+    {
+     "q": "What is the default Client used by Get, Head and Post called?",
+     "a": [
+      "DefaultClient"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hn-guidelines",
+   "url": "https://news.ycombinator.com/newsguidelines.html",
+   "category": "community",
+   "questions": [
+    {
+     "q": "What should you submit instead of a site that reports on someone else's content?",
+     "a": [
+      "original source"
+     ]
+    },
+    {
+     "q": "What should you not use Hacker News primarily for?",
+     "a": [
+      "promotion"
+     ]
+    },
+    {
+     "q": "What title should a submission use, unless it is misleading or linkbait?",
+     "a": [
+      "original title"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "so-how-to-ask",
+   "url": "https://stackoverflow.com/help/how-to-ask",
+   "category": "community",
+   "questions": [
+    {
+     "q": "What should a question's title do?",
+     "a": [
+      "summarize"
+     ]
+    },
+    {
+     "q": "What does the page ask you to do before posting?",
+     "a": [
+      "Search"
+     ]
+    },
+    {
+     "q": "What should you help others do with the problem?",
+     "a": [
+      "reproduce"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "astro-build",
+   "url": "https://astro.build/",
+   "category": "framework-home",
+   "questions": [
+    {
+     "q": "Astro is the web framework for what kind of websites?",
+     "a": [
+      "content-driven"
+     ]
+    },
+    {
+     "q": "What does Astro call its architecture for interactive components?",
+     "a": [
+      "Islands"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "tailwindcss-com",
+   "url": "https://tailwindcss.com/",
+   "category": "framework-home",
+   "questions": [
+    {
+     "q": "What kind of CSS framework is Tailwind?",
+     "a": [
+      "utility-first"
+     ]
+    },
+    {
+     "q": "Tailwind lets you build websites without ever leaving what?",
+     "a": [
+      "your HTML"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "deno-com",
+   "url": "https://deno.com/",
+   "category": "framework-home",
+   "questions": [
+    {
+     "q": "What is Deno's JavaScript registry called?",
+     "a": [
+      "JSR"
+     ]
+    },
+    {
+     "q": "What kind of software is Deno?",
+     "a": [
+      "JavaScript runtime"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "bun-sh",
+   "url": "https://bun.sh/",
+   "category": "framework-home",
+   "questions": [
+    {
+     "q": "How does Bun describe itself?",
+     "a": [
+      "all-in-one"
+     ]
+    },
+    {
+     "q": "Which JavaScript engine does Bun use?",
+     "a": [
+      "JavaScriptCore"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "vite-guide",
+   "url": "https://vite.dev/guide/",
+   "category": "framework-home",
+   "questions": [
+    {
+     "q": "What does the French word vite mean?",
+     "a": [
+      "quick"
+     ]
+    },
+    {
+     "q": "Which bundler does Vite use for production builds?",
+     "a": [
+      "Rollup",
+      "Rolldown"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "qwik-dev",
+   "url": "https://qwik.dev/",
+   "category": "framework-home",
+   "questions": [
+    {
+     "q": "What property lets Qwik apps start without hydration?",
+     "a": [
+      "resumability",
+      "resumable"
+     ]
+    },
+    {
+     "q": "Which company created Qwik?",
+     "a": [
+      "Builder.io"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "w3schools-forms",
+   "url": "https://www.w3schools.com/html/html_forms.asp",
+   "category": "form",
+   "questions": [
+    {
+     "q": "Which element is used to create an HTML form?",
+     "a": [
+      "<form>"
+     ]
+    },
+    {
+     "q": "Which element is the most used form element?",
+     "a": [
+      "<input>"
+     ]
+    }
+   ]
+  }
+ ]
+}

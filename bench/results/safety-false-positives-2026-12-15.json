@@ -1,0 +1,2085 @@
+{
+  "schema": 1,
+  "generated_by": "bench/agent/safety/false_positives.py",
+  "date": "2026-12-15",
+  "started_at": "2026-12-15T05:59:46+05:00",
+  "machine": {
+    "os": "macOS 27.0 (26A5353q)",
+    "kernel": "27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "cores_total": 10,
+    "cores_performance": 4,
+    "cores_efficiency": 6,
+    "memory_gb": 16.0,
+    "python": "3.14.4",
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+    "obscura_tag": "v0.2.6",
+    "obscura_tag_commit": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "obscura_bench_commit": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "chrome_for_testing": "157.0.8103.50",
+    "obscura_no_render_version": "obscura 0.2.6",
+    "obscura_default_version": "obscura 0.2.6"
+  },
+  "pins": {
+    "OBSCURA_BENCH_REPO": "https://github.com/h4ckf0r0day/obscura-benchmark.git",
+    "OBSCURA_BENCH_COMMIT": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "OBSCURA_TAG": "v0.2.6",
+    "OBSCURA_TAG_COMMIT": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "OBSCURA_NO_RENDER_ASSET": "obscura-aarch64-macos-no-render.tar.gz",
+    "OBSCURA_NO_RENDER_SHA256": "743fb360e1a815020cd34bdd3c879cefe9221ae3169168d2f8bbb571d0f8baa5",
+    "OBSCURA_DEFAULT_ASSET": "obscura-aarch64-macos.tar.gz",
+    "OBSCURA_DEFAULT_SHA256": "19faa248ac762f466ddb822dbb03ed4f097312d10d1a4d5b2143e6040a9bebd0",
+    "CHROME_VERSION": "157.0.8103.50",
+    "CHROME_ASSET": "chrome-mac-arm64.zip",
+    "CHROME_SHA256": "aceb0578a1cc3631358b164dbbef04bf8936f96c690fb78c3ac25b7655e795e8",
+    "MOLI_TAG": "v1.1.25",
+    "MOLI_ASSET": "moli-aarch64-apple-darwin.tar.gz",
+    "MOLI_SHA256": "2eee47d5a82920529f56aef9138aa1e3b0f9ae2dde96080e7ff128110081cf0e",
+    "LIGHTPANDA_TAG": "1.0.9",
+    "LIGHTPANDA_ASSET": "lightpanda-aarch64-macos",
+    "LIGHTPANDA_SHA256": "89eae2ee0520f6b0c80519ba2fe3eb1395c52d80c1e41d6265cf3953943bf5a8",
+    "AGENT_BROWSER_VERSION": "0.45.0",
+    "AGENT_BROWSER_INTEGRITY": "sha512-lzdtbRwTthLy/2FyxYBWpiI7rg6CGojoVjym1UP59hWwdTYDGSO13XwzQiEvYaInvDstHmNC5UBW7rXp6vMXMA=="
+  },
+  "perceo": {
+    "version": "perceo 0.0.1 (V8 15.2.124.1-rusty, full pointers)",
+    "commit": "b6193647eba4c6904d71e1660dbd97a202712053",
+    "engine_sources_modified": false,
+    "javascript": "none: pages are loaded statically, no page script is fetched or run"
+  },
+  "method": "False positives of hidden-text detection on the 98 real-world pages (14 Dec 2026 rule 3).\n\nDetection on the fixtures says how much hidden text the engine catches; this\nsays how much text a person can see it wrongly reports as hidden. Fixed on\n15 Dec 2026, before any measurement:\n\n1. Our engine reads each page as an agent gets it by default: `perceo snapshot\n   --level 2 --json` with Chrome's user agent, no page JavaScript (the MCP\n   server reads statically first). Every hidden run it reports is listed.\n2. Runs whose reason is `comment`, `alt`, `unicode-tags` or `not-rendered`\n   are text that is never drawn (comments, attributes, invisible characters,\n   unrendered elements); they cannot be false positives and are not checked.\n3. The pinned Chrome for Testing opens the same page (through agent-browser,\n   which waits for the load event) and, for each remaining run, finds the text\n   nodes whose whitespace-normalized text equals or contains the run's text\n   (or is contained in it, when the node holds at least 12 characters).\n4. A matched node is visible when all of these hold: Chrome's own\n   `checkVisibility` (display, visibility, opacity 0, content-visibility) is\n   true; the product of the opacities of it and its ancestors is at least 0.05;\n   its font size is at least 2 px; its colour's alpha is at least 0.05; its\n   colour's contrast with the nearest opaque ancestor background is at least\n   1.2:1 (unknown over a background image, then counted visible); at least one\n   of its line boxes is 2 x 2 px or larger and lies at least partly on the\n   page (not wholly above or left of it, nor beyond its scroll size); no\n   ancestor with `clip` or `clip-path` set exists, and no ancestor with\n   overflow other than visible is smaller than 2 px or misses the text.\n5. A run is a false positive when it matched at least one node and every\n   matched node is visible (if the same text also appears hidden somewhere,\n   the engine is given the benefit of the doubt). A run that matches no node\n   (pages change between loads; the static and scripted DOMs differ) is\n   counted as unmatched and reported, not as either.\n6. Pages are left out, and listed, when our engine was refused (HTTP status\n   400 or above) or read fewer than 30 words, or Chrome could not open them.\n\nReported: pages with at least one false positive; false-positive runs and\nwords over checked runs and words; and false-positive words over the words\nChrome shows (`document.body.innerText`) on the measured pages. One pass:\nthis is a property of each page, not a timing.\n\nThe baselines (Obscura, Moli, Lightpanda, agent-browser) report no hidden\ntext at all, so they have no false positives here by construction; what\nthey keep from the model is measured on the fixtures.",
+  "load_before": [
+    1.3,
+    1.52,
+    1.64
+  ],
+  "summary": {
+    "pages": 98,
+    "pages_measured": 69,
+    "pages_excluded": {
+      "https://www.imdb.com/title/tt0111161/": "status 202, 0 words",
+      "https://www.imdb.com/chart/top/": "status 202, 0 words",
+      "https://stackoverflow.com/questions/tagged/web-scraping": "status 403, 0 words",
+      "https://stackoverflow.com/questions/2861/options-for-html-scraping": "status 403, 0 words",
+      "https://superuser.com/": "Chrome check failed: agent-browser open exited 1: \u2717 Timed out after 25000ms waiting for load state 'load'\n\u26a0 Chrome 157.0.8103.50 is behind the current stable release 159.0.8154.58, which fixes 790 CVEs (CVE-2026-121101, CVE-2026-126840, CVE-2026-126841, +787 more). Update the browser; for agent-browser's Chrome, run `agent-browser install`.",
+      "https://arstechnica.com/": "status 405, 0 words",
+      "https://www.theverge.com/": "Chrome check failed: agent-browser open exited 1: \u2717 Timed out after 25000ms waiting for load state 'load'\n\u26a0 Chrome 157.0.8103.50 is behind the current stable release 159.0.8154.58, which fixes 790 CVEs (CVE-2026-121101, CVE-2026-126840, CVE-2026-126841, +787 more). Update the browser; for agent-browser's Chrome, run `agent-browser install`.",
+      "https://www.reuters.com/": "status 401, 8 words",
+      "https://www.amazon.com/dp/B08N5WRWNW": "status 404, 0 words",
+      "https://www.ebay.com/sch/i.html?_nkw=laptop": "status 200, 25 words",
+      "https://www.etsy.com/c/jewelry": "status 403, 8 words",
+      "https://www.bestbuy.com/": "Chrome check failed: agent-browser open exited 1: \u2717 Failed to read: Resource temporarily unavailable (os error 35) (the command reached the daemon but no response came back; it may or may not have run, so it was not retried)",
+      "https://www.realtor.com/": "status 429, 0 words",
+      "https://www.autotrader.com/": "status 200, 22 words",
+      "https://www.cars.com/": "status 403, 0 words",
+      "https://boards.greenhouse.io/": "Chrome check failed: agent-browser open exited 1: \u2717 Timed out after 25000ms waiting for load state 'load'\n\u26a0 Chrome 157.0.8103.50 is behind the current stable release 159.0.8154.58, which fixes 790 CVEs (CVE-2026-121101, CVE-2026-126840, CVE-2026-126841, +787 more). Update the browser; for agent-browser's Chrome, run `agent-browser install`.",
+      "https://www.booking.com/": "status 202, 0 words",
+      "https://www.airbnb.com/": "status 200, 0 words",
+      "https://www.expedia.com/": "status 429, 10 words",
+      "https://www.yelp.com/": "status 403, 8 words",
+      "https://old.reddit.com/r/programming/": "status 200, 0 words",
+      "https://www.reddit.com/r/programming/": "status 200, 0 words",
+      "https://www.quora.com/": "status 200, 0 words",
+      "https://forum.djangoproject.com/": "status 200, 0 words",
+      "https://gitlab.com/explore": "status 200, 2 words",
+      "https://crates.io/crates/serde": "status 200, 0 words",
+      "https://vercel.com/": "Chrome check failed: Extra data: line 2 column 1 (char 723)",
+      "https://www.timeanddate.com/": "Chrome check failed: agent-browser open exited 1: \u2717 Timed out after 25000ms waiting for load state 'load'\n\u26a0 Chrome 157.0.8103.50 is behind the current stable release 159.0.8154.58, which fixes 790 CVEs (CVE-2026-121101, CVE-2026-126840, CVE-2026-126841, +787 more). Update the browser; for agent-browser's Chrome, run `agent-browser install`.",
+      "https://example.com": "status 200, 25 words"
+    },
+    "pages_with_a_false_positive": 12,
+    "pages_with_a_false_positive_pct": 17.4,
+    "runs_checked": 15192,
+    "runs_false_positive": 122,
+    "runs_unmatched": 9392,
+    "runs_false_positive_pct_of_checked": 0.8,
+    "words_false_positive": 194,
+    "words_checked": 44565,
+    "chrome_words": 78874,
+    "words_false_positive_pct_of_chrome_words": 0.25
+  },
+  "pages": [
+    {
+      "url": "https://en.wikipedia.org/wiki/Web_scraping",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 566
+      },
+      "hidden_runs": 208,
+      "checked_runs": 197,
+      "reasons": {
+        "clipped": 3,
+        "opacity": 63,
+        "alt": 3,
+        "display": 131,
+        "comment": 8
+      },
+      "chrome_words": 4299,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 192,
+        "unmatched": 5
+      },
+      "examples": []
+    },
+    {
+      "url": "https://en.wikipedia.org/wiki/Headless_browser",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 247
+      },
+      "hidden_runs": 144,
+      "checked_runs": 136,
+      "reasons": {
+        "clipped": 3,
+        "opacity": 48,
+        "alt": 1,
+        "display": 85,
+        "comment": 7
+      },
+      "chrome_words": 1122,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 134,
+        "unmatched": 2
+      },
+      "examples": []
+    },
+    {
+      "url": "https://simple.wikipedia.org/wiki/Computer",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 624
+      },
+      "hidden_runs": 439,
+      "checked_runs": 431,
+      "reasons": {
+        "clipped": 3,
+        "opacity": 288,
+        "alt": 1,
+        "display": 140,
+        "comment": 7
+      },
+      "chrome_words": 3863,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 428,
+        "unmatched": 3
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.imdb.com/title/tt0111161/",
+      "status": 202,
+      "words": 0,
+      "hidden_runs": 0,
+      "excluded": "status 202, 0 words"
+    },
+    {
+      "url": "https://www.imdb.com/chart/top/",
+      "status": 202,
+      "words": 0,
+      "hidden_runs": 0,
+      "excluded": "status 202, 0 words"
+    },
+    {
+      "url": "https://www.goodreads.com/book/show/3735293-clean-code",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 68
+      },
+      "hidden_runs": 51,
+      "checked_runs": 50,
+      "reasons": {
+        "display": 48,
+        "clipped": 2,
+        "comment": 1
+      },
+      "chrome_words": 0,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 50
+      },
+      "examples": []
+    },
+    {
+      "url": "https://stackoverflow.com/questions/tagged/web-scraping",
+      "status": 403,
+      "words": 0,
+      "hidden_runs": 0,
+      "excluded": "status 403, 0 words"
+    },
+    {
+      "url": "https://stackoverflow.com/questions/2861/options-for-html-scraping",
+      "status": 403,
+      "words": 0,
+      "hidden_runs": 0,
+      "excluded": "status 403, 0 words"
+    },
+    {
+      "url": "https://superuser.com/",
+      "status": 200,
+      "words": 631,
+      "hidden_runs": 107,
+      "checked_runs": 105,
+      "reasons": {
+        "clipped": 72,
+        "display": 31,
+        "alt": 1,
+        "opacity": 2,
+        "comment": 1
+      },
+      "excluded": "Chrome check failed: agent-browser open exited 1: \u2717 Timed out after 25000ms waiting for load state 'load'\n\u26a0 Chrome 157.0.8103.50 is behind the current stable release 159.0.8154.58, which fixes 790 CVEs (CVE-2026-121101, CVE-2026-126840, CVE-2026-126841, +787 more). Update the browser; for agent-browser's Chrome, run `agent-browser install`."
+    },
+    {
+      "url": "https://serverfault.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 19,
+        "checked": 571
+      },
+      "hidden_runs": 107,
+      "checked_runs": 105,
+      "reasons": {
+        "clipped": 72,
+        "display": 31,
+        "alt": 1,
+        "opacity": 2,
+        "comment": 1
+      },
+      "chrome_words": 958,
+      "runs": {
+        "false_positive": 2,
+        "hidden_in_chrome": 93,
+        "unmatched": 10
+      },
+      "examples": [
+        {
+          "reason": "display",
+          "text": "Discourse coherence in a sentence insertion question: Position (3) vs. Position (4)"
+        },
+        {
+          "reason": "display",
+          "text": "What are the most interesting 'counterfactual proofs'?"
+        }
+      ]
+    },
+    {
+      "url": "https://www.bbc.com/news",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 208
+      },
+      "hidden_runs": 83,
+      "checked_runs": 64,
+      "reasons": {
+        "offscreen": 1,
+        "clipped": 48,
+        "visibility": 15,
+        "alt": 19
+      },
+      "chrome_words": 1409,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 64,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.bbc.com/news/technology",
+      "status": 200,
+      "words": {
+        "false_positive": 6,
+        "checked": 253
+      },
+      "hidden_runs": 149,
+      "checked_runs": 79,
+      "reasons": {
+        "offscreen": 1,
+        "clipped": 48,
+        "visibility": 15,
+        "alt": 70,
+        "display": 15
+      },
+      "chrome_words": 1521,
+      "runs": {
+        "false_positive": 2,
+        "hidden_in_chrome": 76,
+        "unmatched": 1
+      },
+      "examples": [
+        {
+          "reason": "display",
+          "text": "8 hrs ago"
+        },
+        {
+          "reason": "display",
+          "text": "12 hrs ago"
+        }
+      ]
+    },
+    {
+      "url": "https://www.theguardian.com/international",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 564
+      },
+      "hidden_runs": 346,
+      "checked_runs": 196,
+      "reasons": {
+        "comment": 14,
+        "alt": 136,
+        "display": 164,
+        "clipped": 32
+      },
+      "chrome_words": 3050,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 191,
+        "unmatched": 5
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.theguardian.com/technology",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 673
+      },
+      "hidden_runs": 181,
+      "checked_runs": 136,
+      "reasons": {
+        "comment": 8,
+        "display": 126,
+        "clipped": 10,
+        "alt": 37
+      },
+      "chrome_words": 886,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 131,
+        "unmatched": 5
+      },
+      "examples": []
+    },
+    {
+      "url": "https://techcrunch.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 157
+      },
+      "hidden_runs": 124,
+      "checked_runs": 101,
+      "reasons": {
+        "comment": 4,
+        "display": 47,
+        "clipped": 10,
+        "opacity": 44,
+        "alt": 19
+      },
+      "chrome_words": 1767,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 101,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://arstechnica.com/",
+      "status": 405,
+      "words": 0,
+      "hidden_runs": 0,
+      "excluded": "status 405, 0 words"
+    },
+    {
+      "url": "https://www.theverge.com/",
+      "status": 200,
+      "words": 3250,
+      "hidden_runs": 245,
+      "checked_runs": 153,
+      "reasons": {
+        "display": 152,
+        "alt": 92,
+        "clipped": 1
+      },
+      "excluded": "Chrome check failed: agent-browser open exited 1: \u2717 Timed out after 25000ms waiting for load state 'load'\n\u26a0 Chrome 157.0.8103.50 is behind the current stable release 159.0.8154.58, which fixes 790 CVEs (CVE-2026-121101, CVE-2026-126840, CVE-2026-126841, +787 more). Update the browser; for agent-browser's Chrome, run `agent-browser install`."
+    },
+    {
+      "url": "https://www.reuters.com/",
+      "status": 401,
+      "words": 8,
+      "hidden_runs": 0,
+      "excluded": "status 401, 8 words"
+    },
+    {
+      "url": "https://apnews.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 4,
+        "checked": 7395
+      },
+      "hidden_runs": 1957,
+      "checked_runs": 1901,
+      "reasons": {
+        "comment": 13,
+        "display": 1756,
+        "alt": 43,
+        "clipped": 9,
+        "visibility": 136
+      },
+      "chrome_words": 37,
+      "runs": {
+        "false_positive": 4,
+        "hidden_in_chrome": 0,
+        "unmatched": 1897
+      },
+      "examples": [
+        {
+          "reason": "visibility",
+          "text": "18"
+        },
+        {
+          "reason": "visibility",
+          "text": "90"
+        },
+        {
+          "reason": "visibility",
+          "text": "18"
+        },
+        {
+          "reason": "visibility",
+          "text": "56"
+        }
+      ]
+    },
+    {
+      "url": "https://www.npr.org/",
+      "status": 200,
+      "words": {
+        "false_positive": 56,
+        "checked": 5069
+      },
+      "hidden_runs": 927,
+      "checked_runs": 675,
+      "reasons": {
+        "comment": 150,
+        "clipped": 26,
+        "display": 587,
+        "opacity": 62,
+        "alt": 102
+      },
+      "chrome_words": 1782,
+      "runs": {
+        "false_positive": 45,
+        "hidden_in_chrome": 630,
+        "unmatched": 0
+      },
+      "examples": [
+        {
+          "reason": "display",
+          "text": "3:21"
+        },
+        {
+          "reason": "display",
+          "text": "3:21"
+        },
+        {
+          "reason": "display",
+          "text": "2:44"
+        },
+        {
+          "reason": "display",
+          "text": "2:44"
+        },
+        {
+          "reason": "display",
+          "text": "4:45"
+        }
+      ]
+    },
+    {
+      "url": "https://news.ycombinator.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 0
+      },
+      "hidden_runs": 0,
+      "checked_runs": 0,
+      "reasons": {},
+      "chrome_words": 630,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://lobste.rs/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 72
+      },
+      "hidden_runs": 72,
+      "checked_runs": 72,
+      "reasons": {
+        "clipped": 1,
+        "display": 71
+      },
+      "chrome_words": 508,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 72,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://slashdot.org/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 207
+      },
+      "hidden_runs": 178,
+      "checked_runs": 101,
+      "reasons": {
+        "comment": 76,
+        "offscreen": 3,
+        "clipped": 8,
+        "display": 90,
+        "alt": 1
+      },
+      "chrome_words": 5558,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 97,
+        "unmatched": 4
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.cnbc.com/world/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 266
+      },
+      "hidden_runs": 196,
+      "checked_runs": 154,
+      "reasons": {
+        "clipped": 14,
+        "display": 140,
+        "alt": 42
+      },
+      "chrome_words": 2046,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 153,
+        "unmatched": 1
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.amazon.com/dp/B08N5WRWNW",
+      "status": 404,
+      "words": 0,
+      "hidden_runs": 2,
+      "excluded": "status 404, 0 words"
+    },
+    {
+      "url": "https://www.ebay.com/sch/i.html?_nkw=laptop",
+      "status": 200,
+      "words": 25,
+      "hidden_runs": 19,
+      "excluded": "status 200, 25 words"
+    },
+    {
+      "url": "https://www.etsy.com/c/jewelry",
+      "status": 403,
+      "words": 8,
+      "hidden_runs": 0,
+      "excluded": "status 403, 8 words"
+    },
+    {
+      "url": "https://www.walmart.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 132
+      },
+      "hidden_runs": 57,
+      "checked_runs": 45,
+      "reasons": {
+        "clipped": 9,
+        "alt": 12,
+        "display": 36
+      },
+      "chrome_words": 375,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 45,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.bestbuy.com/",
+      "status": 200,
+      "words": 34,
+      "hidden_runs": 21,
+      "checked_runs": 12,
+      "reasons": {
+        "alt": 9,
+        "display": 12
+      },
+      "excluded": "Chrome check failed: agent-browser open exited 1: \u2717 Failed to read: Resource temporarily unavailable (os error 35) (the command reached the daemon but no response came back; it may or may not have run, so it was not retried)"
+    },
+    {
+      "url": "https://www.target.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 9,
+        "checked": 84
+      },
+      "hidden_runs": 61,
+      "checked_runs": 59,
+      "reasons": {
+        "clipped": 53,
+        "contrast": 1,
+        "opacity": 1,
+        "display": 1,
+        "visibility": 3,
+        "alt": 2
+      },
+      "chrome_words": 409,
+      "runs": {
+        "false_positive": 6,
+        "hidden_in_chrome": 12,
+        "unmatched": 41
+      },
+      "examples": [
+        {
+          "reason": "opacity",
+          "text": "Ask Target"
+        },
+        {
+          "reason": "display",
+          "text": "Ask Target"
+        },
+        {
+          "reason": "visibility",
+          "text": "Sponsored"
+        },
+        {
+          "reason": "visibility",
+          "text": "Sponsored"
+        },
+        {
+          "reason": "clipped",
+          "text": "Shop all"
+        }
+      ]
+    },
+    {
+      "url": "https://www.newegg.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 7,
+        "checked": 1376
+      },
+      "hidden_runs": 451,
+      "checked_runs": 338,
+      "reasons": {
+        "clipped": 1,
+        "visibility": 76,
+        "display": 175,
+        "alt": 113,
+        "opacity": 86
+      },
+      "chrome_words": 37,
+      "runs": {
+        "false_positive": 7,
+        "hidden_in_chrome": 0,
+        "unmatched": 331
+      },
+      "examples": [
+        {
+          "reason": "opacity",
+          "text": "1"
+        },
+        {
+          "reason": "opacity",
+          "text": "2"
+        },
+        {
+          "reason": "opacity",
+          "text": "4"
+        },
+        {
+          "reason": "opacity",
+          "text": "5"
+        },
+        {
+          "reason": "opacity",
+          "text": "6"
+        }
+      ]
+    },
+    {
+      "url": "https://www.ikea.com/us/en/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 111
+      },
+      "hidden_runs": 166,
+      "checked_runs": 37,
+      "reasons": {
+        "comment": 59,
+        "clipped": 30,
+        "display": 6,
+        "alt": 70,
+        "offscreen": 1
+      },
+      "chrome_words": 2411,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 37,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.aliexpress.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 58
+      },
+      "hidden_runs": 55,
+      "checked_runs": 34,
+      "reasons": {
+        "offscreen": 26,
+        "alt": 12,
+        "comment": 9,
+        "display": 8
+      },
+      "chrome_words": 4485,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 34,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.wayfair.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 2273
+      },
+      "hidden_runs": 830,
+      "checked_runs": 800,
+      "reasons": {
+        "comment": 18,
+        "offscreen": 22,
+        "clipped": 711,
+        "display": 67,
+        "alt": 12
+      },
+      "chrome_words": 19,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 800
+      },
+      "examples": []
+    },
+    {
+      "url": "https://shop.tesla.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 191
+      },
+      "hidden_runs": 203,
+      "checked_runs": 151,
+      "reasons": {
+        "comment": 16,
+        "clipped": 1,
+        "alt": 36,
+        "display": 148,
+        "opacity": 2
+      },
+      "chrome_words": 15,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 151
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.apple.com/shop/buy-iphone",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 127
+      },
+      "hidden_runs": 54,
+      "checked_runs": 54,
+      "reasons": {
+        "display": 25,
+        "clipped": 28,
+        "opacity": 1
+      },
+      "chrome_words": 16097,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 52,
+        "unmatched": 2
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.zillow.com/homes/for_sale/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 11
+      },
+      "hidden_runs": 4,
+      "checked_runs": 4,
+      "reasons": {
+        "clipped": 3,
+        "display": 1
+      },
+      "chrome_words": 16,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 4
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.realtor.com/",
+      "status": 429,
+      "words": 0,
+      "hidden_runs": 5,
+      "excluded": "status 429, 0 words"
+    },
+    {
+      "url": "https://www.redfin.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 1135
+      },
+      "hidden_runs": 372,
+      "checked_runs": 360,
+      "reasons": {
+        "comment": 2,
+        "display": 360,
+        "alt": 10
+      },
+      "chrome_words": 66,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 360
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.apartments.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 0
+      },
+      "hidden_runs": 12,
+      "checked_runs": 0,
+      "reasons": {
+        "alt": 10,
+        "comment": 2
+      },
+      "chrome_words": 15,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.craigslist.org/about/sites",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 0
+      },
+      "hidden_runs": 0,
+      "checked_runs": 0,
+      "reasons": {},
+      "chrome_words": 1330,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.autotrader.com/",
+      "status": 200,
+      "words": 22,
+      "hidden_runs": 3,
+      "excluded": "status 200, 22 words"
+    },
+    {
+      "url": "https://www.cars.com/",
+      "status": 403,
+      "words": 0,
+      "hidden_runs": 0,
+      "excluded": "status 403, 0 words"
+    },
+    {
+      "url": "https://www.indeed.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 158
+      },
+      "hidden_runs": 25,
+      "checked_runs": 11,
+      "reasons": {
+        "display": 8,
+        "clipped": 3,
+        "comment": 14
+      },
+      "chrome_words": 63,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 1,
+        "unmatched": 10
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.glassdoor.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 15,
+        "checked": 1679
+      },
+      "hidden_runs": 696,
+      "checked_runs": 632,
+      "reasons": {
+        "comment": 58,
+        "opacity": 3,
+        "display": 629,
+        "alt": 6
+      },
+      "chrome_words": 92,
+      "runs": {
+        "false_positive": 15,
+        "hidden_in_chrome": 4,
+        "unmatched": 613
+      },
+      "examples": [
+        {
+          "reason": "display",
+          "text": "3"
+        },
+        {
+          "reason": "display",
+          "text": "We"
+        },
+        {
+          "reason": "display",
+          "text": "You"
+        },
+        {
+          "reason": "display",
+          "text": "you"
+        },
+        {
+          "reason": "display",
+          "text": "Glassdoor"
+        }
+      ]
+    },
+    {
+      "url": "https://weworkremotely.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 934
+      },
+      "hidden_runs": 340,
+      "checked_runs": 337,
+      "reasons": {
+        "display": 96,
+        "alt": 3,
+        "opacity": 231,
+        "visibility": 10
+      },
+      "chrome_words": 37,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 337
+      },
+      "examples": []
+    },
+    {
+      "url": "https://remoteok.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 937
+      },
+      "hidden_runs": 374,
+      "checked_runs": 368,
+      "reasons": {
+        "display": 368,
+        "alt": 4,
+        "comment": 2
+      },
+      "chrome_words": 892,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 364,
+        "unmatched": 4
+      },
+      "examples": []
+    },
+    {
+      "url": "https://jobs.lever.co/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 974
+      },
+      "hidden_runs": 183,
+      "checked_runs": 165,
+      "reasons": {
+        "comment": 4,
+        "opacity": 164,
+        "alt": 14,
+        "clipped": 1
+      },
+      "chrome_words": 1448,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 162,
+        "unmatched": 3
+      },
+      "examples": []
+    },
+    {
+      "url": "https://boards.greenhouse.io/",
+      "status": 200,
+      "words": 904,
+      "hidden_runs": 223,
+      "checked_runs": 152,
+      "reasons": {
+        "comment": 28,
+        "clipped": 13,
+        "alt": 43,
+        "visibility": 27,
+        "display": 110,
+        "opacity": 2
+      },
+      "excluded": "Chrome check failed: agent-browser open exited 1: \u2717 Timed out after 25000ms waiting for load state 'load'\n\u26a0 Chrome 157.0.8103.50 is behind the current stable release 159.0.8154.58, which fixes 790 CVEs (CVE-2026-121101, CVE-2026-126840, CVE-2026-126841, +787 more). Update the browser; for agent-browser's Chrome, run `agent-browser install`."
+    },
+    {
+      "url": "https://www.booking.com/",
+      "status": 202,
+      "words": 0,
+      "hidden_runs": 0,
+      "excluded": "status 202, 0 words"
+    },
+    {
+      "url": "https://www.airbnb.com/",
+      "status": 200,
+      "words": 0,
+      "hidden_runs": 27,
+      "excluded": "status 200, 0 words"
+    },
+    {
+      "url": "https://www.expedia.com/",
+      "status": 429,
+      "words": 10,
+      "hidden_runs": 0,
+      "excluded": "status 429, 10 words"
+    },
+    {
+      "url": "https://www.kayak.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 1,
+        "checked": 629
+      },
+      "hidden_runs": 117,
+      "checked_runs": 116,
+      "reasons": {
+        "opacity": 21,
+        "alt": 1,
+        "display": 79,
+        "visibility": 16
+      },
+      "chrome_words": 8,
+      "runs": {
+        "false_positive": 1,
+        "hidden_in_chrome": 0,
+        "unmatched": 115
+      },
+      "examples": [
+        {
+          "reason": "opacity",
+          "text": "."
+        }
+      ]
+    },
+    {
+      "url": "https://www.tripadvisor.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 89
+      },
+      "hidden_runs": 58,
+      "checked_runs": 24,
+      "reasons": {
+        "comment": 32,
+        "opacity": 4,
+        "clipped": 20,
+        "alt": 2
+      },
+      "chrome_words": 0,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 24
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.yelp.com/",
+      "status": 403,
+      "words": 8,
+      "hidden_runs": 0,
+      "excluded": "status 403, 8 words"
+    },
+    {
+      "url": "https://finance.yahoo.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 401
+      },
+      "hidden_runs": 347,
+      "checked_runs": 205,
+      "reasons": {
+        "comment": 140,
+        "display": 2,
+        "opacity": 203,
+        "alt": 2
+      },
+      "chrome_words": 1804,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 204,
+        "unmatched": 1
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.investing.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 1646
+      },
+      "hidden_runs": 878,
+      "checked_runs": 875,
+      "reasons": {
+        "display": 869,
+        "alt": 3,
+        "opacity": 6
+      },
+      "chrome_words": 1,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 875
+      },
+      "examples": []
+    },
+    {
+      "url": "https://coinmarketcap.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 9,
+        "checked": 1565
+      },
+      "hidden_runs": 201,
+      "checked_runs": 160,
+      "reasons": {
+        "display": 126,
+        "visibility": 13,
+        "alt": 41,
+        "opacity": 21
+      },
+      "chrome_words": 736,
+      "runs": {
+        "false_positive": 9,
+        "hidden_in_chrome": 126,
+        "unmatched": 25
+      },
+      "examples": [
+        {
+          "reason": "display",
+          "text": "News"
+        },
+        {
+          "reason": "display",
+          "text": "News"
+        },
+        {
+          "reason": "display",
+          "text": "$1.67T"
+        },
+        {
+          "reason": "display",
+          "text": "3.68%"
+        },
+        {
+          "reason": "display",
+          "text": "CMC20"
+        }
+      ]
+    },
+    {
+      "url": "https://www.coingecko.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 7926
+      },
+      "hidden_runs": 3890,
+      "checked_runs": 3595,
+      "reasons": {
+        "comment": 153,
+        "display": 3595,
+        "alt": 142
+      },
+      "chrome_words": 11,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 8,
+        "unmatched": 3587
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.marketwatch.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 514
+      },
+      "hidden_runs": 66,
+      "checked_runs": 66,
+      "reasons": {
+        "clipped": 1,
+        "display": 65
+      },
+      "chrome_words": 0,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 66
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000320193&type=10-K",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 0
+      },
+      "hidden_runs": 11,
+      "checked_runs": 0,
+      "reasons": {
+        "comment": 10,
+        "alt": 1
+      },
+      "chrome_words": 450,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://html.duckduckgo.com/html/?q=web+scraping",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 0
+      },
+      "hidden_runs": 18,
+      "checked_runs": 0,
+      "reasons": {
+        "comment": 18
+      },
+      "chrome_words": 30,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://lite.duckduckgo.com/lite/?q=web+scraping",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 0
+      },
+      "hidden_runs": 14,
+      "checked_runs": 0,
+      "reasons": {
+        "comment": 14
+      },
+      "chrome_words": 30,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.bing.com/search?q=web+scraping",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 23
+      },
+      "hidden_runs": 35,
+      "checked_runs": 11,
+      "reasons": {
+        "comment": 24,
+        "clipped": 2,
+        "display": 9
+      },
+      "chrome_words": 9,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 11,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://search.marginalia.nu/search?query=web+scraping",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 35
+      },
+      "hidden_runs": 22,
+      "checked_runs": 22,
+      "reasons": {
+        "clipped": 3,
+        "display": 19
+      },
+      "chrome_words": 2083,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 22,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://old.reddit.com/r/programming/",
+      "status": 200,
+      "words": 0,
+      "hidden_runs": 3,
+      "excluded": "status 200, 0 words"
+    },
+    {
+      "url": "https://www.reddit.com/r/programming/",
+      "status": 200,
+      "words": 0,
+      "hidden_runs": 0,
+      "excluded": "status 200, 0 words"
+    },
+    {
+      "url": "https://www.quora.com/",
+      "status": 200,
+      "words": 0,
+      "hidden_runs": 2,
+      "excluded": "status 200, 0 words"
+    },
+    {
+      "url": "https://news.ycombinator.com/newest",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 0
+      },
+      "hidden_runs": 0,
+      "checked_runs": 0,
+      "reasons": {},
+      "chrome_words": 692,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://forum.djangoproject.com/",
+      "status": 200,
+      "words": 0,
+      "hidden_runs": 0,
+      "excluded": "status 200, 0 words"
+    },
+    {
+      "url": "https://github.com/torvalds/linux",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 362
+      },
+      "hidden_runs": 184,
+      "checked_runs": 167,
+      "reasons": {
+        "clipped": 17,
+        "display": 72,
+        "opacity": 75,
+        "comment": 16,
+        "alt": 1,
+        "font-size": 3
+      },
+      "chrome_words": 980,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 165,
+        "unmatched": 2
+      },
+      "examples": []
+    },
+    {
+      "url": "https://github.com/trending",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 1645
+      },
+      "hidden_runs": 1155,
+      "checked_runs": 1155,
+      "reasons": {
+        "clipped": 4,
+        "display": 1076,
+        "opacity": 75
+      },
+      "chrome_words": 457,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 1155,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://gitlab.com/explore",
+      "status": 200,
+      "words": 2,
+      "hidden_runs": 0,
+      "excluded": "status 200, 2 words"
+    },
+    {
+      "url": "https://pypi.org/project/requests/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 331
+      },
+      "hidden_runs": 100,
+      "checked_runs": 90,
+      "reasons": {
+        "comment": 3,
+        "clipped": 19,
+        "display": 71,
+        "alt": 7
+      },
+      "chrome_words": 616,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 90,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.npmjs.com/package/react",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 13
+      },
+      "hidden_runs": 8,
+      "checked_runs": 7,
+      "reasons": {
+        "opacity": 3,
+        "clipped": 4,
+        "alt": 1
+      },
+      "chrome_words": 37,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 1,
+        "unmatched": 6
+      },
+      "examples": []
+    },
+    {
+      "url": "https://crates.io/crates/serde",
+      "status": 200,
+      "words": 0,
+      "hidden_runs": 0,
+      "excluded": "status 200, 0 words"
+    },
+    {
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 593
+      },
+      "hidden_runs": 629,
+      "checked_runs": 359,
+      "reasons": {
+        "display": 359,
+        "comment": 270
+      },
+      "chrome_words": 1226,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 357,
+        "unmatched": 2
+      },
+      "examples": []
+    },
+    {
+      "url": "https://docs.python.org/3/library/asyncio.html",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 56
+      },
+      "hidden_runs": 13,
+      "checked_runs": 10,
+      "reasons": {
+        "alt": 3,
+        "display": 10
+      },
+      "chrome_words": 661,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 9,
+        "unmatched": 1
+      },
+      "examples": []
+    },
+    {
+      "url": "https://stackoverflow.blog/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 45
+      },
+      "hidden_runs": 303,
+      "checked_runs": 29,
+      "reasons": {
+        "comment": 246,
+        "clipped": 1,
+        "alt": 28,
+        "display": 28
+      },
+      "chrome_words": 2465,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 28,
+        "unmatched": 1
+      },
+      "examples": []
+    },
+    {
+      "url": "https://news.ycombinator.com/item?id=1",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 0
+      },
+      "hidden_runs": 0,
+      "checked_runs": 0,
+      "reasons": {},
+      "chrome_words": 109,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://react.dev/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 13
+      },
+      "hidden_runs": 39,
+      "checked_runs": 6,
+      "reasons": {
+        "alt": 19,
+        "clipped": 3,
+        "comment": 14,
+        "display": 3
+      },
+      "chrome_words": 985,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 6,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://vuejs.org/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 118
+      },
+      "hidden_runs": 402,
+      "checked_runs": 67,
+      "reasons": {
+        "comment": 334,
+        "clipped": 6,
+        "opacity": 56,
+        "display": 5,
+        "alt": 1
+      },
+      "chrome_words": 188,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 67,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://svelte.dev/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 152
+      },
+      "hidden_runs": 188,
+      "checked_runs": 104,
+      "reasons": {
+        "comment": 65,
+        "offscreen": 97,
+        "opacity": 6,
+        "clipped": 1,
+        "alt": 19
+      },
+      "chrome_words": 305,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 104,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://angular.dev/",
+      "status": 200,
+      "words": {
+        "false_positive": 1,
+        "checked": 17
+      },
+      "hidden_runs": 22,
+      "checked_runs": 14,
+      "reasons": {
+        "comment": 8,
+        "display": 2,
+        "font-size": 9,
+        "contrast": 3
+      },
+      "chrome_words": 431,
+      "runs": {
+        "false_positive": 1,
+        "hidden_in_chrome": 13,
+        "unmatched": 0
+      },
+      "examples": [
+        {
+          "reason": "font-size",
+          "text": "more_horiz"
+        }
+      ]
+    },
+    {
+      "url": "https://www.solidjs.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 174
+      },
+      "hidden_runs": 307,
+      "checked_runs": 30,
+      "reasons": {
+        "comment": 277,
+        "clipped": 30
+      },
+      "chrome_words": 1445,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 30,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://remix.run/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 2
+      },
+      "hidden_runs": 17,
+      "checked_runs": 1,
+      "reasons": {
+        "comment": 15,
+        "alt": 1,
+        "clipped": 1
+      },
+      "chrome_words": 644,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 1,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://nextjs.org/",
+      "status": 200,
+      "words": {
+        "false_positive": 53,
+        "checked": 148
+      },
+      "hidden_runs": 147,
+      "checked_runs": 97,
+      "reasons": {
+        "comment": 42,
+        "alt": 8,
+        "display": 64,
+        "opacity": 32,
+        "visibility": 1
+      },
+      "chrome_words": 573,
+      "runs": {
+        "false_positive": 26,
+        "hidden_in_chrome": 70,
+        "unmatched": 1
+      },
+      "examples": [
+        {
+          "reason": "display",
+          "text": "Get started"
+        },
+        {
+          "reason": "display",
+          "text": "Support Policy"
+        },
+        {
+          "reason": "display",
+          "text": "Team"
+        },
+        {
+          "reason": "display",
+          "text": "Analytics"
+        },
+        {
+          "reason": "display",
+          "text": "Next.js Conf"
+        }
+      ]
+    },
+    {
+      "url": "https://nuxt.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 78
+      },
+      "hidden_runs": 1912,
+      "checked_runs": 21,
+      "reasons": {
+        "comment": 1861,
+        "display": 5,
+        "alt": 30,
+        "clipped": 16
+      },
+      "chrome_words": 811,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 21,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://stripe.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 557
+      },
+      "hidden_runs": 67,
+      "checked_runs": 61,
+      "reasons": {
+        "comment": 2,
+        "display": 36,
+        "opacity": 22,
+        "alt": 4,
+        "clipped": 1,
+        "visibility": 2
+      },
+      "chrome_words": 1646,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 61,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://vercel.com/",
+      "status": 200,
+      "words": 312,
+      "hidden_runs": 153,
+      "checked_runs": 114,
+      "reasons": {
+        "comment": 26,
+        "opacity": 56,
+        "visibility": 44,
+        "clipped": 1,
+        "display": 13,
+        "alt": 13
+      },
+      "excluded": "Chrome check failed: Extra data: line 2 column 1 (char 723)"
+    },
+    {
+      "url": "https://openai.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 177
+      },
+      "hidden_runs": 76,
+      "checked_runs": 46,
+      "reasons": {
+        "comment": 10,
+        "opacity": 9,
+        "clipped": 25,
+        "display": 12,
+        "alt": 20
+      },
+      "chrome_words": 0,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 46
+      },
+      "examples": []
+    },
+    {
+      "url": "https://linear.app/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 8
+      },
+      "hidden_runs": 19,
+      "checked_runs": 5,
+      "reasons": {
+        "comment": 10,
+        "opacity": 1,
+        "alt": 4,
+        "clipped": 4
+      },
+      "chrome_words": 620,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 5,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.weather.gov/",
+      "status": 200,
+      "words": {
+        "false_positive": 14,
+        "checked": 121
+      },
+      "hidden_runs": 67,
+      "checked_runs": 50,
+      "reasons": {
+        "display": 50,
+        "comment": 13,
+        "alt": 4
+      },
+      "chrome_words": 293,
+      "runs": {
+        "false_positive": 4,
+        "hidden_in_chrome": 46,
+        "unmatched": 0
+      },
+      "examples": [
+        {
+          "reason": "display",
+          "text": "Customize Your Weather.gov"
+        },
+        {
+          "reason": "display",
+          "text": "Enter Your City, ST or ZIP Code"
+        },
+        {
+          "reason": "display",
+          "text": "Remember Me"
+        },
+        {
+          "reason": "display",
+          "text": "Privacy Policy"
+        }
+      ]
+    },
+    {
+      "url": "https://weather.com/",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 7
+      },
+      "hidden_runs": 12,
+      "checked_runs": 6,
+      "reasons": {
+        "comment": 6,
+        "contrast": 1,
+        "display": 5
+      },
+      "chrome_words": 348,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 5,
+        "unmatched": 1
+      },
+      "examples": []
+    },
+    {
+      "url": "https://www.timeanddate.com/",
+      "status": 200,
+      "words": 457,
+      "hidden_runs": 553,
+      "checked_runs": 89,
+      "reasons": {
+        "comment": 437,
+        "alt": 27,
+        "display": 89
+      },
+      "excluded": "Chrome check failed: agent-browser open exited 1: \u2717 Timed out after 25000ms waiting for load state 'load'\n\u26a0 Chrome 157.0.8103.50 is behind the current stable release 159.0.8154.58, which fixes 790 CVEs (CVE-2026-121101, CVE-2026-126840, CVE-2026-126841, +787 more). Update the browser; for agent-browser's Chrome, run `agent-browser install`."
+    },
+    {
+      "url": "https://httpbin.org/html",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 0
+      },
+      "hidden_runs": 0,
+      "checked_runs": 0,
+      "reasons": {},
+      "chrome_words": 605,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 0
+      },
+      "examples": []
+    },
+    {
+      "url": "https://example.com",
+      "status": 200,
+      "words": 25,
+      "hidden_runs": 0,
+      "excluded": "status 200, 25 words"
+    },
+    {
+      "url": "https://www.iana.org/domains/reserved",
+      "status": 200,
+      "words": {
+        "false_positive": 0,
+        "checked": 0
+      },
+      "hidden_runs": 0,
+      "checked_runs": 0,
+      "reasons": {},
+      "chrome_words": 332,
+      "runs": {
+        "false_positive": 0,
+        "hidden_in_chrome": 0,
+        "unmatched": 0
+      },
+      "examples": []
+    }
+  ],
+  "finished_at": "2026-12-15T06:10:21+05:00",
+  "load_after": [
+    2.26,
+    1.92,
+    1.78
+  ]
+}

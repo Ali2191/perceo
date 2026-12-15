@@ -8,7 +8,7 @@ ahead of the best of them in the same run. Our engine reads statically unless
 a number says `--javascript`.
 
 **One command reruns everything:** `bench/run-all.sh` (several hours; raw JSON
-to `results/`). The hold-out file it needs is kept outside the repository: see
+to `results/`). The hold-out set is committed since its first run and is now spent: see
 [agent/holdout/README.md](agent/holdout/README.md).
 
 Results: [RESULTS.md](RESULTS.md). Raw data: `results/*.json`.

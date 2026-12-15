@@ -148,7 +148,7 @@ BASELINE_READINGS: dict[str, tuple[str, ...]] = {
     "agent_browser": ("agent_browser_snapshot", "agent_browser_snapshot_interactive"),
 }
 ENGINES = ("obscura", "ours", *BASELINE_READINGS)
-HOLDOUT_FILE = CACHE_DIR / "holdout" / "corpus.json"
+HOLDOUT_FILE = HERE.parent / "holdout" / "corpus.json"  # committed after its first run (15 Dec 2026)
 HOLDOUT_README = HERE.parent / "holdout" / "README.md"
 REFERENCE_TIMEOUT_S = 60
 
