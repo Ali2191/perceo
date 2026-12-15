@@ -40,6 +40,11 @@ engine's own byte counter is recorded next to the proxy's.
 
 A failed load triggers a connectivity check; if the network is down the run
 waits for it and repeats that load, so an outage never becomes a data point.
+A pass during which the network went down is thrown away and run again (at
+most MAX_PASS_ATTEMPTS times in all), because on a network that comes and goes
+the loads that do succeed are slowed too; a pass that overlapped an outage on
+every attempt is kept and listed in `passes_overlapping_an_outage`. (Added
+15 Dec 2026 after the recorded run's passes 3 to 5 met about 15 outages.)
 
 Not measured here: warm (cached, second-visit) time-to-ready. Both engines run
 a fresh process per page in this track, so every load is cold.
@@ -190,6 +195,8 @@ ENGINES: dict[str, Callable[[str, int], list[str]]] = {
     "ours": ours_engine_command,
 }
 DEFAULT_ENGINES = ("obscura", "chrome")
+MAX_PASS_ATTEMPTS = 3
+MAX_LOAD_ATTEMPTS = 3
 
 
 def judge_ours(
@@ -510,6 +517,62 @@ def summarize(pages: Sequence[dict[str, Any]]) -> dict[str, Any]:
     return summary
 
 
+def run_pass(pages: Sequence[dict[str, Any]], engines: Sequence[str], proxy: CountingProxy) -> int:
+    """One sample per page and engine, appended to each page's samples. Returns the outages met.
+
+    A load that fails while the network is down is taken again once the network is back (at most
+    MAX_LOAD_ATTEMPTS loads in all); a failure with the network up is the page's or the engine's.
+    """
+    outages = 0
+    for page in pages:
+        for engine in engines:
+            chrome_words = page.get("chrome_reference_words")
+            sample = measure(engine, page["url"], proxy, chrome_words)
+            for _ in range(MAX_LOAD_ATTEMPTS - 1):
+                if sample["ok"] or online():
+                    break
+                outages += 1
+                wait_until_online()
+                sample = measure(engine, page["url"], proxy, chrome_words)
+            page["samples"][engine].append(sample)
+    return outages
+
+
+def run_passes(
+    pages: Sequence[dict[str, Any]],
+    engines: Sequence[str],
+    proxy: CountingProxy,
+    runs: int,
+    after_pass: Callable[[int, int, list[int], int], None],
+) -> None:
+    """`runs` passes; a pass that met an outage is dropped and run again, up to MAX_PASS_ATTEMPTS.
+
+    after_pass(passes done, outages so far, passes kept despite an outage, passes dropped) is
+    called after every kept pass, so the caller can checkpoint.
+    """
+    outages = 0
+    dropped = 0
+    overlapping: list[int] = []
+    for run in range(runs):
+        for attempt in range(1, MAX_PASS_ATTEMPTS + 1):
+            log(f"cost: pass {run + 1} of {runs} over {len(pages)} pages (attempt {attempt})")
+            wait_until_online()
+            met = run_pass(pages, engines, proxy)
+            outages += met
+            if not met:
+                break
+            if attempt == MAX_PASS_ATTEMPTS:
+                log(f"cost: pass {run + 1} met {met} outages on every attempt; kept and listed")
+                overlapping.append(run + 1)
+                break
+            log(f"cost: pass {run + 1} met {met} outages; dropping it and running it again")
+            dropped += 1
+            for page in pages:
+                for engine in engines:
+                    page["samples"][engine].pop()
+        after_pass(run + 1, outages, overlapping, dropped)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=int, default=5, help="loads per URL per engine (default 5)")
@@ -551,7 +614,6 @@ def main() -> int:
             "load_before": load_average(),
         }
         pages: list[dict[str, Any]] = [{"url": url, "samples": {engine: [] for engine in engines}} for url in sites]
-        outages = 0
         if "ours" in engines:
             document["perceo"] = ours_info()
             document["perceo"]["user_agent"] = OURS_USER_AGENT
@@ -568,28 +630,20 @@ def main() -> int:
         proxy = CountingProxy()
         proxy.start()
         try:
-            for run in range(args.runs):
-                log(f"cost: pass {run + 1} of {args.runs} over {len(sites)} pages")
-                wait_until_online()
-                for page in pages:
-                    for engine in engines:
-                        chrome_words = page.get("chrome_reference_words")
-                        sample = measure(engine, page["url"], proxy, chrome_words)
-                        if not sample["ok"] and not online():
-                            # The load failed because the network is down, not because of the
-                            # page or the engine: wait, then take the sample again.
-                            outages += 1
-                            wait_until_online()
-                            sample = measure(engine, page["url"], proxy, chrome_words)
-                        page["samples"][engine].append(sample)
+
+            def checkpoint(done: int, outages: int, overlapping: list[int], dropped: int) -> None:
                 document.setdefault("load_per_pass", []).append(load_average())
                 document.update(
-                    passes_completed=run + 1,
+                    passes_completed=done,
                     network_outages_waited_out=outages,
+                    passes_dropped_for_an_outage=dropped,
+                    passes_overlapping_an_outage=overlapping,
                     summary=summarize(pages),
                     pages=pages,
                 )
                 write_json(args.out, document)
+
+            run_passes(pages, engines, proxy, args.runs, checkpoint)
         finally:
             proxy.stop()
         document.update(finished_at=now_iso(), load_after=load_average())

@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 import unittest
+from unittest import mock
 import urllib.request
 from collections import Counter
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -409,6 +410,46 @@ class RefStabilityTest(unittest.TestCase):
         self.assertEqual(
             refs.stability(first, second), {"elements_first": 4, "elements_second": 4, "matched": 3, "same": 2}
         )
+
+
+class CostPassTest(unittest.TestCase):
+    """A pass that met an outage is dropped and run again; a failure with the network up is data."""
+
+    def _run(self, network: list[bool], runs: int = 1) -> tuple[list[dict], list[tuple]]:
+        """network: one entry per load, whether it succeeds (a failure means the network is down)."""
+        loads = iter(network)
+        calls: list[tuple] = []
+        pages = [{"url": "https://a.test/", "samples": {"ours": []}}]
+        with mock.patch.multiple(
+            cost,
+            measure=lambda *_a, **_k: {"ok": next(loads)},
+            online=lambda: False,
+            wait_until_online=lambda: None,
+            log=lambda *_a: None,
+        ):
+            cost.run_passes(pages, ["ours"], None, runs, lambda *args: calls.append(args))
+        return pages[0]["samples"]["ours"], calls
+
+    def test_a_pass_that_met_an_outage_is_run_again(self) -> None:
+        samples, calls = self._run([False, True, True])
+        # attempt 1: fail (outage), retry ok -> dropped; attempt 2: ok -> kept.
+        self.assertEqual(samples, [{"ok": True}])
+        self.assertEqual(calls, [(1, 1, [], 1)])
+
+    def test_a_pass_that_always_meets_an_outage_is_kept_and_listed(self) -> None:
+        samples, calls = self._run([False, True] * cost.MAX_PASS_ATTEMPTS)
+        self.assertEqual(samples, [{"ok": True}])
+        self.assertEqual(calls, [(1, cost.MAX_PASS_ATTEMPTS, [1], cost.MAX_PASS_ATTEMPTS - 1)])
+
+    def test_a_failure_with_the_network_up_is_recorded(self) -> None:
+        loads = iter([False])
+        pages = [{"url": "https://a.test/", "samples": {"ours": []}}]
+        with mock.patch.multiple(
+            cost, measure=lambda *_a, **_k: {"ok": next(loads)}, online=lambda: True,
+            wait_until_online=lambda: None, log=lambda *_a: None,
+        ):
+            self.assertEqual(cost.run_pass(pages, ["ours"], None), 0)
+        self.assertEqual(pages[0]["samples"]["ours"], [{"ok": False}])
 
 
 class ScriptedTasksTest(unittest.TestCase):
