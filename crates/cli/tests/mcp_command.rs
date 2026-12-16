@@ -110,6 +110,13 @@ impl Server {
         let result = &response["result"];
         assert!(result.is_object(), "{tool}: {response}");
         let text = result["content"][0]["text"].as_str().unwrap_or_default().to_owned();
+        // Every answer, failures included, ends with what it costs to read.
+        let footer = text.lines().last().unwrap_or_default();
+        let count = footer
+            .strip_prefix("tokens ")
+            .and_then(|rest| rest.strip_suffix(" (cl100k)"))
+            .and_then(|count| count.parse::<usize>().ok());
+        assert!(count.is_some_and(|count| count > 0), "{tool}: no token count in {text}");
         (text, result["isError"] == json!(true))
     }
 }
@@ -162,6 +169,15 @@ fn an_agent_can_list_the_tools_open_a_page_find_and_click() {
 
     let (found, error) = server.call("find", json!({ "query": "when was it shipped" }));
     assert!(!error && found.contains("Shipped on Tuesday"), "{found}");
+
+    // `call` checks the token count under every answer; these three tools are called for that.
+    let (text, error) = server.call("snapshot", json!({ "level": 2 }));
+    assert!(!error && text.contains("by courier"), "{text}");
+    let schema = json!({ "properties": { "order": { "type": "string", "selector": "h1" } } });
+    let (extracted, error) = server.call("extract", json!({ "schema": schema }));
+    assert!(!error && extracted.contains("Order 1042"), "{extracted}");
+    let (refused, error) = server.call("fill", json!({ "ref": link, "value": "x" }));
+    assert!(error, "a link cannot be filled: {refused}");
 
     let (clicked, error) = server.call("click", json!({ "ref": link }));
     assert!(!error, "{clicked}");

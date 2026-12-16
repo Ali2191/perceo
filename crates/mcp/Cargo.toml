@@ -23,6 +23,8 @@ perceo-snapshot = { workspace = true }
 # chrono (RUSTSEC-2026-0543), which this server does not need.
 rmcp = { version = "=3.14.0", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
 schemars = "1"
+# The tokenizer the benchmarks count with (tiktoken), for the count under every answer.
+tiktoken-rs = { version = "=0.12.1", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["sync", "io-std"] }

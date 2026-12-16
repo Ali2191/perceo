@@ -9,6 +9,7 @@
 pub mod browser;
 pub mod fallback;
 pub mod server;
+mod tokens;
 
 pub use browser::{Browser, Command, Config, JavaScript};
 pub use server::{serve_stdio, BrowserHandle, PerceoServer};
