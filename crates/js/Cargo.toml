@@ -22,6 +22,7 @@ perceo-css = { workspace = true }
 perceo-dom = { workspace = true }
 perceo-html = { workspace = true }
 getrandom = { workspace = true }
+serde_json = { workspace = true }
 thiserror = { workspace = true }
 url = { workspace = true }
 v8 = { workspace = true }
@@ -32,7 +33,6 @@ perceo-webidl-codegen = { path = "../webidl-codegen" }
 [dev-dependencies]
 mimalloc = { workspace = true }
 serde = { workspace = true }
-serde_json = { workspace = true }
 libc = { workspace = true }
 
 [[example]]

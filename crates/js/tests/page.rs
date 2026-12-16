@@ -673,3 +673,188 @@ fn time_passes_while_a_script_runs() {
     let due = page.next_timer().expect("a timer").due_ms;
     assert!(due >= clock + 15.0, "due {due}, clock before {clock}");
 }
+
+#[test]
+fn attributes_are_a_live_map() {
+    let mut page = page("<body><div id=a data-x=1 class=c></div><p id=p title=t></p>");
+    // React empties an element like this; on a copy of the list it never ends.
+    assert_eq!(
+        eval(
+            &mut page,
+            "const a = document.getElementById('a'), map = a.attributes;
+             let steps = 0;
+             for (; map.length && steps < 50; steps++) a.removeAttributeNode(map[0]);
+             return steps + ' ' + map.length + ' ' + a.outerHTML + ' ' + (a.attributes === map)"
+        ),
+        "3 0 <div></div> true"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const p = document.getElementById('p'), title = p.attributes.title;
+             p.setAttribute('title', 'new');
+             const seen = [title.value, title === p.getAttributeNode('TITLE'), 'title' in p.attributes, 'lang' in p.attributes];
+             title.value = 'set';
+             seen.push(p.getAttribute('title'), Object.keys(p.attributes).join(), [...p.attributes].map((x) => x.name).join());
+             p.removeAttribute('title');
+             seen.push(p.attributes.title, p.attributes[1], p.attributes.item(1));
+             return seen.join(' ')"
+        ),
+        "new true true false set 0,1 id,title   "
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const p = document.getElementById('p'), made = document.createAttribute('lang');
+             made.value = 'ur';
+             const before = p.setAttributeNode(made);
+             const out = [before, p.lang || p.getAttribute('lang'), made.ownerElement === p];
+             const gone = p.attributes.removeNamedItem('lang');
+             out.push(gone === made, gone.value, gone.ownerElement, p.hasAttribute('lang'));
+             try { p.removeAttributeNode(made); } catch (error) { out.push(error.name); }
+             return out.join(' ')"
+        ),
+        " ur true true ur  false NotFoundError"
+    );
+}
+
+#[test]
+fn choice_lists_have_live_options_and_a_value() {
+    let mut page = page(
+        "<body><form id=f><select id=s><option value=a>One<option selected>  Two
+         words <optgroup label=g><option value=c id=third>Three</optgroup></select>
+         <textarea id=t>old</textarea><input id=i type=EMAIL><button id=b>Go</button></form>",
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const s = document.getElementById('s'), o = s.options;
+             const out = [s.type, o.length, s.length, s.value, s.selectedIndex, o[2].value, o.third === o[2], o[2].index, o === s.options, s.form.id];
+             s.value = 'c';
+             out.push(s.selectedIndex, s.selectedOptions[0].text, o[1].selected, o[2].hasAttribute('selected'));
+             o[0].selected = true;
+             out.push(s.value, o[2].selected);
+             s.value = 'no such value';
+             out.push(document.querySelectorAll('option[selected]').length);
+             return out.join('|')"
+        ),
+        "select-one|3|3|Two words|1|c|true|2|true|f|2|Three|false|true|a|false|0"
+    );
+    // The usual ways of emptying a list: on a copy the first never ends.
+    assert_eq!(
+        eval(
+            &mut page,
+            "const s = document.getElementById('s');
+             let steps = 0;
+             while (s.options.length && steps < 50) { s.remove(0); steps++; }
+             s.add(new Option('x', '1')); s.add(new Option('y', '2'), 0); s.options[2] = new Option('z', '3');
+             const out = [steps, Array.from(s.options, (option) => option.value).join('')];
+             s.options[0] = null; out.push(s.options.length);
+             s.options.length = 0; out.push(s.innerHTML.includes('option'), s.value === '', s.selectedIndex);
+             s.remove(); out.push(document.getElementById('s'));
+             return out.join('|')"
+        ),
+        "3|213|2|false|true|-1|"
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const t = document.getElementById('t'), i = document.getElementById('i'), b = document.getElementById('b');
+             t.value = 'new';
+             return [t.value, t.textContent, t.form.id, i.type, document.createElement('input').type, b.type, b.form.id].join()"
+        ),
+        "new,new,f,email,text,submit,f"
+    );
+}
+
+#[test]
+fn shadow_roots_list_their_stylesheets() {
+    let mut page = page("<style>a{}</style><body><div id=h></div>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const root = document.getElementById('h').attachShadow({ mode: 'open' });
+             const before = [...root.styleSheets].length;
+             root.innerHTML = '<style>b{}</style>';
+             const own = document.querySelector('style');
+             return [before, root.styleSheets.length, root.styleSheets[0].ownerNode.localName, document.styleSheets[0] === own.sheet].join()"
+        ),
+        "0,1,style,true"
+    );
+}
+
+#[test]
+fn page_objects_say_what_they_are() {
+    let mut page = page("<body><p id=p>x</p>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const name = (value) => Object.prototype.toString.call(value).slice(8, -1);
+             return [document.body, document.getElementById('p'), document.getElementById('p').firstChild, document, window,
+               document.createElement('img'), new Image(), document.body.childNodes, document.body.classList, document.body.attributes,
+               location, navigator, history, localStorage, new Event('x'), new URL('https://a.test/'), new Headers(),
+               {}, [], new Date(), new Map(), new Error('x'), new TypeError('x'), null].map(name).join()"
+        ),
+        "HTMLBodyElement,HTMLParagraphElement,Text,Document,Window,HTMLImageElement,HTMLImageElement,NodeList,DOMTokenList,\
+         NamedNodeMap,Location,Navigator,History,Storage,Event,URL,Headers,Object,Array,Date,Map,Error,Error,Null"
+    );
+}
+
+#[test]
+fn streams_read_pull_pipe_and_fail() {
+    let mut page = page("<body><p id=out></p>");
+    page.run_script(
+        "const out = document.getElementById('out');
+         const all = async (stream) => { const seen = []; for await (const chunk of stream) seen.push(chunk); return seen.join(); };
+         (async () => {
+           const parts = [];
+           // Three bytes of one character, in three chunks, through two transforms.
+           let sent = 0;
+           const bytes = new TextEncoder().encode('a€b');
+           const source = new ReadableStream({ pull(controller) {
+             if (sent === bytes.length) controller.close(); else controller.enqueue(bytes.slice(sent, ++sent));
+           } });
+           const upper = new TransformStream({ transform(chunk, controller) { controller.enqueue(chunk.toUpperCase()); }, flush(controller) { controller.enqueue('end'); } });
+           parts.push(await all(source.pipeThrough(new TextDecoderStream()).pipeThrough(upper)));
+           const [one, two] = ReadableStream.from([1, 2]).tee();
+           parts.push(await all(one), await all(two));
+           const broken = new ReadableStream({ start(controller) { controller.error(new Error('broke')); } });
+           parts.push(await all(broken.pipeThrough(new TransformStream())).catch((error) => error.message));
+           const held = new ReadableStream(); held.getReader();
+           try { held.getReader(); } catch (error) { parts.push(held.locked, error.name); }
+           const wrote = []; const writer = new WritableStream({ write(chunk) { wrote.push(chunk); }, close() { wrote.push('closed'); } }).getWriter();
+           writer.write('x'); await writer.close(); parts.push(wrote.join());
+           out.textContent = parts.join('|');
+         })().catch((error) => { out.textContent = error.stack; });",
+        "streams.js",
+        None,
+    )
+    .expect("the script runs");
+    assert_eq!(
+        body_html(&page),
+        r#"<p id="out">A,€,B,end|1,2|1,2|broke|true|TypeError|x,closed</p>"#
+    );
+}
+
+#[test]
+fn looking_at_a_body_does_not_use_it_up() {
+    let mut page = page("<body><p id=out></p>");
+    page.run_script(
+        "(async () => {
+           const parts = [];
+           const a = new Response('one');
+           parts.push(a.body === a.body, a.bodyUsed, await a.text(), a.bodyUsed);
+           const b = new Response('two'), reader = b.body.getReader();
+           parts.push(await b.text().catch((error) => error.name));
+           parts.push(new TextDecoder().decode((await reader.read()).value), (await reader.read()).done, b.bodyUsed);
+           document.getElementById('out').textContent = parts.join();
+         })();",
+        "body.js",
+        None,
+    )
+    .expect("the script runs");
+    assert_eq!(
+        body_html(&page),
+        r#"<p id="out">true,false,one,true,TypeError,two,true,true</p>"#
+    );
+}

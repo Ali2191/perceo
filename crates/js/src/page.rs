@@ -205,6 +205,21 @@ impl Page {
         outcome
     }
 
+    /// Adds an import map (the text of a `<script type="importmap">`), whose
+    /// relative addresses are relative to `base`. It holds for the modules
+    /// compiled after it; what an earlier map said stays.
+    ///
+    /// # Errors
+    ///
+    /// Returns what is wrong with a map that is not one; it adds nothing.
+    pub fn add_import_map(&mut self, json: &str, base: &Url) -> Result<(), String> {
+        let added = self.realm.import_map.borrow_mut().add(json, base);
+        if let Err(message) = &added {
+            self.realm.record_error(format!("Uncaught TypeError: {message}"));
+        }
+        added
+    }
+
     /// Compiles an ES module fetched from `url` and adds it to the page's
     /// module map. Returns the absolute URLs of the modules it imports, for
     /// the host to load before [`Page::run_module`]. Compiling a URL twice
@@ -213,7 +228,7 @@ impl Page {
     /// # Errors
     ///
     /// Returns the message of a syntax error, or of an import that cannot
-    /// be resolved (a bare specifier).
+    /// be resolved (a bare specifier no import map names).
     pub fn compile_module(&mut self, url: &str, source: &str) -> Result<Vec<String>, String> {
         let base = Url::parse(url).map_err(|err| format!("'{url}' is not a valid module URL: {err}"))?;
         enter!(self, locker, scope);
@@ -614,7 +629,7 @@ fn compiled_imports(
             .and_then(|data| v8::Local::<v8::ModuleRequest>::try_from(data).ok());
         let Some(request) = request else { continue };
         let specifier = request.get_specifier().to_rust_string_lossy(tc);
-        let resolved = modules::resolve(&specifier, base)?;
+        let resolved = realm.import_map.borrow().resolve(&specifier, base)?;
         imports.push(resolved.to_string());
     }
     Ok(imports)

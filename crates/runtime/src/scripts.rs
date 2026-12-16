@@ -178,6 +178,8 @@ pub struct ScriptError(#[from] perceo_js::JsError);
 enum Kind {
     Classic,
     Module,
+    /// Not run: it says what the page's modules call the files they import.
+    ImportMap,
 }
 
 /// A `<script>` element the engine will run.
@@ -211,8 +213,8 @@ const JAVASCRIPT_TYPES: [&str; 16] = [
     "text/x-javascript",
 ];
 
-/// What kind of script `element` is, or `None` if it is not run (a data
-/// block, an import map, a `nomodule` fallback).
+/// What kind of script `element` is, or `None` if the engine ignores it (a
+/// data block, a `nomodule` fallback).
 fn script_kind(document: &Document, element: NodeId) -> Option<Kind> {
     let kind = match document.attribute(element, "type").map(str::trim) {
         None | Some("") => Kind::Classic,
@@ -220,6 +222,8 @@ fn script_kind(document: &Document, element: NodeId) -> Option<Kind> {
             let essence = given.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
             if essence == "module" {
                 Kind::Module
+            } else if essence == "importmap" {
+                Kind::ImportMap
             } else if JAVASCRIPT_TYPES.contains(&essence.as_str()) {
                 Kind::Classic
             } else {
@@ -248,6 +252,7 @@ fn script_of(document: &Document, element: NodeId, base: &Url) -> Option<Script>
                 && document.attribute(element, "defer").is_some()
                 && document.attribute(element, "async").is_none()
         }
+        Kind::ImportMap => false,
     };
     let text = if src.is_none() {
         document.text_content(element)
@@ -285,14 +290,14 @@ fn collect(document: &Document, base: &Url) -> Vec<Script> {
         .collect()
 }
 
-/// True if `document` has a script that a browser would run (data blocks
-/// and `nomodule` fallbacks do not count).
+/// True if `document` has a script that a browser would run (data blocks,
+/// import maps and `nomodule` fallbacks do not count).
 pub fn has_scripts(document: &Document) -> bool {
     document
         .descendants(document.root())
         .filter(|id| document.tag(*id) == Some("script") && document.namespace(*id) == Some(Namespace::Html))
         .filter(|id| !in_template(document, *id))
-        .any(|id| script_kind(document, id).is_some())
+        .any(|id| matches!(script_kind(document, id), Some(Kind::Classic | Kind::Module)))
 }
 
 /// True if `a` and `b` are the same site: the same scheme and registrable
@@ -340,10 +345,24 @@ fn document_words(document: &Document) -> usize {
 
 /// The text of a script or module.
 async fn fetch_source(client: Arc<Client>, url: Url) -> Result<String, String> {
+    if url.scheme() == "data" {
+        return data_source(&url);
+    }
     match client.fetch(&url, ResourceKind::Script).await {
         Ok(response) if response.is_success() => Ok(String::from_utf8_lossy(&response.body).into_owned()),
         Ok(response) => Err(format!("{url} answered HTTP {}", response.status)),
         Err(err) => Err(format!("{url}: {err}")),
+    }
+}
+
+/// The text of a script held in its own address (`data:text/javascript,...`).
+fn data_source(url: &Url) -> Result<String, String> {
+    let decoded = data_url::DataUrl::process(url.as_str())
+        .map_err(|err| format!("{err:?}"))
+        .and_then(|data| data.decode_to_vec().map_err(|err| format!("{err:?}")));
+    match decoded {
+        Ok((body, _)) => Ok(String::from_utf8_lossy(&body).into_owned()),
+        Err(err) => Err(format!("a script's data: address cannot be read: {err}")),
     }
 }
 
@@ -782,7 +801,22 @@ impl Driver {
         }
     }
 
+    /// Adds an import map to the page. Only an inline one counts (HTML:
+    /// `src` on an import map is an error).
+    fn add_import_map(&mut self, script: &Script) {
+        let added = match script.src {
+            None => self.page.add_import_map(&script.text, &self.base),
+            Some(_) => Err(String::from("an import map must be inline")),
+        };
+        if added.is_err() {
+            self.report.scripts_failed += 1;
+        }
+    }
+
     async fn run_document_scripts(&mut self, scripts: Vec<Script>) {
+        for script in scripts.iter().filter(|script| script.kind == Kind::ImportMap) {
+            self.add_import_map(script);
+        }
         // Fetch every external classic script at once, as a preload scanner would.
         let classic: Vec<&Script> = scripts.iter().filter(|script| script.kind == Kind::Classic).collect();
         let urls: Vec<Url> = classic.iter().filter_map(|script| script.src.clone()).collect();
@@ -824,6 +858,7 @@ impl Driver {
                     self.run_classic(script, source);
                 }
                 Kind::Module => self.run_module_script(script).await,
+                Kind::ImportMap => {}
             }
         }
         self.page
@@ -856,6 +891,7 @@ impl Driver {
                 }
                 match (script.kind, script.src.clone()) {
                     (Kind::Module, _) => self.run_module_script(&script).await,
+                    (Kind::ImportMap, _) => self.add_import_map(&script),
                     (Kind::Classic, None) => {
                         let source = Ok(script.text.clone());
                         self.run_classic(&script, source);
@@ -1308,6 +1344,7 @@ mod tests {
                 (Kind::Classic, Some(String::from("https://a.test/dir/y.js")), false),
                 (Kind::Module, Some(String::from("https://a.test/m.js")), true),
                 (Kind::Module, None, false),
+                (Kind::ImportMap, None, false),
                 (Kind::Classic, None, false),
             ]
         );

@@ -29,6 +29,7 @@ use url::Url;
 
 use crate::bindings::support::{Throw, FIELD_BRAND, FIELD_NODE};
 use crate::bindings::InterfaceId;
+use crate::import_map::ImportMap;
 
 /// What kind of deferred call a timer is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -268,6 +269,8 @@ pub struct Realm {
     next_request: Cell<u32>,
     /// What `navigator.userAgent` reports.
     pub(crate) user_agent: String,
+    /// What the page's import maps call the modules it imports.
+    pub(crate) import_map: RefCell<ImportMap>,
     /// Compiled modules by URL.
     modules: RefCell<HashMap<String, v8::Global<v8::Module>>>,
     /// The URL of each compiled module, by its identity hash (hashes can
@@ -351,6 +354,7 @@ impl Realm {
             waiters: RefCell::new(HashMap::new()),
             next_request: Cell::new(0),
             user_agent,
+            import_map: RefCell::new(ImportMap::default()),
             modules: RefCell::new(HashMap::new()),
             module_urls: RefCell::new(HashMap::new()),
             imports: RefCell::new(Vec::new()),

@@ -25,6 +25,7 @@
 mod bindings;
 mod engine;
 mod error;
+mod import_map;
 mod modules;
 mod page;
 mod pool;

@@ -340,19 +340,88 @@
   getter(Document.prototype, "activeElement", function () { return this.body || this.documentElement; });
   define(Document.prototype, "getSelection", () => selection);
 
-  // ---- Element.attributes: a snapshot of the element's attributes, taken
-  // when it is read (a NamedNodeMap that is not live).
+  // ---- Element.attributes: a live NamedNodeMap. Live matters: React empties
+  // an element with `while (map.length) element.removeAttributeNode(map[0])`,
+  // which never ends on a copy.
+  class Attr {
+    constructor(element, name, value = "") {
+      define(this, "_element", element);
+      define(this, "_value", value);
+      define(this, "name", name);
+    }
+    get localName() { return this.name; }
+    get nodeName() { return this.name; }
+    get nodeType() { return 2; }
+    get namespaceURI() { return null; }
+    get prefix() { return null; }
+    get specified() { return true; }
+    get ownerElement() { return this._element; }
+    get value() { return this._element ? this._element.getAttribute(this.name) ?? "" : this._value; }
+    set value(value) { if (this._element) this._element.setAttribute(this.name, value); else this._value = String(value); }
+    get nodeValue() { return this.value; }
+    set nodeValue(value) { this.value = value; }
+    get textContent() { return this.value; }
+    set textContent(value) { this.value = value; }
+  }
+  define(global, "Attr", Attr);
+  // The Attr objects handed out per element: the same attribute is the same
+  // object until it is removed.
+  const attributeNodes = new WeakMap();
+  const attributeNode = (element, name) => {
+    if (name === undefined || !element.hasAttribute(name)) return null;
+    if (!attributeNodes.has(element)) attributeNodes.set(element, new Map());
+    const nodes = attributeNodes.get(element);
+    if (!nodes.has(name)) nodes.set(name, new Attr(element, name));
+    return nodes.get(name);
+  };
+  const detachAttribute = (element, attribute) => {
+    const value = attribute.value;
+    element.removeAttribute(attribute.name);
+    attributeNodes.get(element)?.delete(attribute.name);
+    attribute._value = value;
+    attribute._element = null;
+    return attribute;
+  };
+  // The name an attribute is stored under: HTML elements ignore its case.
+  const storedName = (element, name) => element.getAttributeNames().find((own) => own === String(name) || own === String(name).toLowerCase());
+  class NamedNodeMap {
+    constructor(element) { define(this, "_element", element); }
+    get length() { return this._element.getAttributeNames().length; }
+    item(index) { return attributeNode(this._element, this._element.getAttributeNames()[index >>> 0]); }
+    getNamedItem(name) { return attributeNode(this._element, storedName(this._element, name)); }
+    getNamedItemNS(_namespace, name) { return this.getNamedItem(name); }
+    setNamedItem(attribute) { return this._element.setAttributeNode(attribute); }
+    setNamedItemNS(attribute) { return this._element.setAttributeNode(attribute); }
+    removeNamedItem(name) {
+      const attribute = this.getNamedItem(name);
+      if (!attribute) throw new DOMException("No item with this name was found.", "NotFoundError");
+      return detachAttribute(this._element, attribute);
+    }
+    removeNamedItemNS(_namespace, name) { return this.removeNamedItem(name); }
+  }
+  define(NamedNodeMap.prototype, Symbol.iterator, Array.prototype[Symbol.iterator]);
+  define(global, "NamedNodeMap", NamedNodeMap);
+  const isIndex = (key) => typeof key === "string" && /^(0|[1-9]\d*)$/.test(key);
+  const attributeMapHandler = {
+    get(map, key) {
+      if (isIndex(key)) return map.item(key) ?? undefined;
+      if (typeof key === "symbol" || key in map) {
+        return Reflect.get(map, key, map);
+      }
+      return map.getNamedItem(key) ?? undefined;
+    },
+    has(map, key) { return isIndex(key) ? Number(key) < map.length : key in map || (typeof key === "string" && map.getNamedItem(key) !== null); },
+    ownKeys(map) { return [...Reflect.ownKeys(map), ...map._element.getAttributeNames().map((_, index) => String(index))]; },
+    getOwnPropertyDescriptor(map, key) {
+      if (!isIndex(key)) return Reflect.getOwnPropertyDescriptor(map, key);
+      const value = map.item(key);
+      return value ? { value, writable: false, enumerable: true, configurable: true } : undefined;
+    },
+  };
+  const attributeMaps = new WeakMap();
   getter(Element.prototype, "attributes", function () {
-    const element = this;
-    const list = this.getAttributeNames().map((name) => ({
-      name, localName: name, value: element.getAttribute(name), namespaceURI: null, prefix: null,
-      specified: true, ownerElement: element, nodeType: 2, nodeName: name,
-    }));
-    return Object.assign(list, {
-      item: (index) => list[index] ?? null,
-      getNamedItem: (name) => list.find((attribute) => attribute.name === String(name).toLowerCase()) ?? null,
-      getNamedItemNS: (_namespace, name) => list.find((attribute) => attribute.localName === name) ?? null,
-    });
+    if (!attributeMaps.has(this)) attributeMaps.set(this, new Proxy(new NamedNodeMap(this), attributeMapHandler));
+    return attributeMaps.get(this);
   });
 
   // ---- document.implementation. A page has one document; a "new" HTML
@@ -430,6 +499,8 @@
     define(root, "host", host);
     define(root, "mode", init.mode === "closed" ? "closed" : "open");
     define(root, "adoptedStyleSheets", []);
+    getter(root, "styleSheets", () => Array.from(root.querySelectorAll(sheetOwners), sheetFor));
+    getter(root, "activeElement", () => null);
     Object.defineProperty(root, "innerHTML", {
       get() { return Array.from(root.childNodes, (node) => node.outerHTML ?? node.textContent).join(""); },
       set(markup) {
@@ -515,15 +586,19 @@
     insertRule(rule, index = 0) { this.cssRules.splice(index, 0, { cssText: String(rule) }); return index; },
     deleteRule(index) { this.cssRules.splice(index, 1); },
   });
-  getter(Document.prototype, "styleSheets", function () {
-    return Array.from(this.querySelectorAll('style, link[rel~="stylesheet"]'), sheetOf);
-  });
+  const sheetOwners = 'style, link[rel~="stylesheet"]';
   const sheets = new WeakMap();
+  const sheetFor = (owner) => {
+    if (!sheets.has(owner)) sheets.set(owner, sheetOf(owner));
+    return sheets.get(owner);
+  };
+  getter(Document.prototype, "styleSheets", function () {
+    return Array.from(this.querySelectorAll(sheetOwners), sheetFor);
+  });
   for (const cls of [HTMLStyleElement, HTMLLinkElement]) {
     getter(cls.prototype, "sheet", function () {
       if (!this.isConnected || (this.localName === "link" && !/(^|\s)stylesheet(\s|$)/i.test(this.rel))) return null;
-      if (!sheets.has(this)) sheets.set(this, sheetOf(this));
-      return sheets.get(this);
+      return sheetFor(this);
     });
   }
   // `relList`: a token list over the `rel` attribute (a JavaScript object,
@@ -602,6 +677,140 @@
   };
   getter(HTMLFormElement.prototype, "elements", function () { return namedList(controlsOf(this)); });
   getter(HTMLFormElement.prototype, "length", function () { return controlsOf(this).length; });
+  const accessor = (target, name, get, set) => Object.defineProperty(target, name, { get, set, configurable: true, enumerable: true });
+  for (const cls of [HTMLButtonElement, HTMLFieldSetElement, HTMLInputElement, HTMLObjectElement, HTMLOutputElement, HTMLSelectElement, HTMLTextAreaElement]) {
+    getter(cls.prototype, "form", function () { return formOwner(this); });
+  }
+  // `type`: the attribute if it is a value HTML knows, else the default.
+  const knownType = (known, fallback) => [
+    function () { const type = (this.getAttribute("type") || "").toLowerCase(); return known.includes(type) ? type : fallback; },
+    function (type) { this.setAttribute("type", String(type)); },
+  ];
+  accessor(HTMLButtonElement.prototype, "type", ...knownType(["submit", "reset", "button"], "submit"));
+  accessor(HTMLInputElement.prototype, "type", ...knownType([
+    "hidden", "text", "search", "tel", "url", "email", "password", "date", "month", "week", "time", "datetime-local",
+    "number", "range", "color", "checkbox", "radio", "file", "submit", "image", "reset", "button",
+  ], "text"));
+  getter(HTMLTextAreaElement.prototype, "type", () => "textarea");
+  // A text area's text is its content, as the rest of the engine reads it.
+  for (const name of ["value", "defaultValue"]) {
+    accessor(HTMLTextAreaElement.prototype, name,
+      function () { return this.textContent; },
+      function (value) { this.textContent = value === null ? "" : String(value); });
+  }
+
+  // ---- Choice lists. Which options are chosen is kept in the `selected`
+  // attribute, where the snapshot, the actions and FormData read it.
+  const selectOf = (option) => {
+    const parent = option.parentElement;
+    const owner = parent?.localName === "optgroup" ? parent.parentElement : parent;
+    return owner?.localName === "select" ? owner : null;
+  };
+  const optionsOf = (select) => Array.from(select.querySelectorAll("option")).filter((option) => selectOf(option) === select);
+  const isDisabledOption = (option) => option.hasAttribute("disabled")
+    || (option.parentElement?.localName === "optgroup" && option.parentElement.hasAttribute("disabled"));
+  const chosenOptions = (select) => {
+    const options = optionsOf(select);
+    const marked = options.filter((option) => option.hasAttribute("selected"));
+    if (select.hasAttribute("multiple")) return marked;
+    if (marked.length) return marked.slice(-1);
+    // A drop-down shows its first usable option; a list box shows none chosen.
+    if (Number(select.getAttribute("size")) > 1) return [];
+    return options.filter((option) => !isDisabledOption(option)).slice(0, 1);
+  };
+  const choose = (option, chosen) => {
+    const select = selectOf(option);
+    if (chosen && select && !select.hasAttribute("multiple")) {
+      for (const other of optionsOf(select)) if (other !== option && other.hasAttribute("selected")) other.removeAttribute("selected");
+    }
+    if (chosen !== option.hasAttribute("selected")) option.toggleAttribute("selected", chosen);
+  };
+  accessor(HTMLOptionElement.prototype, "selected",
+    function () { const select = selectOf(this); return select ? chosenOptions(select).includes(this) : this.hasAttribute("selected"); },
+    function (chosen) { choose(this, Boolean(chosen)); });
+  const optionText = (option) => option.textContent.replace(/[\t\n\f\r ]+/g, " ").trim();
+  accessor(HTMLOptionElement.prototype, "text", function () { return optionText(this); }, function (text) { this.textContent = String(text); });
+  accessor(HTMLOptionElement.prototype, "value",
+    function () { return this.getAttribute("value") ?? optionText(this); },
+    function (value) { this.setAttribute("value", String(value)); });
+  accessor(HTMLOptionElement.prototype, "label",
+    function () { return this.getAttribute("label") || optionText(this); },
+    function (label) { this.setAttribute("label", String(label)); });
+  getter(HTMLOptionElement.prototype, "index", function () { const select = selectOf(this); return select ? optionsOf(select).indexOf(this) : 0; });
+  getter(HTMLOptionElement.prototype, "form", function () { const select = selectOf(this); return select && formOwner(select); });
+
+  // `select.options` is live: scripts empty a list with
+  // `while (list.options.length) list.remove(0)` or `list.options.length = 0`.
+  class HTMLOptionsCollection {
+    constructor(select) { define(this, "_select", select); }
+    get length() { return optionsOf(this._select).length; }
+    set length(length) {
+      const options = optionsOf(this._select);
+      for (const option of options.slice(length >>> 0)) option.remove();
+      // The cap is the Standard's: a longer list is not made.
+      for (let at = options.length; at < length && length <= 100000; at++) this._select.appendChild(document.createElement("option"));
+    }
+    item(index) { return optionsOf(this._select)[index >>> 0] ?? null; }
+    namedItem(name) { return optionsOf(this._select).find((option) => name !== "" && (option.id === name || option.getAttribute("name") === name)) ?? null; }
+    add(element, before = null) {
+      const at = typeof before === "number" ? this.item(before) : before;
+      if (at) at.parentNode.insertBefore(element, at);
+      else this._select.appendChild(element);
+    }
+    remove(index) { optionsOf(this._select)[index]?.remove(); }
+    get selectedIndex() { return optionsOf(this._select).indexOf(chosenOptions(this._select)[0]); }
+    set selectedIndex(index) {
+      const options = optionsOf(this._select);
+      for (const option of options) if (option.hasAttribute("selected")) option.removeAttribute("selected");
+      options[index]?.setAttribute("selected", "");
+    }
+  }
+  define(HTMLOptionsCollection.prototype, Symbol.iterator, array[Symbol.iterator]);
+  define(global, "HTMLOptionsCollection", HTMLOptionsCollection);
+  const optionsHandler = {
+    get(list, key) {
+      if (isIndex(key)) return list.item(key) ?? undefined;
+      if (typeof key === "symbol" || key in list) return Reflect.get(list, key, list);
+      return list.namedItem(key) ?? undefined;
+    },
+    set(list, key, value) {
+      if (!isIndex(key)) return Reflect.set(list, key, value, list);
+      const old = list.item(key);
+      if (value === null) old?.remove();
+      else if (old) old.replaceWith(value);
+      else { list.length = Number(key); list._select.appendChild(value); }
+      return true;
+    },
+    has: (list, key) => (isIndex(key) ? Number(key) < list.length : key in list),
+    ownKeys: (list) => [...Reflect.ownKeys(list), ...optionsOf(list._select).map((_, index) => String(index))],
+    getOwnPropertyDescriptor(list, key) {
+      if (!isIndex(key)) return Reflect.getOwnPropertyDescriptor(list, key);
+      const value = list.item(key);
+      return value ? { value, writable: true, enumerable: true, configurable: true } : undefined;
+    },
+  };
+  const optionLists = new WeakMap();
+  const selectPrototype = HTMLSelectElement.prototype;
+  getter(selectPrototype, "options", function () {
+    if (!optionLists.has(this)) optionLists.set(this, new Proxy(new HTMLOptionsCollection(this), optionsHandler));
+    return optionLists.get(this);
+  });
+  getter(selectPrototype, "selectedOptions", function () { return chosenOptions(this); });
+  getter(selectPrototype, "type", function () { return this.hasAttribute("multiple") ? "select-multiple" : "select-one"; });
+  for (const name of ["length", "selectedIndex"]) {
+    accessor(selectPrototype, name, function () { return this.options[name]; }, function (value) { this.options[name] = value; });
+  }
+  accessor(selectPrototype, "value",
+    function () { return chosenOptions(this)[0]?.value ?? ""; },
+    function (value) { this.selectedIndex = optionsOf(this).findIndex((option) => option.value === String(value)); });
+  define(selectPrototype, "item", function item(index) { return this.options.item(index); });
+  define(selectPrototype, "namedItem", function namedItem(name) { return this.options.namedItem(String(name)); });
+  define(selectPrototype, "add", function add(element, before = null) { this.options.add(element, before); });
+  define(selectPrototype, "remove", function remove(...index) {
+    if (index.length) this.options.remove(index[0]);
+    else Element.prototype.remove.call(this);
+  });
+
   // HTML "constructing the entry list". Field state lives in content
   // attributes (value, checked, selected): that is what typing sets here.
   const disabledControl = (control) => control.hasAttribute("disabled") || Boolean(control.parentElement?.closest("fieldset[disabled]"));
@@ -732,17 +941,28 @@
   getter(Document.prototype, "fonts", () => fonts);
 
   // ---- Attribute nodes, as far as libraries use them.
-  define(Element.prototype, "getAttributeNode", function (name) { return this.attributes.getNamedItem(name); });
-  define(Element.prototype, "removeAttributeNode", function (attribute) {
-    this.removeAttribute(attribute.name);
-    return attribute;
+  define(Element.prototype, "getAttributeNode", function getAttributeNode(name) { return this.attributes.getNamedItem(name); });
+  define(Element.prototype, "removeAttributeNode", function removeAttributeNode(attribute) {
+    if (!attribute || this.getAttributeNode(attribute.name) !== attribute) {
+      throw new DOMException("The node provided is not an attribute of this element.", "NotFoundError");
+    }
+    return detachAttribute(this, attribute);
   });
-  define(Element.prototype, "setAttributeNode", function (attribute) {
+  define(Element.prototype, "setAttributeNode", function setAttributeNode(attribute) {
+    if (attribute.ownerElement && attribute.ownerElement !== this) {
+      throw new DOMException("The attribute is in use by another element.", "InUseAttributeError");
+    }
     const old = this.getAttributeNode(attribute.name);
-    this.setAttribute(attribute.name, attribute.value);
+    if (old === attribute) return old;
+    const value = attribute.value;
+    if (old) detachAttribute(this, old);
+    this.setAttribute(attribute.name, value);
+    if (!attributeNodes.has(this)) attributeNodes.set(this, new Map());
+    attributeNodes.get(this).set(attribute.name, attribute);
+    attribute._element = this;
     return old;
   });
-  define(Document.prototype, "createAttribute", (name) => ({ name: String(name).toLowerCase(), localName: String(name).toLowerCase(), value: "", nodeType: 2, specified: true, namespaceURI: null, prefix: null }));
+  define(Document.prototype, "createAttribute", (name) => new Attr(null, String(name).toLowerCase()));
 
   // ---- Names libraries test with instanceof or typeof, for objects this
   // engine makes differently (shadow roots are fragments; doctypes are
@@ -919,11 +1139,33 @@
       this.ignoreBOM = Boolean(options.ignoreBOM);
     }
     get encoding() { return "utf-8"; }
-    decode(input = new Uint8Array(0)) {
-      const text = host.utf8Decode(input, this.fatal);
-      return !this.ignoreBOM && text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+    decode(input = new Uint8Array(0), options = {}) {
+      let bytes = ArrayBuffer.isView(input) ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength) : new Uint8Array(input);
+      if (this._held?.length) {
+        const joined = new Uint8Array(this._held.length + bytes.length);
+        joined.set(this._held);
+        joined.set(bytes, this._held.length);
+        bytes = joined;
+      }
+      // With `stream`, a character cut off at the end waits for the rest.
+      const whole = options.stream ? bytes.length - cutCharacter(bytes) : bytes.length;
+      define(this, "_held", bytes.slice(whole));
+      const text = host.utf8Decode(bytes.slice(0, whole), this.fatal);
+      const first = !this._started;
+      define(this, "_started", Boolean(options.stream) && (this._started || whole > 0));
+      return first && !this.ignoreBOM && text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
     }
   }
+  // How many bytes at the end of `bytes` start a UTF-8 character that they
+  // do not finish.
+  const cutCharacter = (bytes) => {
+    for (let back = 1; back <= Math.min(3, bytes.length); back++) {
+      const byte = bytes[bytes.length - back];
+      if (byte < 0x80) return 0;
+      if (byte >= 0xc0) return (byte >= 0xf0 ? 4 : byte >= 0xe0 ? 3 : 2) > back ? back : 0;
+    }
+    return 0;
+  };
   define(global, "TextEncoder", TextEncoder);
   define(global, "TextDecoder", TextDecoder);
 
@@ -1104,7 +1346,7 @@
   const bodyMixin = (cls) => {
     Object.assign(cls.prototype, {
       _take() {
-        if (this.bodyUsed) return Promise.reject(new TypeError("Body has already been consumed."));
+        if (this.bodyUsed || this._body?.locked) return Promise.reject(new TypeError("Body has already been consumed."));
         define(this, "bodyUsed", true);
         return Promise.resolve(this._bytes || new Uint8Array(0));
       },
@@ -1115,17 +1357,20 @@
       blob() { return this._take().then((bytes) => new Blob([bytes], { type: this.headers.get("content-type") || "" })); },
       formData() { return Promise.reject(new TypeError("formData() is not supported by this engine")); },
     });
+    // Looking at `body` does not use it up; reading from it does.
     getter(cls.prototype, "body", function () {
       const bytes = this._bytes;
       if (!bytes) return null;
+      if (this._body) return this._body;
       const owner = this;
-      return new ReadableStream({
-        start(controller) {
+      define(this, "_body", new ReadableStream({
+        pull(controller) {
           define(owner, "bodyUsed", true);
-          controller.enqueue(bytes);
+          if (bytes.length) controller.enqueue(bytes);
           controller.close();
         },
-      });
+      }, { highWaterMark: 0 }));
+      return this._body;
     });
   };
 
@@ -1313,48 +1558,291 @@
   define(global, "Blob", Blob);
   define(global, "File", File);
 
-  // ---- ReadableStream: the small part response bodies need.
+  // ---- Streams: chunks in order, errors, `pull`, and pipes. No byte
+  // readers (BYOB), and a transform does not hold its writer back.
+  const settled = () => {
+    const out = {};
+    out.promise = new Promise((resolve, reject) => { out.resolve = resolve; out.reject = reject; });
+    out.promise.catch(() => {});
+    return out;
+  };
   class ReadableStream {
-    constructor(source = {}) {
-      this._chunks = [];
-      this._closed = false;
-      this._waiting = [];
-      const controller = {
-        enqueue: (chunk) => { this._chunks.push(chunk); this._wake(); },
-        close: () => { this._closed = true; this._wake(); },
-        error: (error) => { this._error = error; this._wake(); },
-      };
-      if (source.start) source.start(controller);
-    }
-    _wake() { for (const wake of this._waiting.splice(0)) wake(); }
-    getReader() {
+    constructor(source = {}, strategy = {}) {
+      for (const [name, value] of Object.entries({
+        _source: source ?? {}, _chunks: [], _waiting: [], _state: "readable", _error: undefined, _reader: null,
+        _closing: false, _pulling: false, _started: false, _high: strategy?.highWaterMark ?? 1, _closed: settled(),
+      })) define(this, name, value);
       const stream = this;
-      return {
-        read() {
-          return new Promise(function attempt(resolve, reject) {
-            if (stream._error) reject(stream._error);
-            else if (stream._chunks.length) resolve({ value: stream._chunks.shift(), done: false });
-            else if (stream._closed) resolve({ value: undefined, done: true });
-            else stream._waiting.push(() => attempt(resolve, reject));
-          });
+      define(this, "_controller", {
+        get desiredSize() { return stream._state === "errored" ? null : stream._state === "closed" ? 0 : stream._high - stream._chunks.length; },
+        enqueue(chunk) {
+          if (stream._closing || stream._state !== "readable") throw new TypeError("Cannot enqueue a chunk into a closed readable stream");
+          if (stream._waiting.length) stream._waiting.shift().resolve({ value: chunk, done: false });
+          else stream._chunks.push(chunk);
+          stream._pull();
         },
-        releaseLock() {},
-        cancel() { stream._closed = true; return Promise.resolve(); },
-        get closed() { return Promise.resolve(); },
-      };
+        close() {
+          if (stream._closing || stream._state !== "readable") throw new TypeError("Cannot close a readable stream twice");
+          stream._closing = true;
+          if (!stream._chunks.length) stream._end();
+        },
+        error(error) { stream._fail(error); },
+      });
+      const started = this._source.start?.(this._controller);
+      Promise.resolve(started).then(() => { this._started = true; this._pull(); }, (error) => this._fail(error));
     }
-    get locked() { return false; }
-    cancel() { this._closed = true; return Promise.resolve(); }
-    async *[Symbol.asyncIterator]() {
+    _pull() {
+      if (!this._started || this._pulling || this._closing || this._state !== "readable" || !this._source.pull) return;
+      if (!this._waiting.length && this._chunks.length >= this._high) return;
+      this._pulling = true;
+      new Promise((resolve) => resolve(this._source.pull(this._controller)))
+        .then(() => { this._pulling = false; if (this._waiting.length || this._chunks.length < this._high) this._pull(); }, (error) => this._fail(error));
+    }
+    _end() {
+      this._state = "closed";
+      for (const read of this._waiting.splice(0)) read.resolve({ value: undefined, done: true });
+      this._closed.resolve();
+    }
+    _fail(error) {
+      if (this._state !== "readable") return;
+      this._state = "errored";
+      this._error = error;
+      this._chunks.length = 0;
+      for (const read of this._waiting.splice(0)) read.reject(error);
+      this._closed.reject(error);
+    }
+    _read() {
+      if (this._chunks.length) {
+        const value = this._chunks.shift();
+        if (this._closing && !this._chunks.length) this._end();
+        else this._pull();
+        return Promise.resolve({ value, done: false });
+      }
+      if (this._state === "errored") return Promise.reject(this._error);
+      if (this._state === "closed") return Promise.resolve({ value: undefined, done: true });
+      const read = settled();
+      this._waiting.push(read);
+      this._pull();
+      return read.promise;
+    }
+    _cancel(reason) {
+      if (this._state === "errored") return Promise.reject(this._error);
+      if (this._state === "closed") return Promise.resolve();
+      this._chunks.length = 0;
+      this._end();
+      return new Promise((resolve) => resolve(this._source.cancel?.(reason))).then(() => undefined);
+    }
+    get locked() { return this._reader !== null; }
+    getReader() { return new ReadableStreamDefaultReader(this); }
+    cancel(reason) {
+      if (this.locked) return Promise.reject(new TypeError("Cannot cancel a locked stream"));
+      return this._cancel(reason);
+    }
+    tee() {
       const reader = this.getReader();
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) return;
-        yield value;
+      const controllers = [];
+      let reading = false;
+      const pull = () => {
+        if (reading) return;
+        reading = true;
+        return reader.read().then(({ value, done }) => {
+          reading = false;
+          for (const controller of controllers) {
+            try { if (done) controller.close(); else controller.enqueue(value); } catch { /* that branch was cancelled */ }
+          }
+        }, (error) => controllers.forEach((controller) => controller.error(error)));
+      };
+      const branch = () => new ReadableStream({ start(controller) { controllers.push(controller); }, pull });
+      return [branch(), branch()];
+    }
+    async pipeTo(destination, options = {}) {
+      const reader = this.getReader();
+      const writer = destination.getWriter();
+      try {
+        for (;;) {
+          options.signal?.throwIfAborted();
+          const { value, done } = await reader.read().catch(async (error) => {
+            if (!options.preventAbort) await writer.abort(error);
+            throw error;
+          });
+          if (done) break;
+          await writer.write(value).catch(async (error) => {
+            if (!options.preventCancel) await reader.cancel(error);
+            throw error;
+          });
+        }
+        if (!options.preventClose) await writer.close();
+      } finally {
+        reader.releaseLock();
+        writer.releaseLock();
       }
     }
+    pipeThrough(transform, options) {
+      this.pipeTo(transform.writable, options).catch(() => {});
+      return transform.readable;
+    }
+    values({ preventCancel = false } = {}) {
+      const reader = this.getReader();
+      return {
+        async next() {
+          const result = await reader.read();
+          if (result.done) reader.releaseLock();
+          return result;
+        },
+        async return(value) {
+          if (!preventCancel) await reader.cancel(value);
+          reader.releaseLock();
+          return { value, done: true };
+        },
+        [Symbol.asyncIterator]() { return this; },
+      };
+    }
+    [Symbol.asyncIterator](options) { return this.values(options); }
+    static from(items) {
+      const iterator = items[Symbol.asyncIterator]?.() ?? items[Symbol.iterator]();
+      return new ReadableStream({
+        async pull(controller) {
+          const { value, done } = await iterator.next();
+          if (done) controller.close();
+          else controller.enqueue(await value);
+        },
+        async cancel(reason) { await iterator.return?.(reason); },
+      }, { highWaterMark: 0 });
+    }
   }
-  define(global, "ReadableStream", ReadableStream);
+  class ReadableStreamDefaultReader {
+    constructor(stream) {
+      if (stream.locked) throw new TypeError("The stream is already locked to a reader");
+      define(this, "_stream", stream);
+      define(this, "_closed", stream._closed.promise);
+      stream._reader = this;
+    }
+    get closed() { return this._closed; }
+    read() { return this._stream ? this._stream._read() : Promise.reject(new TypeError("The reader was released")); }
+    cancel(reason) { return this._stream ? this._stream._cancel(reason) : Promise.reject(new TypeError("The reader was released")); }
+    releaseLock() {
+      if (!this._stream) return;
+      for (const read of this._stream._waiting.splice(0)) read.reject(new TypeError("The reader was released"));
+      this._stream._reader = null;
+      this._stream = null;
+    }
+  }
+  class WritableStream {
+    constructor(sink = {}) {
+      for (const [name, value] of Object.entries({
+        _sink: sink ?? {}, _state: "writable", _error: undefined, _writer: null, _closed: settled(), _last: null,
+      })) define(this, name, value);
+      const stream = this;
+      define(this, "_controller", { signal: new AbortSignal(), error(error) { stream._fail(error); } });
+      const started = this._sink.start?.(this._controller);
+      this._last = Promise.resolve(started).catch((error) => this._fail(error));
+    }
+    _fail(error) {
+      if (this._state === "errored" || this._state === "closed") return;
+      this._state = "errored";
+      this._error = error;
+      this._closed.reject(error);
+    }
+    // Runs `work` once what was written before it is done.
+    _queue(work) {
+      const done = this._last.then(() => {
+        if (this._state === "errored") throw this._error;
+        return work();
+      });
+      this._last = done.catch((error) => this._fail(error));
+      return done.then(() => undefined);
+    }
+    _write(chunk) {
+      if (this._state === "closing" || this._state === "closed") return Promise.reject(new TypeError("Cannot write to a closed stream"));
+      return this._queue(() => this._sink.write?.(chunk, this._controller));
+    }
+    _close() {
+      if (this._state === "closing" || this._state === "closed") return Promise.reject(new TypeError("Cannot close a stream twice"));
+      const closing = this._queue(() => this._sink.close?.());
+      if (this._state === "writable") this._state = "closing";
+      return closing.then(() => { this._state = "closed"; this._closed.resolve(); });
+    }
+    _abort(reason) {
+      if (this._state === "errored" || this._state === "closed") return Promise.resolve();
+      this._fail(reason);
+      return new Promise((resolve) => resolve(this._sink.abort?.(reason))).then(() => undefined);
+    }
+    get locked() { return this._writer !== null; }
+    getWriter() { return new WritableStreamDefaultWriter(this); }
+    abort(reason) { return this.locked ? Promise.reject(new TypeError("Cannot abort a locked stream")) : this._abort(reason); }
+    close() { return this.locked ? Promise.reject(new TypeError("Cannot close a locked stream")) : this._close(); }
+  }
+  class WritableStreamDefaultWriter {
+    constructor(stream) {
+      if (stream.locked) throw new TypeError("The stream is already locked to a writer");
+      define(this, "_stream", stream);
+      define(this, "_closed", stream._closed.promise);
+      stream._writer = this;
+    }
+    _use(act) { return this._stream ? act(this._stream) : Promise.reject(new TypeError("The writer was released")); }
+    get closed() { return this._closed; }
+    get ready() { return this._use((stream) => stream._last.then(() => undefined)); }
+    get desiredSize() { return this._stream?._state === "errored" ? null : this._stream?._state === "writable" ? 1 : 0; }
+    write(chunk) { return this._use((stream) => stream._write(chunk)); }
+    close() { return this._use((stream) => stream._close()); }
+    abort(reason) { return this._use((stream) => stream._abort(reason)); }
+    releaseLock() { if (this._stream) { this._stream._writer = null; this._stream = null; } }
+  }
+  class TransformStream {
+    constructor(transformer = {}) {
+      const use = transformer ?? {};
+      let out;
+      define(this, "readable", new ReadableStream({ start(controller) { out = controller; } }));
+      const readable = this.readable;
+      const controller = {
+        get desiredSize() { return out.desiredSize; },
+        enqueue: (chunk) => out.enqueue(chunk),
+        error: (error) => out.error(error),
+        terminate: () => out.close(),
+      };
+      const orFail = async (work) => { try { await work(); } catch (error) { out.error(error); throw error; } };
+      define(this, "writable", new WritableStream({
+        start: () => use.start?.(controller),
+        write: (chunk) => orFail(() => (use.transform ? use.transform(chunk, controller) : out.enqueue(chunk))),
+        close: () => orFail(async () => { await use.flush?.(controller); if (readable._state === "readable" && !readable._closing) out.close(); }),
+        abort: (reason) => out.error(reason),
+      }));
+    }
+  }
+  const textStream = (name, encoding, transformer) => ({
+    [name]: class {
+      constructor(...options) {
+        const { readable, writable } = new TransformStream(transformer(...options));
+        define(this, "readable", readable);
+        define(this, "writable", writable);
+      }
+      get encoding() { return encoding; }
+    },
+  })[name];
+  const TextDecoderStream = textStream("TextDecoderStream", "utf-8", (label, options) => {
+    const decoder = new TextDecoder(label, options);
+    const send = (text, controller) => { if (text) controller.enqueue(text); };
+    return {
+      transform: (chunk, controller) => send(decoder.decode(chunk, { stream: true }), controller),
+      flush: (controller) => send(decoder.decode(), controller),
+    };
+  });
+  const TextEncoderStream = textStream("TextEncoderStream", "utf-8", () => {
+    const encoder = new TextEncoder();
+    return { transform: (chunk, controller) => controller.enqueue(encoder.encode(String(chunk))) };
+  });
+  class CountQueuingStrategy {
+    constructor({ highWaterMark }) { define(this, "highWaterMark", highWaterMark); }
+    size() { return 1; }
+  }
+  class ByteLengthQueuingStrategy {
+    constructor({ highWaterMark }) { define(this, "highWaterMark", highWaterMark); }
+    size(chunk) { return chunk.byteLength; }
+  }
+  for (const cls of [
+    ReadableStream, ReadableStreamDefaultReader, WritableStream, WritableStreamDefaultWriter, TransformStream,
+    TextDecoderStream, TextEncoderStream, CountQueuingStrategy, ByteLengthQueuingStrategy,
+  ]) define(global, cls.name, cls);
 
   // ---- Storage: in memory, gone with the page.
   class Storage {
@@ -1504,4 +1992,22 @@
       return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
     },
   });
+
+  // ---- Type names: `Object.prototype.toString.call(node)` names the node's
+  // interface ("[object HTMLDivElement]"). Libraries tell page objects from
+  // plain ones by it: Vue wraps anything named "Object" in a proxy.
+  const language = [Object, Function, Array, Number, Boolean, String, Date, RegExp];
+  const nameType = (target, name) => Object.defineProperty(target, Symbol.toStringTag, { value: name, configurable: true });
+  for (const name of Object.getOwnPropertyNames(global)) {
+    if (!/^[A-Z]/.test(name)) continue;
+    const { value: type } = Object.getOwnPropertyDescriptor(global, name);
+    const prototype = typeof type === "function" ? type.prototype : null;
+    if (!prototype || language.includes(type) || type === Error || Object.getPrototypeOf(type) === Error) continue;
+    // `Image` and the like share the prototype of the element they make.
+    if (Object.hasOwn(prototype, Symbol.toStringTag) || (Object.hasOwn(prototype, "constructor") && prototype.constructor.name !== name)) continue;
+    nameType(prototype, name);
+  }
+  for (const [name, object] of Object.entries({ Crypto: global.crypto, CustomElementRegistry: global.customElements, History: global.history, Navigator: global.navigator, Screen: global.screen, Selection: selection })) {
+    nameType(object, name);
+  }
 })(globalThis);

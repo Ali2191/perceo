@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+data-url = { workspace = true }
 perceo-css = { workspace = true }
 perceo-dom = { workspace = true }
 perceo-html = { workspace = true }

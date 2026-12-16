@@ -492,3 +492,40 @@ fn a_script_from_another_site_is_waited_for_while_young() {
     assert!((1_900.0..4_000.0).contains(&report.elapsed_ms), "{report:?}");
     assert_eq!(report.not_waited_for, 1, "{report:?}");
 }
+
+#[test]
+fn import_maps_name_modules_and_scripts_can_sit_in_their_own_address() {
+    const PAGE: &str = r##"<body><p id=out></p>
+        <script type="importmap">{"imports": {"#entry": "/entry.js", "lib/": "/lib/"}}</script>
+        <script src="data:text/javascript,document.getElementById('out').append('plain%20')"></script>
+        <script src="data:text/javascript;base64,ZG9jdW1lbnQuZ2V0RWxlbWVudEJ5SWQoJ291dCcpLmFwcGVuZCgnYmFzZTY0ICcp"></script>
+        <script type="module">import "#entry"; const { b } = await import("lib/b.js"); document.getElementById("out").append(b);</script>
+        <script>const s = document.createElement("script");
+            s.src = "data:text/javascript,document.getElementById('out').dataset.late = document.currentScript.id";
+            s.id = "late"; document.body.append(s);</script>"##;
+    block_on(async {
+        let javascript = "text/javascript";
+        let (port, _) = serve(vec![
+            ("/", 200, "text/html", PAGE.to_owned()),
+            (
+                "/entry.js",
+                200,
+                javascript,
+                String::from("document.getElementById('out').append('entry ');"),
+            ),
+            ("/lib/b.js", 200, javascript, String::from("export const b = 'mapped';")),
+        ])
+        .await;
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/")).unwrap();
+        let page = load(&client(), &url, &with_javascript()).await.unwrap();
+        let report = page.scripts.clone().unwrap();
+        assert_eq!(report.scripts_failed, 0, "{report:?}");
+        assert!(text(&page).contains("plain base64 entry mapped"), "{}", text(&page));
+        let late = page
+            .document
+            .descendants(page.document.root())
+            .find_map(|id| page.document.attribute(id, "data-late"));
+        assert_eq!(late, Some("late"));
+    })
+    .unwrap();
+}

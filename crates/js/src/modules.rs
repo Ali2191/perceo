@@ -11,30 +11,14 @@
 //! graph is instantiated, and resolving an import is a lookup in the map.
 //!
 //! Specifiers are URLs, or paths starting with `/`, `./` or `../`. Bare
-//! specifiers (`import "react"`) need an import map, which is not supported:
-//! they fail to resolve, as they do in a browser without one.
+//! specifiers (`import "react"`) are looked up in the page's import maps
+//! ([`crate::import_map`]), and fail to resolve if those do not name them.
 
 use std::rc::Rc;
 
 use url::Url;
 
 use crate::realm::{ImportRequest, Realm};
-
-/// The URL `specifier` names, imported from a module or script at `referrer`.
-pub(crate) fn resolve(specifier: &str, referrer: &Url) -> Result<Url, String> {
-    let relative = specifier.starts_with('/') || specifier.starts_with("./") || specifier.starts_with("../");
-    if relative {
-        return referrer
-            .join(specifier)
-            .map_err(|err| format!("cannot resolve '{specifier}' from {referrer}: {err}"));
-    }
-    match Url::parse(specifier) {
-        Ok(url) => Ok(url),
-        Err(_) => Err(format!(
-            "cannot resolve the bare specifier '{specifier}': import maps are not supported"
-        )),
-    }
-}
 
 /// The resolve callback of `Module::instantiate_module`: the module a static
 /// import names, from the page's module map.
@@ -54,7 +38,7 @@ pub(crate) fn resolve_callback<'s>(
     let resolved = realm
         .module_url(scope, referrer)
         .ok_or_else(|| String::from("the importing module is not in the module map"))
-        .and_then(|referrer| resolve(&specifier, &referrer));
+        .and_then(|referrer| realm.import_map.borrow().resolve(&specifier, &referrer));
     let found = match resolved {
         Ok(url) => realm.module(scope, url.as_str()),
         Err(message) => {
@@ -92,7 +76,8 @@ pub(crate) fn dynamic_import_callback<'s>(
     let specifier = specifier.to_rust_string_lossy(scope);
     let referrer =
         Url::parse(&resource_name.to_rust_string_lossy(scope)).unwrap_or_else(|_| realm.url.borrow().clone());
-    match resolve(&specifier, &referrer) {
+    let resolved = realm.import_map.borrow().resolve(&specifier, &referrer);
+    match resolved {
         Ok(url) => {
             let resolver = v8::Global::new(scope, resolver);
             queue_import(&realm, url, resolver);
@@ -206,21 +191,4 @@ fn describe(scope: &mut v8::PinScope<'_, '_>, value: v8::Local<'_, v8::Value>) -
     });
     let text = stack.unwrap_or(value).to_rust_string_lossy(scope);
     text.lines().take(3).collect::<Vec<_>>().join(" | ")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn specifiers_resolve_as_browsers_resolve_them() {
-        let referrer = Url::parse("https://a.test/app/main.js").unwrap();
-        let resolved = |specifier: &str| resolve(specifier, &referrer).map(String::from);
-        assert_eq!(resolved("./x.js").unwrap(), "https://a.test/app/x.js");
-        assert_eq!(resolved("../y.js").unwrap(), "https://a.test/y.js");
-        assert_eq!(resolved("/z.js?v=1").unwrap(), "https://a.test/z.js?v=1");
-        assert_eq!(resolved("https://cdn.test/m.js").unwrap(), "https://cdn.test/m.js");
-        assert!(resolved("react").unwrap_err().contains("import maps"));
-        assert!(resolved("x.js").is_err(), "a bare file name is a bare specifier too");
-    }
 }
