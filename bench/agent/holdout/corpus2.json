@@ -1,0 +1,1005 @@
+{
+ "description": "Second hold-out set for the tokens track: pages and questions written before any tuning in S6. Same format and scoring as corpus.json.",
+ "written": "2026-12-16",
+ "pages": [
+  {
+   "id": "wikipedia-python",
+   "url": "https://en.wikipedia.org/wiki/Python_(programming_language)",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Who created Python?",
+     "a": [
+      "Guido van Rossum"
+     ]
+    },
+    {
+     "q": "Which comedy group is Python named after?",
+     "a": [
+      "Monty Python"
+     ]
+    },
+    {
+     "q": "What is the collection of Python's guiding aphorisms called?",
+     "a": [
+      "Zen of Python"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-dns",
+   "url": "https://en.wikipedia.org/wiki/Domain_Name_System",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Who designed the Domain Name System?",
+     "a": [
+      "Mockapetris"
+     ]
+    },
+    {
+     "q": "What are the security extensions to DNS called?",
+     "a": [
+      "DNSSEC",
+      "Domain Name System Security Extensions"
+     ]
+    },
+    {
+     "q": "Which Unix name server software was written by students at Berkeley?",
+     "a": [
+      "BIND"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-tls",
+   "url": "https://en.wikipedia.org/wiki/Transport_Layer_Security",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "What was the predecessor of TLS?",
+     "a": [
+      "Secure Sockets Layer",
+      "SSL 3.0"
+     ]
+    },
+    {
+     "q": "Which company developed the original SSL protocols?",
+     "a": [
+      "Netscape"
+     ]
+    },
+    {
+     "q": "Which RFC defines TLS 1.3?",
+     "a": [
+      "8446"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-sqlite",
+   "url": "https://en.wikipedia.org/wiki/SQLite",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Who wrote SQLite?",
+     "a": [
+      "Hipp"
+     ]
+    },
+    {
+     "q": "Under what terms is SQLite's source code released?",
+     "a": [
+      "public domain"
+     ]
+    },
+    {
+     "q": "What does SQLite store in a single cross-platform file?",
+     "a": [
+      "database"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-markdown",
+   "url": "https://en.wikipedia.org/wiki/Markdown",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Who created Markdown?",
+     "a": [
+      "Gruber"
+     ]
+    },
+    {
+     "q": "Who helped with the design of Markdown's syntax?",
+     "a": [
+      "Swartz"
+     ]
+    },
+    {
+     "q": "What is the name of the standardised, unambiguous Markdown specification?",
+     "a": [
+      "CommonMark"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-turing-award",
+   "url": "https://en.wikipedia.org/wiki/Turing_Award",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Which organisation gives the Turing Award?",
+     "a": [
+      "Association for Computing Machinery"
+     ]
+    },
+    {
+     "q": "Who was the first recipient?",
+     "a": [
+      "Perlis"
+     ]
+    },
+    {
+     "q": "Who was the first woman to win it?",
+     "a": [
+      "Frances Allen",
+      "Frances E. Allen"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-everest",
+   "url": "https://en.wikipedia.org/wiki/Mount_Everest",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "What is the mountain's Nepali name?",
+     "a": [
+      "Sagarmatha"
+     ]
+    },
+    {
+     "q": "Who made the first confirmed ascent together with Edmund Hillary?",
+     "a": [
+      "Tenzing Norgay"
+     ]
+    },
+    {
+     "q": "After which surveyor is the mountain named?",
+     "a": [
+      "George Everest"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-k2",
+   "url": "https://en.wikipedia.org/wiki/K2",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Which mountain range is K2 in?",
+     "a": [
+      "Karakoram"
+     ]
+    },
+    {
+     "q": "What nickname does K2 have because of its danger?",
+     "a": [
+      "Savage Mountain"
+     ]
+    },
+    {
+     "q": "Which country's expedition first reached the summit?",
+     "a": [
+      "Italian",
+      "Italy"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-postgresql",
+   "url": "https://en.wikipedia.org/wiki/PostgreSQL",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Which earlier database project did PostgreSQL evolve from?",
+     "a": [
+      "Ingres"
+     ]
+    },
+    {
+     "q": "Who led the POSTGRES project?",
+     "a": [
+      "Stonebraker"
+     ]
+    },
+    {
+     "q": "What mechanism does it use to manage concurrency?",
+     "a": [
+      "multiversion concurrency control",
+      "MVCC"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "wikipedia-lovelace",
+   "url": "https://en.wikipedia.org/wiki/Ada_Lovelace",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "With which mathematician did she work on the Analytical Engine?",
+     "a": [
+      "Babbage"
+     ]
+    },
+    {
+     "q": "Which poet was her father?",
+     "a": [
+      "Byron"
+     ]
+    },
+    {
+     "q": "The notes she wrote contain an algorithm to compute which numbers?",
+     "a": [
+      "Bernoulli"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "simplewiki-photosynthesis",
+   "url": "https://simple.wikipedia.org/wiki/Photosynthesis",
+   "category": "reference",
+   "questions": [
+    {
+     "q": "Which green pigment captures light?",
+     "a": [
+      "chlorophyll"
+     ]
+    },
+    {
+     "q": "Which gas do plants release?",
+     "a": [
+      "oxygen"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "python-re",
+   "url": "https://docs.python.org/3/library/re.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which function compiles a pattern into a regular expression object?",
+     "a": [
+      "re.compile"
+     ]
+    },
+    {
+     "q": "Which other language's regular expression operations are these similar to?",
+     "a": [
+      "Perl"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "python-sqlite3",
+   "url": "https://docs.python.org/3/library/sqlite3.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which database API specification does the module follow?",
+     "a": [
+      "DB-API 2.0",
+      "PEP 249"
+     ]
+    },
+    {
+     "q": "What special path opens a database in memory?",
+     "a": [
+      ":memory:"
+     ]
+    },
+    {
+     "q": "Who wrote the sqlite3 module?",
+     "a": [
+      "Gerhard H"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mdn-promise",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "What is the initial state of a promise?",
+     "a": [
+      "pending"
+     ]
+    },
+    {
+     "q": "Which state means the operation failed?",
+     "a": [
+      "rejected"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mdn-cors-glossary",
+   "url": "https://developer.mozilla.org/en-US/docs/Glossary/CORS",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "What does CORS stand for?",
+     "a": [
+      "Cross-Origin Resource Sharing"
+     ]
+    },
+    {
+     "q": "Which response header says whether the response can be shared?",
+     "a": [
+      "Access-Control-Allow-Origin"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rust-std-option",
+   "url": "https://doc.rust-lang.org/std/option/enum.Option.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which method returns the contained value or a provided default?",
+     "a": [
+      "unwrap_or"
+     ]
+    },
+    {
+     "q": "Which method turns an Option into a Result, with a given error for the empty case?",
+     "a": [
+      "ok_or"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cargo-toml-vs-lock",
+   "url": "https://doc.rust-lang.org/cargo/guide/cargo-toml-vs-cargo-lock.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which file holds exact information about your dependencies?",
+     "a": [
+      "Cargo.lock"
+     ]
+    },
+    {
+     "q": "Who writes and edits the manifest?",
+     "a": [
+      "written by you",
+      "by you"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "go-faq",
+   "url": "https://go.dev/doc/faq",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Who designed the gopher mascot and logo?",
+     "a": [
+      "French"
+     ]
+    },
+    {
+     "q": "Which family of languages does Go mostly resemble in basic syntax?",
+     "a": [
+      "C family"
+     ]
+    },
+    {
+     "q": "Which mistaken name for the language, taken from its first web site, does the FAQ discuss?",
+     "a": [
+      "golang"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "postgres-mvcc",
+   "url": "https://www.postgresql.org/docs/current/mvcc-intro.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "What does MVCC stand for?",
+     "a": [
+      "Multiversion Concurrency Control"
+     ]
+    },
+    {
+     "q": "Reading never blocks what?",
+     "a": [
+      "writing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nginx-load-balancing",
+   "url": "https://nginx.org/en/docs/http/load_balancing.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which load balancing method is the default?",
+     "a": [
+      "round-robin"
+     ]
+    },
+    {
+     "q": "Which method keeps a client on the same server by its address?",
+     "a": [
+      "ip-hash"
+     ]
+    },
+    {
+     "q": "Which directive defines a group of servers?",
+     "a": [
+      "upstream"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "git-bisect-docs",
+   "url": "https://git-scm.com/docs/git-bisect",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "What kind of search does git bisect use?",
+     "a": [
+      "binary search"
+     ]
+    },
+    {
+     "q": "Which subcommand ends a session and returns to the original HEAD?",
+     "a": [
+      "bisect reset"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kubernetes-pods",
+   "url": "https://kubernetes.io/docs/concepts/workloads/pods/",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Pods are the smallest deployable units of what?",
+     "a": [
+      "computing"
+     ]
+    },
+    {
+     "q": "Which containers run during Pod startup, before the app containers?",
+     "a": [
+      "init containers"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "dockerfile-reference",
+   "url": "https://docs.docker.com/reference/dockerfile/",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which instruction sets the base image?",
+     "a": [
+      "FROM"
+     ]
+    },
+    {
+     "q": "Which file lists paths to exclude from the build context?",
+     "a": [
+      ".dockerignore"
+     ]
+    },
+    {
+     "q": "Which instruction configures a container that will run as an executable?",
+     "a": [
+      "ENTRYPOINT"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "typescript-generics",
+   "url": "https://www.typescriptlang.org/docs/handbook/2/generics.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Which function is called the hello world of generics?",
+     "a": [
+      "identity"
+     ]
+    },
+    {
+     "q": "What special kind of variable works on types rather than values?",
+     "a": [
+      "type variable"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sqlite-whentouse",
+   "url": "https://www.sqlite.org/whentouse.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "SQLite does not compete with client/server databases; what does it compete with?",
+     "a": [
+      "fopen"
+     ]
+    },
+    {
+     "q": "Name a client/server database engine the page lists.",
+     "a": [
+      "Oracle",
+      "PostgreSQL",
+      "MySQL"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rfc-1149",
+   "url": "https://www.rfc-editor.org/rfc/rfc1149.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "On what carriers does this RFC transmit IP datagrams?",
+     "a": [
+      "avian"
+     ]
+    },
+    {
+     "q": "Who wrote it?",
+     "a": [
+      "Waitzman"
+     ]
+    },
+    {
+     "q": "What is the datagram printed on?",
+     "a": [
+      "scroll of paper"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rfc-8259",
+   "url": "https://www.rfc-editor.org/rfc/rfc8259.html",
+   "category": "docs",
+   "questions": [
+    {
+     "q": "Who is the editor of the RFC?",
+     "a": [
+      "Bray"
+     ]
+    },
+    {
+     "q": "Which encoding must be used for JSON exchanged between open systems?",
+     "a": [
+      "UTF-8"
+     ]
+    },
+    {
+     "q": "Which RFC does it obsolete?",
+     "a": [
+      "7159"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "osi-bsd3",
+   "url": "https://opensource.org/license/bsd-3-clause",
+   "category": "legal",
+   "questions": [
+    {
+     "q": "What may the copyright holder's name not be used for without permission?",
+     "a": [
+      "endorse or promote",
+      "endorse"
+     ]
+    },
+    {
+     "q": "In what condition is the software provided?",
+     "a": [
+      "AS IS"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "cc-by-4",
+   "url": "https://creativecommons.org/licenses/by/4.0/",
+   "category": "legal",
+   "questions": [
+    {
+     "q": "What must you give when you reuse the material?",
+     "a": [
+      "appropriate credit"
+     ]
+    },
+    {
+     "q": "What does the licence call your right to copy and redistribute?",
+     "a": [
+      "Share"
+     ]
+    },
+    {
+     "q": "What does it call remixing, transforming and building upon the material?",
+     "a": [
+      "Adapt"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "semver",
+   "url": "https://semver.org/",
+   "category": "legal",
+   "questions": [
+    {
+     "q": "Which number is incremented for incompatible API changes?",
+     "a": [
+      "MAJOR"
+     ]
+    },
+    {
+     "q": "Who authored the Semantic Versioning specification?",
+     "a": [
+      "Preston-Werner"
+     ]
+    },
+    {
+     "q": "Which version number is for initial development?",
+     "a": [
+      "0.y.z"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pep-20",
+   "url": "https://peps.python.org/pep-0020/",
+   "category": "simple",
+   "questions": [
+    {
+     "q": "Who wrote these guiding principles?",
+     "a": [
+      "Tim Peters"
+     ]
+    },
+    {
+     "q": "What is better than implicit?",
+     "a": [
+      "Explicit"
+     ]
+    },
+    {
+     "q": "Which easter egg import prints them?",
+     "a": [
+      "import this"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pep-8",
+   "url": "https://peps.python.org/pep-0008/",
+   "category": "simple",
+   "questions": [
+    {
+     "q": "How many spaces per indentation level?",
+     "a": [
+      "4 spaces"
+     ]
+    },
+    {
+     "q": "What is the maximum line length?",
+     "a": [
+      "79 characters"
+     ]
+    },
+    {
+     "q": "What does the guide call a foolish consistency?",
+     "a": [
+      "hobgoblin"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "debian-social-contract",
+   "url": "https://www.debian.org/social_contract",
+   "category": "simple",
+   "questions": [
+    {
+     "q": "What guidelines decide whether a work is free?",
+     "a": [
+      "Debian Free Software Guidelines"
+     ]
+    },
+    {
+     "q": "Which archive area holds works that do not meet them?",
+     "a": [
+      "non-free"
+     ]
+    },
+    {
+     "q": "Who suggested writing the social contract?",
+     "a": [
+      "Schuessler"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "twelve-factor",
+   "url": "https://12factor.net/",
+   "category": "simple",
+   "questions": [
+    {
+     "q": "What kind of apps is the methodology for?",
+     "a": [
+      "software-as-a-service"
+     ]
+    },
+    {
+     "q": "On which platform did the contributors see many apps run?",
+     "a": [
+      "Heroku"
+     ]
+    },
+    {
+     "q": "Where should config be stored?",
+     "a": [
+      "environment"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "kernel-releases",
+   "url": "https://www.kernel.org/category/releases.html",
+   "category": "simple",
+   "questions": [
+    {
+     "q": "Who maintains the mainline tree?",
+     "a": [
+      "Linus Torvalds",
+      "Torvalds"
+     ]
+    },
+    {
+     "q": "What are the long-supported kernels called?",
+     "a": [
+      "longterm"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pypi-flask",
+   "url": "https://pypi.org/project/flask/",
+   "category": "packages",
+   "questions": [
+    {
+     "q": "What type of web application framework is Flask?",
+     "a": [
+      "WSGI"
+     ]
+    },
+    {
+     "q": "Which template engine does it depend on?",
+     "a": [
+      "Jinja"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crates-io-rand",
+   "url": "https://crates.io/crates/rand",
+   "category": "packages",
+   "questions": [
+    {
+     "q": "What does the rand crate generate?",
+     "a": [
+      "random number"
+     ]
+    },
+    {
+     "q": "Which GitHub organisation hosts it?",
+     "a": [
+      "rust-random"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "github-cpython",
+   "url": "https://github.com/python/cpython",
+   "category": "packages",
+   "questions": [
+    {
+     "q": "What is the repository's one-line description?",
+     "a": [
+      "The Python programming language"
+     ]
+    },
+    {
+     "q": "Which foundation holds the copyright?",
+     "a": [
+      "Python Software Foundation"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pkg-go-json",
+   "url": "https://pkg.go.dev/encoding/json",
+   "category": "packages",
+   "questions": [
+    {
+     "q": "Which function returns the JSON encoding of a value?",
+     "a": [
+      "Marshal"
+     ]
+    },
+    {
+     "q": "Which function parses JSON data into a pointer's value?",
+     "a": [
+      "Unmarshal"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rubygems-nokogiri",
+   "url": "https://rubygems.org/gems/nokogiri",
+   "category": "packages",
+   "questions": [
+    {
+     "q": "Which document formats does Nokogiri make easy to work with from Ruby?",
+     "a": [
+      "XML and HTML"
+     ]
+    },
+    {
+     "q": "Under which licence is it released?",
+     "a": [
+      "MIT"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "hn-faq",
+   "url": "https://news.ycombinator.com/newsfaq.html",
+   "category": "community",
+   "questions": [
+    {
+     "q": "What do users gain when others upvote their submissions?",
+     "a": [
+      "karma"
+     ]
+    },
+    {
+     "q": "What is a question-style text post called?",
+     "a": [
+      "Ask HN"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "preact-com",
+   "url": "https://preactjs.com/",
+   "category": "framework-home",
+   "questions": [
+    {
+     "q": "Which library is Preact a smaller alternative to?",
+     "a": [
+      "React"
+     ]
+    },
+    {
+     "q": "How large is Preact?",
+     "a": [
+      "3kB",
+      "3 kB"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "ziglang-org",
+   "url": "https://ziglang.org/",
+   "category": "framework-home",
+   "questions": [
+    {
+     "q": "Zig is a general-purpose programming language and what else?",
+     "a": [
+      "toolchain"
+     ]
+    },
+    {
+     "q": "What kind of control flow does Zig promise not to have?",
+     "a": [
+      "hidden control flow"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "jquery-com",
+   "url": "https://jquery.com/",
+   "category": "framework-home",
+   "questions": [
+    {
+     "q": "Which foundation's project is jQuery?",
+     "a": [
+      "OpenJS Foundation"
+     ]
+    },
+    {
+     "q": "Which jQuery project provides user interface widgets?",
+     "a": [
+      "jQuery UI"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "mdn-form-element",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/form",
+   "category": "form",
+   "questions": [
+    {
+     "q": "Which encoding type is needed when the form holds file inputs?",
+     "a": [
+      "multipart/form-data"
+     ]
+    },
+    {
+     "q": "Which attribute turns off validation on submission?",
+     "a": [
+      "novalidate"
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -33,9 +33,12 @@ The run checks the hash and refuses a file that does not match.
 the first hold-out or the 98 real-world pages. Written in session 6 before any
 engine change, checked the same way (present in the pinned Chrome's rendering,
 a script printing only present or absent; four questions and one page were
-replaced before hashing). The file stays out of the repository
-(`bench/.cache/holdout2/corpus.json`) until its one run, at the end of that
-session's work on `find`. Its sha256, committed before any tuning:
+replaced before hashing). The file was kept out of the repository until its
+one run, at the end of that session's work on `find` (16 Dec 2026,
+`bench/RESULTS.md` section 14), and is committed since as `corpus2.json`.
+**It is now spent too:** a later claim about pages `find` was not tuned on
+needs a third set. Its sha256, committed before any tuning (`holdout2/corpus.json`
+is the name it had then, and the name the harness looks up):
 
 ```
 ffe0fceb68a94238c9fa4946683a7e2fe32d035875a1d4441eff55029ca3ead3  holdout2/corpus.json

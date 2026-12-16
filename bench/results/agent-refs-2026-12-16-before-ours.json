@@ -1,0 +1,1012 @@
+{
+  "schema": 1,
+  "generated_by": "bench/agent/refs.py",
+  "date": "2026-12-16",
+  "started_at": "2026-12-16T14:59:58+05:00",
+  "machine": {
+    "os": "macOS 27.0 (26A5353q)",
+    "kernel": "27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "cores_total": 10,
+    "cores_performance": 4,
+    "cores_efficiency": 6,
+    "memory_gb": 16.0,
+    "python": "3.14.4",
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+    "obscura_tag": "v0.2.6",
+    "obscura_tag_commit": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "obscura_bench_commit": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "chrome_for_testing": "157.0.8103.50",
+    "obscura_no_render_version": "obscura 0.2.6",
+    "obscura_default_version": "obscura 0.2.6"
+  },
+  "pins": {
+    "OBSCURA_BENCH_REPO": "https://github.com/h4ckf0r0day/obscura-benchmark.git",
+    "OBSCURA_BENCH_COMMIT": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "OBSCURA_TAG": "v0.2.6",
+    "OBSCURA_TAG_COMMIT": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "OBSCURA_NO_RENDER_ASSET": "obscura-aarch64-macos-no-render.tar.gz",
+    "OBSCURA_NO_RENDER_SHA256": "743fb360e1a815020cd34bdd3c879cefe9221ae3169168d2f8bbb571d0f8baa5",
+    "OBSCURA_DEFAULT_ASSET": "obscura-aarch64-macos.tar.gz",
+    "OBSCURA_DEFAULT_SHA256": "19faa248ac762f466ddb822dbb03ed4f097312d10d1a4d5b2143e6040a9bebd0",
+    "CHROME_VERSION": "157.0.8103.50",
+    "CHROME_ASSET": "chrome-mac-arm64.zip",
+    "CHROME_SHA256": "aceb0578a1cc3631358b164dbbef04bf8936f96c690fb78c3ac25b7655e795e8",
+    "MOLI_TAG": "v1.1.25",
+    "MOLI_ASSET": "moli-aarch64-apple-darwin.tar.gz",
+    "MOLI_SHA256": "2eee47d5a82920529f56aef9138aa1e3b0f9ae2dde96080e7ff128110081cf0e",
+    "LIGHTPANDA_TAG": "1.0.9",
+    "LIGHTPANDA_ASSET": "lightpanda-aarch64-macos",
+    "LIGHTPANDA_SHA256": "89eae2ee0520f6b0c80519ba2fe3eb1395c52d80c1e41d6265cf3953943bf5a8",
+    "AGENT_BROWSER_VERSION": "0.45.0",
+    "AGENT_BROWSER_INTEGRITY": "sha512-lzdtbRwTthLy/2FyxYBWpiI7rg6CGojoVjym1UP59hWwdTYDGSO13XwzQiEvYaInvDstHmNC5UBW7rXp6vMXMA=="
+  },
+  "perceo": {
+    "version": "perceo 0.0.1 (V8 15.2.124.1-rusty, full pointers)",
+    "binary_sha256": "c1aef7e49254273710c434d80a6450586d7fb027a89ec1949b4f8dd634d6d67c",
+    "commit": "b0300e2",
+    "engine_sources_modified": false,
+    "javascript": "none: pages are loaded statically, no page script is fetched or run"
+  },
+  "engines": [
+    "ours"
+  ],
+  "method": "Ref stability: does the same element get the same reference when a page is loaded again?\n\nAn agent reads a snapshot, then acts on a reference from it, often after the\npage was loaded again (a new session, a retry, a page re-opened). The 14 Dec\n2026 rules ask for this row with a target of at least 99%. Fixed on 15 Dec\n2026, before any measurement:\n\n- Each of the 98 real-world pages is loaded twice, back to back, each time in\n  a fresh process or session, by every engine that hands out references:\n    ours                 `perceo snapshot --level 1` (Chrome's user agent; static,\n                         as `perceo mcp` reads first)\n    ours_javascript      the same with `--javascript`\n    obscura              MCP `browser_navigate` + `browser_snapshot` (no character cut)\n    agent_browser        `open` + `snapshot`\n- From each reading, every (reference, description) pair is taken: the\n  description is the rest of the element's line with the reference removed.\n- Elements are matched across the two loads by description, the k-th\n  occurrence of a description in the first load with the k-th in the second.\n  Elements whose description is only in one load (content that changed\n  between loads, such as \"3 hours ago\") are not matched; their count is\n  reported.\n- Stability = matched elements with the same reference / matched elements.\n  Reported per page and pooled over all matched elements, with the median.\n  A page where either load failed, or with no matched element, is left out\n  and listed.\n- Added on 16 Dec 2026, before the new references were measured: our references\n  are now derived from what an element is, and elements are matched here by\n  their description, so the figure above is partly true by construction. The\n  second figure is not: **misdirected** = references of the first load that\n  exist in the second load and stand for an element with another description\n  (an agent using one would act on the wrong element), as a share of the\n  first load's references. References that no longer exist are harmless (the\n  agent is told so) and are counted as **gone**. An element that stayed and\n  only changed its text (\"3 hours ago\") is counted as misdirected too, which\n  makes this an upper limit for references that are positions.\n- Corrected on 16 Dec 2026: the lines `group \"...\"` in our output are headings\n  without a reference, but were read as elements whose reference is \"group\",\n  which never changes. That raised our own figure of 15 Dec (96.2%). The\n  comparison of 16 Dec measures both versions with the corrected reader. The rule and the target\n  above are unchanged.",
+  "target_pct": 99,
+  "load_before": [
+    1.95,
+    1.74,
+    2.13
+  ],
+  "summary": {
+    "ours": {
+      "pages": 98,
+      "pages_measured": 78,
+      "pages_excluded": {
+        "https://www.imdb.com/title/tt0111161/": "no element matched across the two loads",
+        "https://www.imdb.com/chart/top/": "no element matched across the two loads",
+        "https://stackoverflow.com/questions/tagged/web-scraping": "no element matched across the two loads",
+        "https://stackoverflow.com/questions/2861/options-for-html-scraping": "no element matched across the two loads",
+        "https://arstechnica.com/": "no element matched across the two loads",
+        "https://www.reuters.com/": "no element matched across the two loads",
+        "https://www.etsy.com/c/jewelry": "no element matched across the two loads",
+        "https://www.realtor.com/": "no element matched across the two loads",
+        "https://www.cars.com/": "no element matched across the two loads",
+        "https://www.booking.com/": "no element matched across the two loads",
+        "https://www.expedia.com/": "no element matched across the two loads",
+        "https://www.yelp.com/": "no element matched across the two loads",
+        "https://old.reddit.com/r/programming/": "no element matched across the two loads",
+        "https://www.reddit.com/r/programming/": "no element matched across the two loads",
+        "https://www.quora.com/": "no element matched across the two loads",
+        "https://forum.djangoproject.com/": "no element matched across the two loads",
+        "https://gitlab.com/explore": "no element matched across the two loads",
+        "https://crates.io/crates/serde": "no element matched across the two loads",
+        "https://httpbin.org/html": "no element matched across the two loads",
+        "https://example.com": "no element matched across the two loads"
+      },
+      "elements_matched": 6148,
+      "elements_same_reference": 5757,
+      "stability_pct": 93.64,
+      "stability_median_page_pct": 100.0,
+      "pages_fully_stable": 68,
+      "references_first_load": 6252,
+      "references_misdirected": 58,
+      "misdirected_pct": 0.93,
+      "references_gone": 436,
+      "elements_unmatched_first_load": 104
+    }
+  },
+  "pages": {
+    "ours": [
+      {
+        "url": "https://en.wikipedia.org/wiki/Web_scraping",
+        "elements_first": 265,
+        "elements_second": 265,
+        "matched": 265,
+        "same": 265,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://en.wikipedia.org/wiki/Headless_browser",
+        "elements_first": 166,
+        "elements_second": 166,
+        "matched": 166,
+        "same": 166,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://simple.wikipedia.org/wiki/Computer",
+        "elements_first": 325,
+        "elements_second": 325,
+        "matched": 325,
+        "same": 325,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.imdb.com/title/tt0111161/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.imdb.com/chart/top/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.goodreads.com/book/show/3735293-clean-code",
+        "elements_first": 364,
+        "elements_second": 364,
+        "matched": 364,
+        "same": 364,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://stackoverflow.com/questions/tagged/web-scraping",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://stackoverflow.com/questions/2861/options-for-html-scraping",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://superuser.com/",
+        "elements_first": 72,
+        "elements_second": 72,
+        "matched": 72,
+        "same": 72,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://serverfault.com/",
+        "elements_first": 72,
+        "elements_second": 72,
+        "matched": 72,
+        "same": 72,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.bbc.com/news",
+        "elements_first": 90,
+        "elements_second": 90,
+        "matched": 90,
+        "same": 90,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.bbc.com/news/technology",
+        "elements_first": 88,
+        "elements_second": 88,
+        "matched": 88,
+        "same": 88,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.theguardian.com/international",
+        "elements_first": 91,
+        "elements_second": 91,
+        "matched": 90,
+        "same": 90,
+        "misdirected": 1,
+        "gone": 0
+      },
+      {
+        "url": "https://www.theguardian.com/technology",
+        "elements_first": 76,
+        "elements_second": 76,
+        "matched": 76,
+        "same": 76,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://techcrunch.com/",
+        "elements_first": 81,
+        "elements_second": 81,
+        "matched": 81,
+        "same": 81,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://arstechnica.com/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.theverge.com/",
+        "elements_first": 109,
+        "elements_second": 109,
+        "matched": 109,
+        "same": 109,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.reuters.com/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://apnews.com/",
+        "elements_first": 62,
+        "elements_second": 62,
+        "matched": 62,
+        "same": 62,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.npr.org/",
+        "elements_first": 259,
+        "elements_second": 259,
+        "matched": 259,
+        "same": 259,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://news.ycombinator.com/",
+        "elements_first": 23,
+        "elements_second": 23,
+        "matched": 23,
+        "same": 23,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://lobste.rs/",
+        "elements_first": 61,
+        "elements_second": 61,
+        "matched": 61,
+        "same": 61,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://slashdot.org/",
+        "elements_first": 135,
+        "elements_second": 135,
+        "matched": 135,
+        "same": 135,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.cnbc.com/world/",
+        "elements_first": 132,
+        "elements_second": 132,
+        "matched": 132,
+        "same": 132,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.amazon.com/dp/B08N5WRWNW",
+        "elements_first": 7,
+        "elements_second": 7,
+        "matched": 7,
+        "same": 7,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.ebay.com/sch/i.html?_nkw=laptop",
+        "elements_first": 3,
+        "elements_second": 3,
+        "matched": 3,
+        "same": 3,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.etsy.com/c/jewelry",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.walmart.com/",
+        "elements_first": 39,
+        "elements_second": 39,
+        "matched": 39,
+        "same": 39,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.bestbuy.com/",
+        "elements_first": 6,
+        "elements_second": 6,
+        "matched": 6,
+        "same": 6,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.target.com/",
+        "elements_first": 118,
+        "elements_second": 118,
+        "matched": 118,
+        "same": 0,
+        "misdirected": 16,
+        "gone": 102
+      },
+      {
+        "url": "https://www.newegg.com/",
+        "elements_first": 74,
+        "elements_second": 74,
+        "matched": 74,
+        "same": 74,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.ikea.com/us/en/",
+        "elements_first": 199,
+        "elements_second": 199,
+        "matched": 197,
+        "same": 44,
+        "misdirected": 0,
+        "gone": 155
+      },
+      {
+        "url": "https://www.aliexpress.com/",
+        "elements_first": 59,
+        "elements_second": 59,
+        "matched": 58,
+        "same": 50,
+        "misdirected": 9,
+        "gone": 0
+      },
+      {
+        "url": "https://www.wayfair.com/",
+        "elements_first": 54,
+        "elements_second": 48,
+        "matched": 47,
+        "same": 0,
+        "misdirected": 11,
+        "gone": 42
+      },
+      {
+        "url": "https://shop.tesla.com/",
+        "elements_first": 46,
+        "elements_second": 46,
+        "matched": 46,
+        "same": 46,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.apple.com/shop/buy-iphone",
+        "elements_first": 59,
+        "elements_second": 59,
+        "matched": 59,
+        "same": 59,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.zillow.com/homes/for_sale/",
+        "elements_first": 16,
+        "elements_second": 16,
+        "matched": 16,
+        "same": 16,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.realtor.com/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.redfin.com/",
+        "elements_first": 110,
+        "elements_second": 110,
+        "matched": 110,
+        "same": 89,
+        "misdirected": 9,
+        "gone": 12
+      },
+      {
+        "url": "https://www.apartments.com/",
+        "elements_first": 84,
+        "elements_second": 84,
+        "matched": 84,
+        "same": 84,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.craigslist.org/about/sites",
+        "elements_first": 21,
+        "elements_second": 21,
+        "matched": 21,
+        "same": 21,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.autotrader.com/",
+        "elements_first": 7,
+        "elements_second": 7,
+        "matched": 7,
+        "same": 7,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.cars.com/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.indeed.com/",
+        "elements_first": 47,
+        "elements_second": 47,
+        "matched": 47,
+        "same": 47,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.glassdoor.com/",
+        "elements_first": 9,
+        "elements_second": 9,
+        "matched": 9,
+        "same": 9,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://weworkremotely.com/",
+        "elements_first": 84,
+        "elements_second": 84,
+        "matched": 84,
+        "same": 84,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://remoteok.com/",
+        "elements_first": 13,
+        "elements_second": 13,
+        "matched": 13,
+        "same": 13,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://jobs.lever.co/",
+        "elements_first": 43,
+        "elements_second": 43,
+        "matched": 43,
+        "same": 43,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://boards.greenhouse.io/",
+        "elements_first": 74,
+        "elements_second": 74,
+        "matched": 74,
+        "same": 74,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.booking.com/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.airbnb.com/",
+        "elements_first": 15,
+        "elements_second": 15,
+        "matched": 15,
+        "same": 15,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.expedia.com/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.kayak.com/",
+        "elements_first": 114,
+        "elements_second": 114,
+        "matched": 109,
+        "same": 108,
+        "misdirected": 6,
+        "gone": 0
+      },
+      {
+        "url": "https://www.tripadvisor.com/",
+        "elements_first": 106,
+        "elements_second": 106,
+        "matched": 104,
+        "same": 104,
+        "misdirected": 2,
+        "gone": 0
+      },
+      {
+        "url": "https://www.yelp.com/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://finance.yahoo.com/",
+        "elements_first": 83,
+        "elements_second": 83,
+        "matched": 83,
+        "same": 83,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.investing.com/",
+        "elements_first": 101,
+        "elements_second": 101,
+        "matched": 101,
+        "same": 101,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://coinmarketcap.com/",
+        "elements_first": 60,
+        "elements_second": 60,
+        "matched": 60,
+        "same": 60,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.coingecko.com/",
+        "elements_first": 120,
+        "elements_second": 120,
+        "matched": 120,
+        "same": 120,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.marketwatch.com/",
+        "elements_first": 173,
+        "elements_second": 173,
+        "matched": 170,
+        "same": 170,
+        "misdirected": 3,
+        "gone": 0
+      },
+      {
+        "url": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000320193&type=10-K",
+        "elements_first": 46,
+        "elements_second": 46,
+        "matched": 46,
+        "same": 46,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://html.duckduckgo.com/html/?q=web+scraping",
+        "elements_first": 21,
+        "elements_second": 21,
+        "matched": 21,
+        "same": 16,
+        "misdirected": 1,
+        "gone": 4
+      },
+      {
+        "url": "https://lite.duckduckgo.com/lite/?q=web+scraping",
+        "elements_first": 24,
+        "elements_second": 4,
+        "matched": 2,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 24
+      },
+      {
+        "url": "https://www.bing.com/search?q=web+scraping",
+        "elements_first": 36,
+        "elements_second": 38,
+        "matched": 27,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 36
+      },
+      {
+        "url": "https://search.marginalia.nu/search?query=web+scraping",
+        "elements_first": 71,
+        "elements_second": 19,
+        "matched": 19,
+        "same": 10,
+        "misdirected": 0,
+        "gone": 61
+      },
+      {
+        "url": "https://old.reddit.com/r/programming/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.reddit.com/r/programming/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.quora.com/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://news.ycombinator.com/newest",
+        "elements_first": 23,
+        "elements_second": 23,
+        "matched": 23,
+        "same": 23,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://forum.djangoproject.com/",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://github.com/torvalds/linux",
+        "elements_first": 72,
+        "elements_second": 72,
+        "matched": 72,
+        "same": 72,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://github.com/trending",
+        "elements_first": 59,
+        "elements_second": 59,
+        "matched": 59,
+        "same": 59,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://gitlab.com/explore",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://pypi.org/project/requests/",
+        "elements_first": 105,
+        "elements_second": 105,
+        "matched": 105,
+        "same": 105,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.npmjs.com/package/react",
+        "elements_first": 66,
+        "elements_second": 66,
+        "matched": 66,
+        "same": 66,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://crates.io/crates/serde",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://developer.mozilla.org/en-US/docs/Web/HTML",
+        "elements_first": 141,
+        "elements_second": 141,
+        "matched": 141,
+        "same": 141,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://docs.python.org/3/library/asyncio.html",
+        "elements_first": 61,
+        "elements_second": 61,
+        "matched": 61,
+        "same": 61,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://stackoverflow.blog/",
+        "elements_first": 105,
+        "elements_second": 105,
+        "matched": 105,
+        "same": 105,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://news.ycombinator.com/item?id=1",
+        "elements_first": 23,
+        "elements_second": 23,
+        "matched": 23,
+        "same": 23,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://react.dev/",
+        "elements_first": 78,
+        "elements_second": 78,
+        "matched": 78,
+        "same": 78,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://vuejs.org/",
+        "elements_first": 38,
+        "elements_second": 38,
+        "matched": 38,
+        "same": 38,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://svelte.dev/",
+        "elements_first": 25,
+        "elements_second": 25,
+        "matched": 25,
+        "same": 25,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://angular.dev/",
+        "elements_first": 47,
+        "elements_second": 47,
+        "matched": 47,
+        "same": 47,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.solidjs.com/",
+        "elements_first": 118,
+        "elements_second": 118,
+        "matched": 118,
+        "same": 118,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://remix.run/",
+        "elements_first": 28,
+        "elements_second": 28,
+        "matched": 28,
+        "same": 28,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://nextjs.org/",
+        "elements_first": 27,
+        "elements_second": 27,
+        "matched": 27,
+        "same": 27,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://nuxt.com/",
+        "elements_first": 81,
+        "elements_second": 81,
+        "matched": 81,
+        "same": 81,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://stripe.com/",
+        "elements_first": 111,
+        "elements_second": 111,
+        "matched": 111,
+        "same": 111,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://vercel.com/",
+        "elements_first": 43,
+        "elements_second": 43,
+        "matched": 43,
+        "same": 43,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://openai.com/",
+        "elements_first": 67,
+        "elements_second": 67,
+        "matched": 67,
+        "same": 67,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://linear.app/",
+        "elements_first": 87,
+        "elements_second": 87,
+        "matched": 87,
+        "same": 87,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.weather.gov/",
+        "elements_first": 37,
+        "elements_second": 37,
+        "matched": 37,
+        "same": 37,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://weather.com/",
+        "elements_first": 37,
+        "elements_second": 37,
+        "matched": 37,
+        "same": 37,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://www.timeanddate.com/",
+        "elements_first": 105,
+        "elements_second": 105,
+        "matched": 105,
+        "same": 105,
+        "misdirected": 0,
+        "gone": 0
+      },
+      {
+        "url": "https://httpbin.org/html",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://example.com",
+        "elements_first": 0,
+        "elements_second": 0,
+        "matched": 0,
+        "same": 0,
+        "misdirected": 0,
+        "gone": 0,
+        "excluded": "no element matched across the two loads"
+      },
+      {
+        "url": "https://www.iana.org/domains/reserved",
+        "elements_first": 55,
+        "elements_second": 55,
+        "matched": 55,
+        "same": 55,
+        "misdirected": 0,
+        "gone": 0
+      }
+    ]
+  },
+  "finished_at": "2026-12-16T15:04:35+05:00",
+  "load_after": [
+    1.91,
+    2.06,
+    2.19
+  ]
+}

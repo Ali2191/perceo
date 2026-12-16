@@ -51,6 +51,20 @@ all on the same machine. Numbers, method and raw data are in
 to the baseline they have to beat. No number in this repository is estimated
 without being labelled an estimate.
 
+### Latest: references, `find` and tasks (2026-12-16)
+
+Static reading, 5 passes, same run as Obscura and Moli
+([RESULTS.md](bench/RESULTS.md), section 14):
+
+- The same element keeps its reference after a reload in 99.91% of cases
+  (target 99%: **met**; Obscura 87.7%). The check is partly true by construction;
+  the independent figure is 1 of 5,966 references naming another element.
+- `find` answers a question with 634 tokens (median) on pages it was not tuned
+  on (target 1,500: **met**), with the answer present 90.2% of the time (target
+  94%: **not met**). It costs 40% less than the day before and found one
+  answer fewer.
+- 25 of 30 scripted tasks done at 788 tokens each (median); Obscura 23 at 1,632.
+
 ### With page JavaScript (2026-12-14)
 
 Same method, same run as Obscura, 5 passes ([RESULTS.md](bench/RESULTS.md),

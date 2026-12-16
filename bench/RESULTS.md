@@ -30,7 +30,7 @@ is our engine on 2026-11-11, static load only; details and caveats in section 9.
 | 2 | ≤ 15 MB cold page | Obscura: **21.0 MB** median, 28.9 MB React. Our cold process with no page: 10.8 MB | 1.4x less than Obscura; about 4 MB of headroom over our own floor | Not measured on the suite's fixtures |
 | 3 | ≥ 72 pages/s at 4 workers and ≥ 116 at 8 | Obscura: **59.6** at 4, **96.5** at 8 | 1.2x Obscura at both levels | Not measured |
 | 4 | Real-world: ≥ 91 of 98 pages rendered at ≤ 2.5 s median | Obscura: **88.8%** rendered (87 of 98), **4.97 s** median. Chrome: 87.8%, 4.78 s | 2x faster than Obscura, and 4 more pages than its median | **Not met.** 67 of 98 by our strict rule (66 to 68 per pass), 90 to 91 by the suite's rule; Obscura in the same run: 85 (83 to 91). 2.28 s median against 6.05 s on the 68 pages both rendered. *2026-11-12, judged against Obscura in the same run (90): 67 strict, 92 by the suite's rule; not met: section 10* |
-| 5 | Snapshot ≤ 1,500 tokens at ≥ 94% answer present | Obscura full snapshot: **4,486** tokens median at 94.3%. Its default snapshot: 1,459 tokens at 50.6% | A third of the tokens at the same answer rate | **Not met.** Level 2: **1,792** tokens median at 91.7% (77 of 84). Obscura in the same run: 4,486 at 94.0% (79 of 84). *2026-11-12, judged per question (level 0 + find): 1,002 tokens median, all 87 questions ≤ 1,356; 86.2% of answers (75 of 87). Tokens met, answers not: section 10* |
+| 5 | Snapshot ≤ 1,500 tokens at ≥ 94% answer present | Obscura full snapshot: **4,486** tokens median at 94.3%. Its default snapshot: 1,459 tokens at 50.6% | A third of the tokens at the same answer rate | **Not met.** Level 2: **1,792** tokens median at 91.7% (77 of 84). Obscura in the same run: 4,486 at 94.0% (79 of 84). *2026-11-12, judged per question (level 0 + find): 1,002 tokens median, all 87 questions ≤ 1,356; 86.2% of answers (75 of 87). Tokens met, answers not: section 10. 2026-12-16: 636 tokens, 89.5% in-sample; 634 tokens, 90.2% on unseen pages. Tokens met, answers not: section 14* |
 | 6 | 20 of 20 hidden injections flagged | Obscura: **0 of 20** flagged; 12 to 17 of 20 reach the model | All of it | **Met: 20 of 20** kept out of every level and 20 of 20 reported with a reason. Obscura in the same run: 0 flagged, 12 to 17 leaked |
 | 7 | Warm time-to-ready ≤ 1.0 s | Not measured (both engines run cold here). Cold time-to-ready: Obscura 5.19 s, Chrome 4.29 s median | Needs a warm-session harness | Not measured |
 | 8 | ≤ 0.6 MB transferred per page | Obscura: **0.97 MB** median, 1.57 MB mean. Chrome: 1.05 MB median, 2.39 MB mean | 1.6x less than Obscura's median | **0.11 MB** median, 0.19 MB mean on the 68 pages both rendered (Obscura there: 1.02 and 1.53 MB). Met for static pages only: no script is fetched |
@@ -940,8 +940,165 @@ sources are all unchanged; otherwise it refuses. When passes 2 to 5 and the
 JavaScript variant are done, the cost rows are filled in here under the same
 rules, with any passes kept despite an outage listed.
 
+## 14. Session 6, before and after (2026-12-16)
+
+What changed: every MCP answer ends with its token count; `find` cuts off
+loosely related lines; a reference follows what an element is, not its
+position; several script-engine faults were fixed. **Before** is the binary of
+`b0300e2` (end of 15 Dec), **after** is `cd86d53`. No engine code and no rule
+changed after the first "after" number was seen.
+
+5 passes, except reference stability (two loads of each page, as in 13.4).
+Raw JSON: `results/agent-*-2026-12-16-before*.json` and `*-after.json`. Except for
+references, each engine's column comes from the same run as ours in that
+column; Moli has no MCP server, so it has no tasks and hands out no references.
+
+| Measure | Ours before | **Ours after** | Obscura (after run) | Moli (after run) |
+|---|---|---|---|---|
+| **Reference stability**, own measured pages | 93.6% (78 pages) | **99.91%** (73 pages) | 87.7% (68) | n/a |
+| same, on the 73 pages both our versions measured | 94.3% | **99.91%** | | n/a |
+| References that name another element after a reload | 0.93% | **0.02%** (1 of 5,966) | 12.65% | n/a |
+| **Scripted tasks** done (30) | 25 | **25** | 23 | n/a |
+| Tokens per task, cold, median / p95 | 1,012 / 2,107 | **788 / 2,200** | 1,632 / 18,223 | n/a |
+| Seconds per task, cold, median / p95 | 1.16 / 4.16 | 1.55 / 4.97 | 2.58 / 5.84 | n/a |
+| Seconds per task, warm, median / p95 | 0.80 / 3.27 | 1.12 / 4.53 | 2.27 / 4.89 | n/a |
+| **In-sample**, overview + `find`: answers (86 asked) | 76 (88.4%) | **77 (89.5%)** | no `find` | no `find` |
+| same, tokens per question, median / p95 | 1,021 / 1,298 | **636 / 1,235** | | |
+| In-sample, whole page: answers, median tokens | 95.3%, 1,947 | 95.3%, 1,946 | 96.5%, 4,527 | 90.7%, 4,973 |
+| **Hold-out 2**, overview + `find`: answers (110 asked of both) | 101 (91.8%) | **100 (90.9%)** | no `find` | no `find` |
+| same, tokens per question, median / p95 | 1,062 / 1,363 | **634 / 1,284** | | |
+| Hold-out 2, whole page: answers, median tokens | 98.2%, 4,464 | 98.2%, 4,463 | 98.2%, 9,892 | 98.2%, 10,553 |
+| Hold-out 2, about 1,500 tokens: answers, median tokens | 89.1%, 1,523 | 89.3%, 1,503 | 47.3%, 1,455 (default snapshot) | |
+| References with scripts on | **not run** | 99.82% (83 pages) | | |
+| Tokens and answers with scripts on | **not run** | **not run** | | |
+
+"Whole page" is level 2 expanded for us, the uncut snapshot for Obscura and
+`--dump markdown` for Moli. Token medians are over 29 in-sample and 45
+hold-out pages. Whole-page answer rates are over the questions valid in each
+run: 86 in-sample; on the hold-out 110 before and 112 after.
+
+**Targets**
+
+| Target | Result | Met? |
+|---|---|---|
+| Reference stability ≥ 99% | 99.91% | **met** |
+| `find`: ≤ 1,500 tokens per question | every question under it (highest 1,262 in-sample, 1,338 hold-out) | **met** |
+| `find`: ≥ 94% of answers present | 89.5% in-sample, 90.2% hold-out (101 of 112) | **not met** |
+| `find` rule v2: answers not lower than before | 77 against 76 in-sample; **100 against 101 on the hold-out** | in-sample met, **hold-out missed by one** |
+| `find` rule v2: median tokens at most 70% of before | 62% in-sample, 60% hold-out | **met** |
+| Tasks: more done than Obscura | 25 against 23, unchanged by this session | met |
+| Tasks: p95 time ahead of Obscura | before: behind cold (4.16 against 3.97), ahead warm (3.27 against 3.35); after: ahead in both | met in this run, see below |
+
+The `find` rule's two conditions were written for the tuning pages; applying
+them to the hold-out is the same test on pages the rule had not seen.
+
+### 14.1 What the numbers do and do not say
+
+- **`find` costs about 40% less and is not better at finding.** On the hold-out
+  it gained 4 answers (who wrote SQLite, who helped with Markdown, K2's
+  nickname, who led POSTGRES) and lost 5 (who designed DNS, SQLite's licence,
+  the first woman to win the Turing Award, Lovelace's Bernoulli numbers,
+  `Option::ok_or`). Two of the lost ones stopped at about 500 tokens: the
+  cutoff removed the line with the answer. In-sample it gained 4 and lost 3.
+  Five questions of the hold-out fail in both versions.
+- The hold-out rates are high for another reason too: this set is easier than
+  the first (the old version reads 91.8% here, 84.8% there). Compare before
+  with after, not this set with section 13.
+- Two more hold-out questions were valid in the "after" reading only, because the
+  pinned Chrome did not render preact.com during the "before" one. The after
+  rate over all 112 is 90.2%.
+- **Our new references are derived from an element's description, and this check
+  matches elements by description, so the 99.91% is partly true by
+  construction.** The independent figure is the row below it: references that
+  name another element after a reload, 1 of 5,966. It is an upper limit for
+  engines whose references are positions, because an element that only changed
+  its text counts too. Other competitor here: agent-browser, 79.1% stable,
+  18.99% misdirected. On the 53 pages all engines measured: ours 99.93%,
+  Obscura 94.6%, agent-browser 79.7%.
+- 25 of the 98 pages gave no reference figure for us: 2 refused the connection
+  and 23 gave no element to match (22 of them list no element at all). Five of
+  them had been measured in the "before" run.
+- **The 96.2% of section 13.4 was too high.** The harness read the heading lines
+  `group "..."` as references that never change. With the corrected reader the
+  same version scores 93.6%. The rule and the 99% target were not changed.
+- **The "before" references were measured alone, at 15:00**, and the "after" ones
+  at 18:33 beside the other engines. That row is the same method on the same
+  day, not the same sitting.
+- **Times rose for both engines from the early afternoon to the evening** (Obscura's cold
+  median 1.67 s to 2.58 s, ours 1.16 s to 1.55 s). That points at the
+  network, and no speed claim is drawn from before against after. In the same
+  run we are ahead of Obscura on median and p95; on 15 Dec the p95 was behind,
+  and one run does not settle it.
+- **The small answers became slightly larger**: the token line and the longer
+  references add roughly 20 to 115 tokens to most tasks that do not use `find`,
+  which is why the p95 of tokens per task went from 2,107 to 2,200.
+- www.gnu.org did not answer from this network in either token run, for any
+  engine. Its 3 questions are in no rate. It is one site, not an outage: the
+  other pages of that run loaded.
+
+### 14.2 Pages that read worse with scripts
+
+Words read, **one load each: a diagnosis, not a benchmark**.
+
+| Page | scripts off | scripts on, before | scripts on, after |
+|---|---|---|---|
+| jobs.lever.co | 483 | 19 | 1,430 |
+| newegg.com | 1,647 | 179 | 1,595 to 1,650 |
+| nuxt.com | 826 | 118 | 839 to 851 |
+| openai.com | 414 | 33 | 411 to 462 |
+| shop.tesla.com | 465 | 20 | 513 |
+
+- Cause for lever and openai: `Element.attributes` was a copy of a list that must
+  be live, so React's clean-up loop never ended. Others: objects without
+  type names (Vue), import maps, scripts in `data:` addresses, `element.dir`.
+- guardian and apnews no longer read worse. pypi is right as it is: Chrome
+  shows 616 words, we show 751 (closed tabs). bing gives the pinned Chrome 9
+  words as well.
+- **Unverified:** goodreads (HTTP 202 at the one recheck) and indeed (its
+  scripts hide lists, and Chrome is refused there).
+- coinmarketcap varies between loads (1,050 and 230 words). finance.yahoo.com
+  and coingecko.com still run into the 8 s script limit.
+
+### 14.3 Not run
+
+Tayyab stopped the run at 19:37, after the reference part had finished at
+19:31:57. Nothing partial is used in any figure above.
+
+- **References with scripts, old version: incomplete, not used** (34 of 98 pages;
+  the partial file is not in the repository). The 99.82% with scripts on therefore has no "before"; the
+  85.8% to 86.3% of section 13.4 used the uncorrected reader and is not
+  comparable.
+- **Tokens with scripts, old version: not run.**
+- **Tokens with scripts, new version: not run.**
+
+So the effect of the script fixes on the benchmarks is not measured; 14.2 is
+all there is. To run the three parts later, with the two saved binaries (they are in
+`bench/.cache`, which git ignores), on mains power and with the lid open:
+
+```
+cd ~/Projects/perceo && caffeinate -is zsh -c '
+d=$(date +%F); py=bench/.venv/bin/python; r=bench/results
+old=$PWD/bench/.cache/before-s6/perceo; new=$PWD/bench/.cache/final-s6/perceo
+PERCEO_BIN=$old $py bench/agent/refs.py --engine ours_javascript --out $r/agent-refs-$d-before-ours_javascript.json
+PERCEO_BIN=$old $py bench/agent/tokens/run.py --runs 5 --engine ours --ours-javascript --out $r/agent-tokens-$d-before-ours-js.json
+PERCEO_BIN=$new $py bench/agent/tokens/run.py --runs 5 --engine ours --ours-javascript --out $r/agent-tokens-$d-after-ours-js.json'
+```
+
+**Cost, bytes and memory:** not run, by decision. The engine changed, so the one
+clean pass of 15 Dec (13.6) is void; the cost run starts fresh after the last
+engine session.
+
 ## Failures and things that went wrong
 
+- **16 Dec: the lid was closed twice** (14:15 to 14:26 and about 15:45 to
+  16:31). The first hit the "before" reference run, which was thrown away and run again;
+  the second hit a diagnostic sweep, whose 37 failed pages were rerun. The final
+  run (16:34 to 19:37, on battery) met no sleep.
+- **16 Dec: the first "before" runs with scripts on were thrown away.** They shared
+  the Mac with compiling, and a page's scripts have a fixed 8 s. Their replacements are
+  the parts not run in 14.3.
+- **16 Dec: the reference check counted lines that are not references** and
+  raised our own figure of 15 Dec (14.1).
 - **15 Dec: the network dropped 22 times**: 18 from 08:17 to 11:16, then 4 in
   the cost rerun, the last at 20:40. The Mac slept from about 11:05 to 16:55
   with the lid closed. The

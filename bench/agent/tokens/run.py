@@ -149,8 +149,7 @@ BASELINE_READINGS: dict[str, tuple[str, ...]] = {
 }
 ENGINES = ("obscura", "ours", *BASELINE_READINGS)
 HOLDOUT_FILE = HERE.parent / "holdout" / "corpus.json"  # committed after its first run (15 Dec 2026)
-# The second set (16 Dec 2026) stays outside the repository until its one run.
-HOLDOUT2_FILE = CACHE_DIR / "holdout2" / "corpus.json"
+HOLDOUT2_FILE = HERE.parent / "holdout" / "corpus2.json"  # committed after its one run (16 Dec 2026)
 HOLDOUT_README = HERE.parent / "holdout" / "README.md"
 REFERENCE_TIMEOUT_S = 60
 

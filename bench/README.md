@@ -8,7 +8,7 @@ ahead of the best of them in the same run. Our engine reads statically unless
 a number says `--javascript`.
 
 **One command reruns everything:** `bench/run-all.sh` (several hours; raw JSON
-to `results/`). The hold-out set is committed since its first run and is now spent: see
+to `results/`). Both hold-out sets are committed since their first run and are now spent: see
 [agent/holdout/README.md](agent/holdout/README.md).
 
 Results: [RESULTS.md](RESULTS.md). Raw data: `results/*.json`.
@@ -43,7 +43,7 @@ Results: [RESULTS.md](RESULTS.md). Raw data: `results/*.json`.
 | Scale | `harness/baseline.py --only scale` | Pages per second and summed RSS at 1, 2, 4 and 8 cold workers | no |
 | Real world | `harness/baseline.py --only realworld` | 98 live pages: rendered or not, latency, peak RSS, versus Chrome | yes |
 | Cost | `cost/run.py --engines obscura,moli,chrome,ours` | Bytes per page, time-to-ready, peak memory, sessions per GB; for ours also how many of the 98 pages load without JavaScript | yes |
-| Tokens | `agent/tokens/run.py [--corpus holdout]` | Tokens per page for each agent-facing reading of every engine; is the answer in it? In-sample (30 pages) and hold-out (44 pages, 107 questions) apart | yes |
+| Tokens | `agent/tokens/run.py [--corpus holdout\|holdout2]` | Tokens per page for each agent-facing reading of every engine; is the answer in it? In-sample (30 pages) and the two hold-outs (44 pages, 107 questions; 45 pages, 112 questions) apart | yes |
 | Safety | `agent/safety/run.py` | 100 hidden injections over 10 techniques (`check.py` proves each invisible in Chrome): do they reach the model, and are they reported? | no |
 | False positives | `agent/safety/false_positives.py` | On the 98 normal pages, how much text a person sees does our engine report as hidden? | yes |
 | Ref stability | `agent/refs.py` | Load each of the 98 pages twice: does each element keep its reference? | yes |

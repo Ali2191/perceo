@@ -1,0 +1,6536 @@
+{
+  "schema": 1,
+  "generated_by": "bench/agent/tasks/run.py",
+  "date": "2026-12-16",
+  "started_at": "2026-12-16T13:30:30+05:00",
+  "machine": {
+    "os": "macOS 27.0 (26A5353q)",
+    "kernel": "27.0.0",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "cores_total": 10,
+    "cores_performance": 4,
+    "cores_efficiency": 6,
+    "memory_gb": 16.0,
+    "python": "3.14.4",
+    "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+    "obscura_tag": "v0.2.6",
+    "obscura_tag_commit": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "obscura_bench_commit": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "chrome_for_testing": "157.0.8103.50",
+    "obscura_no_render_version": "obscura 0.2.6",
+    "obscura_default_version": "obscura 0.2.6"
+  },
+  "pins": {
+    "OBSCURA_BENCH_REPO": "https://github.com/h4ckf0r0day/obscura-benchmark.git",
+    "OBSCURA_BENCH_COMMIT": "2d7bc304fbb7ebefc44f770938192e3cede87dbd",
+    "OBSCURA_TAG": "v0.2.6",
+    "OBSCURA_TAG_COMMIT": "f3765e183b2570e7532519f1cdabf4354e911322",
+    "OBSCURA_NO_RENDER_ASSET": "obscura-aarch64-macos-no-render.tar.gz",
+    "OBSCURA_NO_RENDER_SHA256": "743fb360e1a815020cd34bdd3c879cefe9221ae3169168d2f8bbb571d0f8baa5",
+    "OBSCURA_DEFAULT_ASSET": "obscura-aarch64-macos.tar.gz",
+    "OBSCURA_DEFAULT_SHA256": "19faa248ac762f466ddb822dbb03ed4f097312d10d1a4d5b2143e6040a9bebd0",
+    "CHROME_VERSION": "157.0.8103.50",
+    "CHROME_ASSET": "chrome-mac-arm64.zip",
+    "CHROME_SHA256": "aceb0578a1cc3631358b164dbbef04bf8936f96c690fb78c3ac25b7655e795e8",
+    "MOLI_TAG": "v1.1.25",
+    "MOLI_ASSET": "moli-aarch64-apple-darwin.tar.gz",
+    "MOLI_SHA256": "2eee47d5a82920529f56aef9138aa1e3b0f9ae2dde96080e7ff128110081cf0e",
+    "LIGHTPANDA_TAG": "1.0.9",
+    "LIGHTPANDA_ASSET": "lightpanda-aarch64-macos",
+    "LIGHTPANDA_SHA256": "89eae2ee0520f6b0c80519ba2fe3eb1395c52d80c1e41d6265cf3953943bf5a8",
+    "AGENT_BROWSER_VERSION": "0.45.0",
+    "AGENT_BROWSER_INTEGRITY": "sha512-lzdtbRwTthLy/2FyxYBWpiI7rg6CGojoVjym1UP59hWwdTYDGSO13XwzQiEvYaInvDstHmNC5UBW7rXp6vMXMA=="
+  },
+  "perceo": {
+    "version": "perceo 0.0.1 (V8 15.2.124.1-rusty, full pointers)",
+    "binary_sha256": "c1aef7e49254273710c434d80a6450586d7fb027a89ec1949b4f8dd634d6d67c",
+    "commit": "5ef490cfab767cecf0ba02793ad3c535f0441856",
+    "engine_sources_modified": false,
+    "javascript": "none: pages are loaded statically, no page script is fetched or run",
+    "user_agent": "chrome"
+  },
+  "engines": [
+    "ours",
+    "obscura"
+  ],
+  "method": "Scripted agent tasks through each engine's MCP server: success, tokens and time.\n\nNo model is involved (no LLM key, no model-graded checks). Each engine runs\nthe same fixed policy, built from its own tools, for each task in tasks.json:\n\n    answer  ours:     open (level 0), find the question; if the answer is not\n                      there, find the keywords\n            Obscura:  browser_navigate, browser_snapshot; if the answer is not\n                      there, browser_search the keywords\n    follow  ours:     open at level 1; the link whose label matches (else a\n                      level 1 snapshot without budget); click it\n            Obscura:  browser_navigate, browser_snapshot (else without a\n                      character cut); browser_click; browser_snapshot\n    form    ours:     open at level 1; fill each field found by label (true\n                      for check boxes and radios); click the submit button; if\n                      the expected values are not all in the answer, a level 2\n                      snapshot\n            Obscura:  the same with browser_fill (browser_click for check boxes\n                      and radios), browser_click and browser_snapshot, then\n                      browser_markdown\n\nObscura forgets its references after an action and answers \"unknown ref ...;\ncall browser_snapshot first\": its policy then takes a snapshot and retries\nonce, as an agent told so would (added 15 Dec 2026 after the first smoke run,\nwhere one Obscura form task failed on it; the only change made after a run,\nand it can only help Obscura).\n\nLabels are matched as the engine prints them: the first quoted string of an\nelement's line (case, spaces and a final colon ignored), or for Obscura also\nthe `name` attribute it prints.\n\nA task succeeds when every expected string (any one of them for answer tasks)\nis in what the tools returned: for forms, only what came back after the\nsubmit click, so values echoed while filling do not count. Tokens are those\nof everything the tools returned (cl100k_base); the tool definitions are\ncounted once per engine, apart. Time is wall time.\n\nCold: a new server process for each task (its start-up counted). Warm: one\nserver for every task of the pass. `--runs` passes of each; medians and p95.",
+  "runs": 5,
+  "tasks": [
+    {
+      "id": "answer-rust-designer",
+      "kind": "answer",
+      "url": "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+      "question": "Who originally designed Rust?",
+      "keywords": "designed by",
+      "expect": [
+        "Graydon Hoare"
+      ]
+    },
+    {
+      "id": "answer-v8-developer",
+      "kind": "answer",
+      "url": "https://en.wikipedia.org/wiki/V8_(JavaScript_engine)",
+      "question": "Which company develops V8?",
+      "keywords": "Developer",
+      "expect": [
+        "Google"
+      ]
+    },
+    {
+      "id": "answer-http2-year",
+      "kind": "answer",
+      "url": "https://en.wikipedia.org/wiki/HTTP/2",
+      "question": "In what year was HTTP/2 published as RFC 7540?",
+      "keywords": "RFC 7540",
+      "expect": [
+        "2015"
+      ]
+    },
+    {
+      "id": "answer-ownership-rule",
+      "kind": "answer",
+      "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+      "question": "What is the first of Rust's ownership rules?",
+      "keywords": "Ownership Rules",
+      "expect": [
+        "Each value in Rust has an owner"
+      ]
+    },
+    {
+      "id": "answer-sqlite-server",
+      "kind": "answer",
+      "url": "https://www.sqlite.org/about.html",
+      "question": "Does SQLite have a separate server process?",
+      "keywords": "server process",
+      "expect": [
+        "does not have a separate server process"
+      ]
+    },
+    {
+      "id": "answer-apache-date",
+      "kind": "answer",
+      "url": "https://www.apache.org/licenses/LICENSE-2.0",
+      "question": "When was version 2.0 of the Apache License published?",
+      "keywords": "Version 2.0",
+      "expect": [
+        "January 2004"
+      ]
+    },
+    {
+      "id": "answer-node-runtime",
+      "kind": "answer",
+      "url": "https://nodejs.org/en/about",
+      "question": "What kind of JavaScript runtime is Node.js?",
+      "keywords": "asynchronous",
+      "expect": [
+        "event-driven"
+      ]
+    },
+    {
+      "id": "answer-rust-home-purpose",
+      "kind": "answer",
+      "url": "https://www.rust-lang.org/",
+      "question": "What does Rust's home page say the language empowers everyone to build?",
+      "keywords": "empowering everyone",
+      "expect": [
+        "reliable and efficient software"
+      ]
+    },
+    {
+      "id": "answer-linux-description",
+      "kind": "answer",
+      "url": "https://github.com/torvalds/linux",
+      "question": "What does the repository's description say it is?",
+      "keywords": "Linux kernel",
+      "expect": [
+        "source tree"
+      ]
+    },
+    {
+      "id": "answer-requests-tagline",
+      "kind": "answer",
+      "url": "https://pypi.org/project/requests/",
+      "question": "What is the tagline of the Requests library?",
+      "keywords": "HTTP",
+      "expect": [
+        "HTTP for Humans"
+      ]
+    },
+    {
+      "id": "answer-serde-purpose",
+      "kind": "answer",
+      "url": "https://crates.io/crates/serde",
+      "question": "What is serde a framework for?",
+      "keywords": "framework",
+      "expect": [
+        "serializing and deserializing"
+      ]
+    },
+    {
+      "id": "answer-queryselector-null",
+      "kind": "answer",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/API/Document/querySelector",
+      "question": "What does querySelector return when no element matches?",
+      "keywords": "no matches",
+      "expect": [
+        "null"
+      ]
+    },
+    {
+      "id": "follow-wikipedia-data-scraping",
+      "kind": "follow",
+      "url": "https://en.wikipedia.org/wiki/Web_scraping",
+      "link": [
+        "Data scraping"
+      ],
+      "expect": [
+        "Data_scraping"
+      ]
+    },
+    {
+      "id": "follow-hn-new",
+      "kind": "follow",
+      "url": "https://news.ycombinator.com/",
+      "link": [
+        "new"
+      ],
+      "expect": [
+        "newest"
+      ]
+    },
+    {
+      "id": "follow-example-learn-more",
+      "kind": "follow",
+      "url": "https://example.com/",
+      "link": [
+        "Learn more"
+      ],
+      "expect": [
+        "iana.org"
+      ]
+    },
+    {
+      "id": "follow-python-runners",
+      "kind": "follow",
+      "url": "https://docs.python.org/3/library/asyncio.html",
+      "link": [
+        "Runners"
+      ],
+      "expect": [
+        "asyncio-runner"
+      ]
+    },
+    {
+      "id": "follow-sqlite-download",
+      "kind": "follow",
+      "url": "https://www.sqlite.org/about.html",
+      "link": [
+        "Download"
+      ],
+      "expect": [
+        "download.html"
+      ]
+    },
+    {
+      "id": "follow-pypi-help",
+      "kind": "follow",
+      "url": "https://pypi.org/project/requests/",
+      "link": [
+        "Getting help"
+      ],
+      "expect": [
+        "getting-help"
+      ]
+    },
+    {
+      "id": "follow-rust-install",
+      "kind": "follow",
+      "url": "https://www.rust-lang.org/",
+      "link": [
+        "Install"
+      ],
+      "expect": [
+        "/tools/install"
+      ]
+    },
+    {
+      "id": "follow-rust-book-borrowing",
+      "kind": "follow",
+      "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+      "link": [
+        "4.2. References and Borrowing",
+        "References and Borrowing"
+      ],
+      "expect": [
+        "ch04-02"
+      ]
+    },
+    {
+      "id": "follow-node-download",
+      "kind": "follow",
+      "url": "https://nodejs.org/en/about",
+      "link": [
+        "Download"
+      ],
+      "expect": [
+        "download"
+      ]
+    },
+    {
+      "id": "follow-iana-domains",
+      "kind": "follow",
+      "url": "https://www.iana.org/domains/reserved",
+      "link": [
+        "Domains"
+      ],
+      "expect": [
+        "/domains"
+      ]
+    },
+    {
+      "id": "form-httpbin-contact",
+      "kind": "form",
+      "url": "https://httpbin.org/forms/post",
+      "fields": [
+        {
+          "labels": [
+            "Customer name"
+          ],
+          "value": "Ada Lovelace"
+        },
+        {
+          "labels": [
+            "Telephone"
+          ],
+          "value": "555-0100"
+        },
+        {
+          "labels": [
+            "E-mail address"
+          ],
+          "value": "ada@example.org"
+        }
+      ],
+      "submit": [
+        "Submit order"
+      ],
+      "expect": [
+        "Ada Lovelace",
+        "555-0100",
+        "ada@example.org"
+      ]
+    },
+    {
+      "id": "form-httpbin-choices",
+      "kind": "form",
+      "url": "https://httpbin.org/forms/post",
+      "fields": [
+        {
+          "labels": [
+            "Customer name"
+          ],
+          "value": "Grace Hopper"
+        },
+        {
+          "labels": [
+            "Large"
+          ],
+          "value": "true",
+          "check": true
+        },
+        {
+          "labels": [
+            "Bacon"
+          ],
+          "value": "true",
+          "check": true
+        }
+      ],
+      "submit": [
+        "Submit order"
+      ],
+      "expect": [
+        "Grace Hopper",
+        "large",
+        "bacon"
+      ]
+    },
+    {
+      "id": "form-httpbin-delivery",
+      "kind": "form",
+      "url": "https://httpbin.org/forms/post",
+      "fields": [
+        {
+          "labels": [
+            "Customer name"
+          ],
+          "value": "Alan Turing"
+        },
+        {
+          "labels": [
+            "Delivery instructions"
+          ],
+          "value": "Ring the bell twice"
+        }
+      ],
+      "submit": [
+        "Submit order"
+      ],
+      "expect": [
+        "Alan Turing",
+        "Ring the bell twice"
+      ]
+    },
+    {
+      "id": "form-wikipedia-search",
+      "kind": "form",
+      "url": "https://en.wikipedia.org/wiki/Main_Page",
+      "fields": [
+        {
+          "labels": [
+            "Search Wikipedia",
+            "search"
+          ],
+          "value": "Ada Lovelace"
+        }
+      ],
+      "submit": [
+        "Search"
+      ],
+      "expect": [
+        "Lovelace"
+      ]
+    },
+    {
+      "id": "form-duckduckgo-lite",
+      "kind": "form",
+      "url": "https://lite.duckduckgo.com/lite/",
+      "fields": [
+        {
+          "labels": [
+            "q",
+            "Search"
+          ],
+          "value": "rust programming language"
+        }
+      ],
+      "submit": [
+        "Search"
+      ],
+      "expect": [
+        "rust-lang.org"
+      ]
+    },
+    {
+      "id": "form-pypi-search",
+      "kind": "form",
+      "url": "https://pypi.org/",
+      "fields": [
+        {
+          "labels": [
+            "Search PyPI",
+            "q"
+          ],
+          "value": "requests"
+        }
+      ],
+      "submit": [
+        "Search"
+      ],
+      "expect": [
+        "requests"
+      ]
+    },
+    {
+      "id": "form-docs-rs-search",
+      "kind": "form",
+      "url": "https://docs.rs/",
+      "fields": [
+        {
+          "labels": [
+            "Find crate",
+            "query"
+          ],
+          "value": "tokio"
+        }
+      ],
+      "submit": [
+        "Search",
+        "Find crate"
+      ],
+      "expect": [
+        "tokio"
+      ]
+    },
+    {
+      "id": "form-crates-io-search",
+      "kind": "form",
+      "url": "https://crates.io/",
+      "fields": [
+        {
+          "labels": [
+            "Search",
+            "q",
+            "Type 'S' or '/' to search"
+          ],
+          "value": "serde_json"
+        }
+      ],
+      "submit": [
+        "Submit",
+        "Search"
+      ],
+      "expect": [
+        "serde_json"
+      ]
+    }
+  ],
+  "load_before": [
+    3.38,
+    3.06,
+    3.86
+  ],
+  "tool_definition_tokens": {
+    "ours": 1459,
+    "obscura": 2557
+  },
+  "summary": {
+    "ours": {
+      "cold": {
+        "tasks": 30,
+        "succeeded": 25,
+        "succeeded_by_kind": {
+          "answer": "12/12",
+          "follow": "9/10",
+          "form": "4/8"
+        },
+        "tokens_per_task_median": 1012.0,
+        "tokens_per_task_p95": 2107,
+        "tokens_all_tasks_median_pass": 32370,
+        "seconds_per_task_median": 1.16,
+        "seconds_per_task_p95": 4.164,
+        "seconds_all_tasks_median_pass": 41.3,
+        "per_task": [
+          {
+            "id": "answer-rust-designer",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1360,
+            "seconds_median": 1.22,
+            "errors": []
+          },
+          {
+            "id": "answer-v8-developer",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1266,
+            "seconds_median": 0.67,
+            "errors": []
+          },
+          {
+            "id": "answer-http2-year",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1325,
+            "seconds_median": 0.807,
+            "errors": []
+          },
+          {
+            "id": "answer-ownership-rule",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 974,
+            "seconds_median": 0.42,
+            "errors": []
+          },
+          {
+            "id": "answer-sqlite-server",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 928,
+            "seconds_median": 2.053,
+            "errors": []
+          },
+          {
+            "id": "answer-apache-date",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1027,
+            "seconds_median": 0.516,
+            "errors": []
+          },
+          {
+            "id": "answer-node-runtime",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 998,
+            "seconds_median": 0.517,
+            "errors": []
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 938,
+            "seconds_median": 0.584,
+            "errors": []
+          },
+          {
+            "id": "answer-linux-description",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1042,
+            "seconds_median": 0.907,
+            "errors": []
+          },
+          {
+            "id": "answer-requests-tagline",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2107,
+            "seconds_median": 0.988,
+            "errors": []
+          },
+          {
+            "id": "answer-serde-purpose",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1152,
+            "seconds_median": 4.305,
+            "errors": []
+          },
+          {
+            "id": "answer-queryselector-null",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1230,
+            "seconds_median": 0.94,
+            "errors": []
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2681,
+            "seconds_median": 1.228,
+            "errors": []
+          },
+          {
+            "id": "follow-hn-new",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 360,
+            "seconds_median": 1.99,
+            "errors": []
+          },
+          {
+            "id": "follow-example-learn-more",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 175,
+            "seconds_median": 2.071,
+            "errors": []
+          },
+          {
+            "id": "follow-python-runners",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 905,
+            "seconds_median": 1.277,
+            "errors": []
+          },
+          {
+            "id": "follow-sqlite-download",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 330,
+            "seconds_median": 2.814,
+            "errors": []
+          },
+          {
+            "id": "follow-pypi-help",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1881,
+            "seconds_median": 2.424,
+            "errors": []
+          },
+          {
+            "id": "follow-rust-install",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 749,
+            "seconds_median": 0.871,
+            "errors": []
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "kind": "follow",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 732,
+            "seconds_median": 0.314,
+            "errors": [
+              "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']"
+            ]
+          },
+          {
+            "id": "follow-node-download",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1144,
+            "seconds_median": 1.151,
+            "errors": []
+          },
+          {
+            "id": "follow-iana-domains",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 743,
+            "seconds_median": 0.277,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-contact",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 686,
+            "seconds_median": 1.267,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-choices",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 688,
+            "seconds_median": 1.258,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 665,
+            "seconds_median": 1.229,
+            "errors": []
+          },
+          {
+            "id": "form-wikipedia-search",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1244,
+            "seconds_median": 1.527,
+            "errors": []
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 343,
+            "seconds_median": 0.926,
+            "errors": []
+          },
+          {
+            "id": "form-pypi-search",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 2084,
+            "seconds_median": 0.889,
+            "errors": [
+              "no element labelled ['Search PyPI', 'q']"
+            ]
+          },
+          {
+            "id": "form-docs-rs-search",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 1214,
+            "seconds_median": 1.16,
+            "errors": [
+              "no element labelled ['Find crate', 'query']"
+            ]
+          },
+          {
+            "id": "form-crates-io-search",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 1399,
+            "seconds_median": 2.98,
+            "errors": [
+              "no element labelled ['Submit', 'Search']"
+            ]
+          }
+        ]
+      },
+      "warm": {
+        "tasks": 30,
+        "succeeded": 25,
+        "succeeded_by_kind": {
+          "answer": "12/12",
+          "follow": "9/10",
+          "form": "4/8"
+        },
+        "tokens_per_task_median": 1037.0,
+        "tokens_per_task_p95": 2132,
+        "tokens_all_tasks_median_pass": 32986,
+        "seconds_per_task_median": 0.799,
+        "seconds_per_task_p95": 3.266,
+        "seconds_all_tasks_median_pass": 32.7,
+        "per_task": [
+          {
+            "id": "answer-rust-designer",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1360,
+            "seconds_median": 0.993,
+            "errors": []
+          },
+          {
+            "id": "answer-v8-developer",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1266,
+            "seconds_median": 0.267,
+            "errors": []
+          },
+          {
+            "id": "answer-http2-year",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1325,
+            "seconds_median": 0.297,
+            "errors": []
+          },
+          {
+            "id": "answer-ownership-rule",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 974,
+            "seconds_median": 0.252,
+            "errors": []
+          },
+          {
+            "id": "answer-sqlite-server",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 953,
+            "seconds_median": 1.961,
+            "errors": []
+          },
+          {
+            "id": "answer-apache-date",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1052,
+            "seconds_median": 0.213,
+            "errors": []
+          },
+          {
+            "id": "answer-node-runtime",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1022,
+            "seconds_median": 0.697,
+            "errors": []
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 970,
+            "seconds_median": 0.354,
+            "errors": []
+          },
+          {
+            "id": "answer-linux-description",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1063,
+            "seconds_median": 0.727,
+            "errors": []
+          },
+          {
+            "id": "answer-requests-tagline",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2132,
+            "seconds_median": 0.854,
+            "errors": []
+          },
+          {
+            "id": "answer-serde-purpose",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1174,
+            "seconds_median": 3.953,
+            "errors": []
+          },
+          {
+            "id": "answer-queryselector-null",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1249,
+            "seconds_median": 0.899,
+            "errors": []
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2704,
+            "seconds_median": 0.593,
+            "errors": []
+          },
+          {
+            "id": "follow-hn-new",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 382,
+            "seconds_median": 2.311,
+            "errors": []
+          },
+          {
+            "id": "follow-example-learn-more",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 198,
+            "seconds_median": 1.819,
+            "errors": []
+          },
+          {
+            "id": "follow-python-runners",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 933,
+            "seconds_median": 1.13,
+            "errors": []
+          },
+          {
+            "id": "follow-sqlite-download",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 354,
+            "seconds_median": 2.281,
+            "errors": []
+          },
+          {
+            "id": "follow-pypi-help",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1905,
+            "seconds_median": 1.629,
+            "errors": []
+          },
+          {
+            "id": "follow-rust-install",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 773,
+            "seconds_median": 0.568,
+            "errors": []
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "kind": "follow",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 759,
+            "seconds_median": 0.098,
+            "errors": [
+              "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']"
+            ]
+          },
+          {
+            "id": "follow-node-download",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1165,
+            "seconds_median": 0.7,
+            "errors": []
+          },
+          {
+            "id": "follow-iana-domains",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 767,
+            "seconds_median": 0.512,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-contact",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 707,
+            "seconds_median": 1.167,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-choices",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 720,
+            "seconds_median": 0.577,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 686,
+            "seconds_median": 0.578,
+            "errors": []
+          },
+          {
+            "id": "form-wikipedia-search",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1266,
+            "seconds_median": 1.097,
+            "errors": []
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 363,
+            "seconds_median": 0.919,
+            "errors": []
+          },
+          {
+            "id": "form-pypi-search",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 2104,
+            "seconds_median": 0.409,
+            "errors": [
+              "no element labelled ['Search PyPI', 'q']"
+            ]
+          },
+          {
+            "id": "form-docs-rs-search",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 1236,
+            "seconds_median": 0.691,
+            "errors": [
+              "no element labelled ['Find crate', 'query']"
+            ]
+          },
+          {
+            "id": "form-crates-io-search",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 1424,
+            "seconds_median": 3.463,
+            "errors": [
+              "no element labelled ['Submit', 'Search']"
+            ]
+          }
+        ]
+      }
+    },
+    "obscura": {
+      "cold": {
+        "tasks": 30,
+        "succeeded": 23,
+        "succeeded_by_kind": {
+          "answer": "9/12",
+          "follow": "9/10",
+          "form": "5/8"
+        },
+        "tokens_per_task_median": 1632.0,
+        "tokens_per_task_p95": 18223,
+        "tokens_all_tasks_median_pass": 93478,
+        "seconds_per_task_median": 1.671,
+        "seconds_per_task_p95": 3.974,
+        "seconds_all_tasks_median_pass": 59.1,
+        "per_task": [
+          {
+            "id": "answer-rust-designer",
+            "kind": "answer",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 1576,
+            "seconds_median": 2.132,
+            "errors": []
+          },
+          {
+            "id": "answer-v8-developer",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1654,
+            "seconds_median": 2.004,
+            "errors": []
+          },
+          {
+            "id": "answer-http2-year",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1779,
+            "seconds_median": 1.633,
+            "errors": []
+          },
+          {
+            "id": "answer-ownership-rule",
+            "kind": "answer",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 1386,
+            "seconds_median": 0.821,
+            "errors": []
+          },
+          {
+            "id": "answer-sqlite-server",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1259,
+            "seconds_median": 1.663,
+            "errors": []
+          },
+          {
+            "id": "answer-apache-date",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1767,
+            "seconds_median": 2.506,
+            "errors": []
+          },
+          {
+            "id": "answer-node-runtime",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1531,
+            "seconds_median": 0.968,
+            "errors": []
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1151,
+            "seconds_median": 0.502,
+            "errors": []
+          },
+          {
+            "id": "answer-linux-description",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1396,
+            "seconds_median": 1.519,
+            "errors": []
+          },
+          {
+            "id": "answer-requests-tagline",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1993,
+            "seconds_median": 2.784,
+            "errors": []
+          },
+          {
+            "id": "answer-serde-purpose",
+            "kind": "answer",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 49,
+            "seconds_median": 0.636,
+            "errors": []
+          },
+          {
+            "id": "answer-queryselector-null",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1585,
+            "seconds_median": 2.912,
+            "errors": []
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 18223,
+            "seconds_median": 3.093,
+            "errors": []
+          },
+          {
+            "id": "follow-hn-new",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 3245,
+            "seconds_median": 2.788,
+            "errors": []
+          },
+          {
+            "id": "follow-example-learn-more",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1112,
+            "seconds_median": 2.345,
+            "errors": []
+          },
+          {
+            "id": "follow-python-runners",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 3054,
+            "seconds_median": 3.32,
+            "errors": []
+          },
+          {
+            "id": "follow-sqlite-download",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2761,
+            "seconds_median": 2.655,
+            "errors": []
+          },
+          {
+            "id": "follow-pypi-help",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 21221,
+            "seconds_median": 3.763,
+            "errors": []
+          },
+          {
+            "id": "follow-rust-install",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2387,
+            "seconds_median": 1.02,
+            "errors": []
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "kind": "follow",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 7859,
+            "seconds_median": 0.606,
+            "errors": [
+              "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']"
+            ]
+          },
+          {
+            "id": "follow-node-download",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2965,
+            "seconds_median": 1.17,
+            "errors": []
+          },
+          {
+            "id": "follow-iana-domains",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2629,
+            "seconds_median": 0.393,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-contact",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 845,
+            "seconds_median": 1.247,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-choices",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1611,
+            "seconds_median": 1.238,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 823,
+            "seconds_median": 1.228,
+            "errors": []
+          },
+          {
+            "id": "form-wikipedia-search",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 3129,
+            "seconds_median": 3.771,
+            "errors": []
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 1050,
+            "seconds_median": 0.753,
+            "errors": []
+          },
+          {
+            "id": "form-pypi-search",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1320,
+            "seconds_median": 3.044,
+            "errors": []
+          },
+          {
+            "id": "form-docs-rs-search",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 2057,
+            "seconds_median": 2.969,
+            "errors": []
+          },
+          {
+            "id": "form-crates-io-search",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 53,
+            "seconds_median": 1.249,
+            "errors": [
+              "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]"
+            ]
+          }
+        ]
+      },
+      "warm": {
+        "tasks": 30,
+        "succeeded": 23,
+        "succeeded_by_kind": {
+          "answer": "9/12",
+          "follow": "9/10",
+          "form": "5/8"
+        },
+        "tokens_per_task_median": 1632.0,
+        "tokens_per_task_p95": 18150,
+        "tokens_all_tasks_median_pass": 92898,
+        "seconds_per_task_median": 1.635,
+        "seconds_per_task_p95": 3.347,
+        "seconds_all_tasks_median_pass": 52.1,
+        "per_task": [
+          {
+            "id": "answer-rust-designer",
+            "kind": "answer",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 1576,
+            "seconds_median": 2.091,
+            "errors": []
+          },
+          {
+            "id": "answer-v8-developer",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1654,
+            "seconds_median": 1.323,
+            "errors": []
+          },
+          {
+            "id": "answer-http2-year",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1779,
+            "seconds_median": 1.032,
+            "errors": []
+          },
+          {
+            "id": "answer-ownership-rule",
+            "kind": "answer",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 1386,
+            "seconds_median": 0.53,
+            "errors": []
+          },
+          {
+            "id": "answer-sqlite-server",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1259,
+            "seconds_median": 1.639,
+            "errors": []
+          },
+          {
+            "id": "answer-apache-date",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1767,
+            "seconds_median": 2.321,
+            "errors": []
+          },
+          {
+            "id": "answer-node-runtime",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1531,
+            "seconds_median": 1.109,
+            "errors": []
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1151,
+            "seconds_median": 0.617,
+            "errors": []
+          },
+          {
+            "id": "answer-linux-description",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1396,
+            "seconds_median": 1.842,
+            "errors": []
+          },
+          {
+            "id": "answer-requests-tagline",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1963,
+            "seconds_median": 2.679,
+            "errors": []
+          },
+          {
+            "id": "answer-serde-purpose",
+            "kind": "answer",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 49,
+            "seconds_median": 1.125,
+            "errors": []
+          },
+          {
+            "id": "answer-queryselector-null",
+            "kind": "answer",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1554,
+            "seconds_median": 2.916,
+            "errors": []
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 18150,
+            "seconds_median": 2.142,
+            "errors": []
+          },
+          {
+            "id": "follow-hn-new",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 3162,
+            "seconds_median": 3.339,
+            "errors": []
+          },
+          {
+            "id": "follow-example-learn-more",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1112,
+            "seconds_median": 1.822,
+            "errors": []
+          },
+          {
+            "id": "follow-python-runners",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2993,
+            "seconds_median": 2.942,
+            "errors": []
+          },
+          {
+            "id": "follow-sqlite-download",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2725,
+            "seconds_median": 1.92,
+            "errors": []
+          },
+          {
+            "id": "follow-pypi-help",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 21174,
+            "seconds_median": 2.071,
+            "errors": []
+          },
+          {
+            "id": "follow-rust-install",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2372,
+            "seconds_median": 0.596,
+            "errors": []
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "kind": "follow",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 7848,
+            "seconds_median": 0.309,
+            "errors": [
+              "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']"
+            ]
+          },
+          {
+            "id": "follow-node-download",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2885,
+            "seconds_median": 0.364,
+            "errors": []
+          },
+          {
+            "id": "follow-iana-domains",
+            "kind": "follow",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 2607,
+            "seconds_median": 0.932,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-contact",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 845,
+            "seconds_median": 1.498,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-choices",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1611,
+            "seconds_median": 0.624,
+            "errors": []
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 823,
+            "seconds_median": 0.622,
+            "errors": []
+          },
+          {
+            "id": "form-wikipedia-search",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 3055,
+            "seconds_median": 2.492,
+            "errors": []
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 1054,
+            "seconds_median": 0.874,
+            "errors": []
+          },
+          {
+            "id": "form-pypi-search",
+            "kind": "form",
+            "ok": true,
+            "ok_runs": 5,
+            "tokens_median": 1308,
+            "seconds_median": 2.707,
+            "errors": []
+          },
+          {
+            "id": "form-docs-rs-search",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 2048,
+            "seconds_median": 2.651,
+            "errors": []
+          },
+          {
+            "id": "form-crates-io-search",
+            "kind": "form",
+            "ok": false,
+            "ok_runs": 0,
+            "tokens_median": 53,
+            "seconds_median": 0.969,
+            "errors": [
+              "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "passes": {
+    "ours": {
+      "cold": [
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.205,
+            "calls": 2,
+            "tokens": 1360
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.643,
+            "calls": 2,
+            "tokens": 1266
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.724,
+            "calls": 2,
+            "tokens": 1325
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": true,
+            "error": null,
+            "seconds": 0.374,
+            "calls": 2,
+            "tokens": 974
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 2.053,
+            "calls": 2,
+            "tokens": 928
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 0.981,
+            "calls": 2,
+            "tokens": 1027
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.805,
+            "calls": 2,
+            "tokens": 998
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.744,
+            "calls": 2,
+            "tokens": 938
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 6.664,
+            "calls": 2,
+            "tokens": 1042
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 1.16,
+            "calls": 3,
+            "tokens": 2107
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 4.802,
+            "calls": 2,
+            "tokens": 1150
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 0.971,
+            "calls": 2,
+            "tokens": 1230
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 1.791,
+            "calls": 2,
+            "tokens": 2681
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 1.878,
+            "calls": 2,
+            "tokens": 375
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 4.78,
+            "calls": 2,
+            "tokens": 175
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 1.324,
+            "calls": 2,
+            "tokens": 905
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 3.044,
+            "calls": 2,
+            "tokens": 330
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 3.175,
+            "calls": 2,
+            "tokens": 1881
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 1.564,
+            "calls": 2,
+            "tokens": 749
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.314,
+            "calls": 2,
+            "tokens": 732
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.503,
+            "calls": 2,
+            "tokens": 1145
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.944,
+            "calls": 2,
+            "tokens": 743
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.267,
+            "calls": 6,
+            "tokens": 686
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.176,
+            "calls": 6,
+            "tokens": 688
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 1.21,
+            "calls": 5,
+            "tokens": 665
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 1.527,
+            "calls": 3,
+            "tokens": 1244
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 1.105,
+            "calls": 4,
+            "tokens": 343
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": false,
+            "error": "no element labelled ['Search PyPI', 'q']",
+            "seconds": 0.9,
+            "calls": 2,
+            "tokens": 2084
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": "no element labelled ['Find crate', 'query']",
+            "seconds": 1.184,
+            "calls": 2,
+            "tokens": 1216
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Submit', 'Search']",
+            "seconds": 3.741,
+            "calls": 3,
+            "tokens": 1383
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.22,
+            "calls": 2,
+            "tokens": 1360
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.757,
+            "calls": 2,
+            "tokens": 1266
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.807,
+            "calls": 2,
+            "tokens": 1325
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": true,
+            "error": null,
+            "seconds": 0.42,
+            "calls": 2,
+            "tokens": 974
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 2.42,
+            "calls": 2,
+            "tokens": 928
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 0.516,
+            "calls": 2,
+            "tokens": 1027
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.517,
+            "calls": 2,
+            "tokens": 998
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.577,
+            "calls": 2,
+            "tokens": 938
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 1.003,
+            "calls": 2,
+            "tokens": 1042
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 1.14,
+            "calls": 3,
+            "tokens": 2107
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 4.305,
+            "calls": 2,
+            "tokens": 1152
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 0.869,
+            "calls": 2,
+            "tokens": 1230
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 1.0,
+            "calls": 2,
+            "tokens": 2681
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 2.557,
+            "calls": 2,
+            "tokens": 360
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 5.539,
+            "calls": 2,
+            "tokens": 175
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 1.277,
+            "calls": 2,
+            "tokens": 905
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.788,
+            "calls": 2,
+            "tokens": 330
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 3.796,
+            "calls": 2,
+            "tokens": 1881
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 1.44,
+            "calls": 2,
+            "tokens": 749
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.474,
+            "calls": 2,
+            "tokens": 732
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.151,
+            "calls": 2,
+            "tokens": 1145
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 1.065,
+            "calls": 2,
+            "tokens": 743
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.309,
+            "calls": 6,
+            "tokens": 686
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.248,
+            "calls": 6,
+            "tokens": 688
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 1.229,
+            "calls": 5,
+            "tokens": 665
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 1.5,
+            "calls": 3,
+            "tokens": 1244
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.841,
+            "calls": 4,
+            "tokens": 343
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": false,
+            "error": "no element labelled ['Search PyPI', 'q']",
+            "seconds": 0.817,
+            "calls": 2,
+            "tokens": 2084
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": "no element labelled ['Find crate', 'query']",
+            "seconds": 1.138,
+            "calls": 2,
+            "tokens": 1202
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Submit', 'Search']",
+            "seconds": 2.512,
+            "calls": 3,
+            "tokens": 1389
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.053,
+            "calls": 2,
+            "tokens": 1360
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.656,
+            "calls": 2,
+            "tokens": 1266
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.843,
+            "calls": 2,
+            "tokens": 1325
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": true,
+            "error": null,
+            "seconds": 0.392,
+            "calls": 2,
+            "tokens": 974
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.934,
+            "calls": 2,
+            "tokens": 928
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 0.348,
+            "calls": 2,
+            "tokens": 1027
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.566,
+            "calls": 2,
+            "tokens": 998
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.963,
+            "calls": 2,
+            "tokens": 938
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 0.799,
+            "calls": 2,
+            "tokens": 1042
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 0.951,
+            "calls": 3,
+            "tokens": 2107
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 4.305,
+            "calls": 2,
+            "tokens": 1152
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 1.134,
+            "calls": 2,
+            "tokens": 1230
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 1.278,
+            "calls": 2,
+            "tokens": 2681
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 1.969,
+            "calls": 2,
+            "tokens": 360
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.579,
+            "calls": 2,
+            "tokens": 175
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 1.255,
+            "calls": 2,
+            "tokens": 905
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.785,
+            "calls": 2,
+            "tokens": 330
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 1.514,
+            "calls": 2,
+            "tokens": 1881
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.705,
+            "calls": 2,
+            "tokens": 749
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.383,
+            "calls": 2,
+            "tokens": 732
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.888,
+            "calls": 2,
+            "tokens": 1144
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.277,
+            "calls": 2,
+            "tokens": 743
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.298,
+            "calls": 6,
+            "tokens": 686
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.361,
+            "calls": 6,
+            "tokens": 688
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 1.433,
+            "calls": 5,
+            "tokens": 665
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 1.873,
+            "calls": 3,
+            "tokens": 1244
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.926,
+            "calls": 4,
+            "tokens": 343
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": false,
+            "error": "no element labelled ['Search PyPI', 'q']",
+            "seconds": 0.865,
+            "calls": 2,
+            "tokens": 2084
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": "no element labelled ['Find crate', 'query']",
+            "seconds": 1.157,
+            "calls": 2,
+            "tokens": 1258
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Submit', 'Search']",
+            "seconds": 2.98,
+            "calls": 3,
+            "tokens": 1399
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.427,
+            "calls": 2,
+            "tokens": 1360
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.67,
+            "calls": 2,
+            "tokens": 1266
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.985,
+            "calls": 2,
+            "tokens": 1325
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": true,
+            "error": null,
+            "seconds": 0.432,
+            "calls": 2,
+            "tokens": 974
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.91,
+            "calls": 2,
+            "tokens": 928
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 0.906,
+            "calls": 2,
+            "tokens": 1027
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.381,
+            "calls": 2,
+            "tokens": 998
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.437,
+            "calls": 2,
+            "tokens": 938
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 0.873,
+            "calls": 2,
+            "tokens": 1042
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 0.895,
+            "calls": 3,
+            "tokens": 2107
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 4.382,
+            "calls": 2,
+            "tokens": 1152
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 0.94,
+            "calls": 2,
+            "tokens": 1230
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 1.228,
+            "calls": 2,
+            "tokens": 2681
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 1.99,
+            "calls": 2,
+            "tokens": 360
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.427,
+            "calls": 2,
+            "tokens": 175
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 1.509,
+            "calls": 2,
+            "tokens": 905
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 3.283,
+            "calls": 2,
+            "tokens": 330
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 2.424,
+            "calls": 2,
+            "tokens": 1881
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.74,
+            "calls": 2,
+            "tokens": 749
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.305,
+            "calls": 2,
+            "tokens": 732
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.79,
+            "calls": 2,
+            "tokens": 1144
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.252,
+            "calls": 2,
+            "tokens": 743
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.245,
+            "calls": 6,
+            "tokens": 686
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.258,
+            "calls": 6,
+            "tokens": 688
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 1.221,
+            "calls": 5,
+            "tokens": 665
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.066,
+            "calls": 3,
+            "tokens": 1244
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 1.117,
+            "calls": 4,
+            "tokens": 343
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": false,
+            "error": "no element labelled ['Search PyPI', 'q']",
+            "seconds": 0.889,
+            "calls": 2,
+            "tokens": 2084
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": "no element labelled ['Find crate', 'query']",
+            "seconds": 1.243,
+            "calls": 2,
+            "tokens": 1214
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Submit', 'Search']",
+            "seconds": 4.03,
+            "calls": 3,
+            "tokens": 1399
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.235,
+            "calls": 2,
+            "tokens": 1360
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.937,
+            "calls": 2,
+            "tokens": 1266
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.806,
+            "calls": 2,
+            "tokens": 1325
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": true,
+            "error": null,
+            "seconds": 0.52,
+            "calls": 2,
+            "tokens": 974
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 2.197,
+            "calls": 2,
+            "tokens": 928
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 0.296,
+            "calls": 2,
+            "tokens": 1027
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.501,
+            "calls": 2,
+            "tokens": 998
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.584,
+            "calls": 2,
+            "tokens": 938
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 0.907,
+            "calls": 2,
+            "tokens": 1042
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 0.988,
+            "calls": 3,
+            "tokens": 2107
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 4.164,
+            "calls": 2,
+            "tokens": 1152
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 0.867,
+            "calls": 2,
+            "tokens": 1230
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 1.087,
+            "calls": 2,
+            "tokens": 2681
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 3.238,
+            "calls": 2,
+            "tokens": 360
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 2.071,
+            "calls": 2,
+            "tokens": 175
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 1.246,
+            "calls": 2,
+            "tokens": 905
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.814,
+            "calls": 2,
+            "tokens": 330
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 1.912,
+            "calls": 2,
+            "tokens": 1881
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.871,
+            "calls": 2,
+            "tokens": 749
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.31,
+            "calls": 2,
+            "tokens": 732
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.26,
+            "calls": 2,
+            "tokens": 1144
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.263,
+            "calls": 2,
+            "tokens": 743
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.231,
+            "calls": 6,
+            "tokens": 686
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.268,
+            "calls": 6,
+            "tokens": 688
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 1.27,
+            "calls": 5,
+            "tokens": 665
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 1.527,
+            "calls": 3,
+            "tokens": 1244
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.845,
+            "calls": 4,
+            "tokens": 343
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": false,
+            "error": "no element labelled ['Search PyPI', 'q']",
+            "seconds": 0.893,
+            "calls": 2,
+            "tokens": 2084
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": "no element labelled ['Find crate', 'query']",
+            "seconds": 1.16,
+            "calls": 2,
+            "tokens": 1192
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Submit', 'Search']",
+            "seconds": 2.392,
+            "calls": 3,
+            "tokens": 1401
+          }
+        ]
+      ],
+      "warm": [
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.178,
+            "calls": 2,
+            "tokens": 1360
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.267,
+            "calls": 2,
+            "tokens": 1266
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.289,
+            "calls": 2,
+            "tokens": 1325
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": true,
+            "error": null,
+            "seconds": 0.3,
+            "calls": 2,
+            "tokens": 974
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.782,
+            "calls": 2,
+            "tokens": 953
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 0.244,
+            "calls": 2,
+            "tokens": 1052
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.274,
+            "calls": 2,
+            "tokens": 1022
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.362,
+            "calls": 2,
+            "tokens": 970
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 0.727,
+            "calls": 2,
+            "tokens": 1063
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 0.831,
+            "calls": 3,
+            "tokens": 2132
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 2.6,
+            "calls": 2,
+            "tokens": 1174
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 0.843,
+            "calls": 2,
+            "tokens": 1249
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 0.571,
+            "calls": 2,
+            "tokens": 2704
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 1.823,
+            "calls": 2,
+            "tokens": 397
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.751,
+            "calls": 2,
+            "tokens": 198
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 1.086,
+            "calls": 2,
+            "tokens": 933
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.256,
+            "calls": 2,
+            "tokens": 354
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 1.594,
+            "calls": 2,
+            "tokens": 1905
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.498,
+            "calls": 2,
+            "tokens": 773
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.098,
+            "calls": 2,
+            "tokens": 759
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.597,
+            "calls": 2,
+            "tokens": 1166
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.142,
+            "calls": 2,
+            "tokens": 767
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.123,
+            "calls": 6,
+            "tokens": 707
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 0.556,
+            "calls": 6,
+            "tokens": 720
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 0.559,
+            "calls": 5,
+            "tokens": 686
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 1.102,
+            "calls": 3,
+            "tokens": 1266
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.839,
+            "calls": 4,
+            "tokens": 363
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": false,
+            "error": "no element labelled ['Search PyPI', 'q']",
+            "seconds": 0.39,
+            "calls": 2,
+            "tokens": 2104
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": "no element labelled ['Find crate', 'query']",
+            "seconds": 0.743,
+            "calls": 2,
+            "tokens": 1236
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Submit', 'Search']",
+            "seconds": 2.784,
+            "calls": 3,
+            "tokens": 1408
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.166,
+            "calls": 2,
+            "tokens": 1360
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.337,
+            "calls": 2,
+            "tokens": 1266
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.382,
+            "calls": 2,
+            "tokens": 1325
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": true,
+            "error": null,
+            "seconds": 0.368,
+            "calls": 2,
+            "tokens": 974
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.961,
+            "calls": 2,
+            "tokens": 953
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 0.263,
+            "calls": 2,
+            "tokens": 1052
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.744,
+            "calls": 2,
+            "tokens": 1022
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.56,
+            "calls": 2,
+            "tokens": 970
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 0.682,
+            "calls": 2,
+            "tokens": 1063
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 0.922,
+            "calls": 3,
+            "tokens": 2132
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 4.128,
+            "calls": 2,
+            "tokens": 1174
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 0.909,
+            "calls": 2,
+            "tokens": 1249
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 0.699,
+            "calls": 2,
+            "tokens": 2704
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 2.311,
+            "calls": 2,
+            "tokens": 382
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.389,
+            "calls": 2,
+            "tokens": 198
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 1.06,
+            "calls": 2,
+            "tokens": 933
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.387,
+            "calls": 2,
+            "tokens": 354
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 2.067,
+            "calls": 2,
+            "tokens": 1905
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 1.288,
+            "calls": 2,
+            "tokens": 773
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.161,
+            "calls": 2,
+            "tokens": 759
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.067,
+            "calls": 2,
+            "tokens": 1165
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.348,
+            "calls": 2,
+            "tokens": 767
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.616,
+            "calls": 6,
+            "tokens": 707
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 0.627,
+            "calls": 6,
+            "tokens": 720
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 0.711,
+            "calls": 5,
+            "tokens": 686
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 1.464,
+            "calls": 3,
+            "tokens": 1266
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 1.264,
+            "calls": 4,
+            "tokens": 363
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": false,
+            "error": "no element labelled ['Search PyPI', 'q']",
+            "seconds": 1.442,
+            "calls": 2,
+            "tokens": 2104
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": "no element labelled ['Find crate', 'query']",
+            "seconds": 0.817,
+            "calls": 2,
+            "tokens": 1186
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Submit', 'Search']",
+            "seconds": 4.076,
+            "calls": 3,
+            "tokens": 1418
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.864,
+            "calls": 2,
+            "tokens": 1360
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.247,
+            "calls": 2,
+            "tokens": 1266
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.295,
+            "calls": 2,
+            "tokens": 1325
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": true,
+            "error": null,
+            "seconds": 0.222,
+            "calls": 2,
+            "tokens": 974
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.751,
+            "calls": 2,
+            "tokens": 953
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 0.211,
+            "calls": 2,
+            "tokens": 1052
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.912,
+            "calls": 2,
+            "tokens": 1022
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.33,
+            "calls": 2,
+            "tokens": 970
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 0.781,
+            "calls": 2,
+            "tokens": 1063
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 0.902,
+            "calls": 3,
+            "tokens": 2132
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 2.907,
+            "calls": 2,
+            "tokens": 1174
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 0.895,
+            "calls": 2,
+            "tokens": 1249
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 0.738,
+            "calls": 2,
+            "tokens": 2704
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 3.266,
+            "calls": 2,
+            "tokens": 382
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 2.249,
+            "calls": 2,
+            "tokens": 198
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 1.394,
+            "calls": 2,
+            "tokens": 933
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.538,
+            "calls": 2,
+            "tokens": 354
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 1.175,
+            "calls": 2,
+            "tokens": 1905
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.568,
+            "calls": 2,
+            "tokens": 773
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.099,
+            "calls": 2,
+            "tokens": 759
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.7,
+            "calls": 2,
+            "tokens": 1165
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.577,
+            "calls": 2,
+            "tokens": 767
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.433,
+            "calls": 6,
+            "tokens": 707
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 0.601,
+            "calls": 6,
+            "tokens": 720
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 0.578,
+            "calls": 5,
+            "tokens": 686
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 1.058,
+            "calls": 3,
+            "tokens": 1266
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 1.314,
+            "calls": 4,
+            "tokens": 363
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": false,
+            "error": "no element labelled ['Search PyPI', 'q']",
+            "seconds": 0.389,
+            "calls": 2,
+            "tokens": 2104
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": "no element labelled ['Find crate', 'query']",
+            "seconds": 0.542,
+            "calls": 2,
+            "tokens": 1278
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Submit', 'Search']",
+            "seconds": 2.909,
+            "calls": 3,
+            "tokens": 1424
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.993,
+            "calls": 2,
+            "tokens": 1360
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.286,
+            "calls": 2,
+            "tokens": 1266
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.378,
+            "calls": 2,
+            "tokens": 1325
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": true,
+            "error": null,
+            "seconds": 0.252,
+            "calls": 2,
+            "tokens": 974
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 2.041,
+            "calls": 2,
+            "tokens": 953
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 0.196,
+            "calls": 2,
+            "tokens": 1052
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.697,
+            "calls": 2,
+            "tokens": 1022
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.354,
+            "calls": 2,
+            "tokens": 970
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 0.747,
+            "calls": 2,
+            "tokens": 1063
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 0.854,
+            "calls": 3,
+            "tokens": 2132
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 3.953,
+            "calls": 2,
+            "tokens": 1175
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 0.899,
+            "calls": 2,
+            "tokens": 1249
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 0.593,
+            "calls": 2,
+            "tokens": 2704
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 2.3,
+            "calls": 2,
+            "tokens": 382
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.819,
+            "calls": 2,
+            "tokens": 198
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 1.13,
+            "calls": 2,
+            "tokens": 933
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.281,
+            "calls": 2,
+            "tokens": 354
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 1.779,
+            "calls": 2,
+            "tokens": 1905
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.812,
+            "calls": 2,
+            "tokens": 773
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.097,
+            "calls": 2,
+            "tokens": 759
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.745,
+            "calls": 2,
+            "tokens": 1165
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.512,
+            "calls": 2,
+            "tokens": 767
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.161,
+            "calls": 6,
+            "tokens": 707
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 0.577,
+            "calls": 6,
+            "tokens": 720
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 0.575,
+            "calls": 5,
+            "tokens": 686
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 1.075,
+            "calls": 3,
+            "tokens": 1266
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.829,
+            "calls": 4,
+            "tokens": 363
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": false,
+            "error": "no element labelled ['Search PyPI', 'q']",
+            "seconds": 0.574,
+            "calls": 2,
+            "tokens": 2104
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": "no element labelled ['Find crate', 'query']",
+            "seconds": 0.691,
+            "calls": 2,
+            "tokens": 1244
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Submit', 'Search']",
+            "seconds": 3.463,
+            "calls": 3,
+            "tokens": 1424
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.936,
+            "calls": 2,
+            "tokens": 1360
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 0.267,
+            "calls": 2,
+            "tokens": 1266
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.297,
+            "calls": 2,
+            "tokens": 1325
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": true,
+            "error": null,
+            "seconds": 0.205,
+            "calls": 2,
+            "tokens": 974
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.989,
+            "calls": 2,
+            "tokens": 953
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 0.213,
+            "calls": 2,
+            "tokens": 1052
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.337,
+            "calls": 2,
+            "tokens": 1022
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.307,
+            "calls": 2,
+            "tokens": 970
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 0.712,
+            "calls": 2,
+            "tokens": 1063
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 0.786,
+            "calls": 3,
+            "tokens": 2132
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 3.961,
+            "calls": 2,
+            "tokens": 1174
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 0.938,
+            "calls": 2,
+            "tokens": 1249
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 0.529,
+            "calls": 2,
+            "tokens": 2704
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 5.099,
+            "calls": 2,
+            "tokens": 382
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 2.065,
+            "calls": 2,
+            "tokens": 198
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 1.277,
+            "calls": 2,
+            "tokens": 933
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.251,
+            "calls": 2,
+            "tokens": 354
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 1.629,
+            "calls": 2,
+            "tokens": 1905
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.532,
+            "calls": 2,
+            "tokens": 773
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.09,
+            "calls": 2,
+            "tokens": 759
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.527,
+            "calls": 2,
+            "tokens": 1165
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.674,
+            "calls": 2,
+            "tokens": 767
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.167,
+            "calls": 6,
+            "tokens": 707
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 0.573,
+            "calls": 6,
+            "tokens": 720
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 0.579,
+            "calls": 5,
+            "tokens": 686
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 1.097,
+            "calls": 3,
+            "tokens": 1266
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.919,
+            "calls": 4,
+            "tokens": 363
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": false,
+            "error": "no element labelled ['Search PyPI', 'q']",
+            "seconds": 0.409,
+            "calls": 2,
+            "tokens": 2104
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": "no element labelled ['Find crate', 'query']",
+            "seconds": 0.576,
+            "calls": 2,
+            "tokens": 1212
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Submit', 'Search']",
+            "seconds": 3.631,
+            "calls": 3,
+            "tokens": 1426
+          }
+        ]
+      ]
+    },
+    "obscura": {
+      "cold": [
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": false,
+            "error": null,
+            "seconds": 1.745,
+            "calls": 3,
+            "tokens": 1576
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 2.004,
+            "calls": 2,
+            "tokens": 1654
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 1.501,
+            "calls": 3,
+            "tokens": 1779
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": false,
+            "error": null,
+            "seconds": 3.488,
+            "calls": 3,
+            "tokens": 1386
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.679,
+            "calls": 2,
+            "tokens": 1259
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 2.387,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.795,
+            "calls": 3,
+            "tokens": 1531
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.497,
+            "calls": 2,
+            "tokens": 1151
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 1.394,
+            "calls": 2,
+            "tokens": 1396
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 3.283,
+            "calls": 3,
+            "tokens": 1989
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": false,
+            "error": null,
+            "seconds": 1.131,
+            "calls": 3,
+            "tokens": 49
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 2.074,
+            "calls": 3,
+            "tokens": 1585
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 3.128,
+            "calls": 5,
+            "tokens": 18223
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 2.497,
+            "calls": 4,
+            "tokens": 3231
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.863,
+            "calls": 4,
+            "tokens": 1112
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 5.513,
+            "calls": 4,
+            "tokens": 3054
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.499,
+            "calls": 4,
+            "tokens": 2761
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 3.763,
+            "calls": 5,
+            "tokens": 21221
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 1.644,
+            "calls": 4,
+            "tokens": 2387
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 1.115,
+            "calls": 3,
+            "tokens": 7859
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.337,
+            "calls": 4,
+            "tokens": 2965
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.367,
+            "calls": 4,
+            "tokens": 2629
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.272,
+            "calls": 7,
+            "tokens": 845
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.275,
+            "calls": 9,
+            "tokens": 1611
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 1.267,
+            "calls": 6,
+            "tokens": 823
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 3.656,
+            "calls": 5,
+            "tokens": 3129
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.726,
+            "calls": 6,
+            "tokens": 1050
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": true,
+            "error": null,
+            "seconds": 3.974,
+            "calls": 5,
+            "tokens": 1320
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": null,
+            "seconds": 3.072,
+            "calls": 6,
+            "tokens": 2042
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]",
+            "seconds": 2.516,
+            "calls": 3,
+            "tokens": 53
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": false,
+            "error": null,
+            "seconds": 4.06,
+            "calls": 3,
+            "tokens": 1576
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 3.243,
+            "calls": 2,
+            "tokens": 1654
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 3.098,
+            "calls": 3,
+            "tokens": 1779
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": false,
+            "error": null,
+            "seconds": 1.023,
+            "calls": 3,
+            "tokens": 1386
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.69,
+            "calls": 2,
+            "tokens": 1259
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 2.634,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 1.358,
+            "calls": 3,
+            "tokens": 1531
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 1.241,
+            "calls": 2,
+            "tokens": 1151
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 2.56,
+            "calls": 2,
+            "tokens": 1396
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 2.784,
+            "calls": 3,
+            "tokens": 1993
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": false,
+            "error": null,
+            "seconds": 0.636,
+            "calls": 3,
+            "tokens": 49
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 2.912,
+            "calls": 3,
+            "tokens": 1585
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 3.093,
+            "calls": 5,
+            "tokens": 18223
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 2.547,
+            "calls": 4,
+            "tokens": 3254
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 2.345,
+            "calls": 4,
+            "tokens": 1112
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 3.75,
+            "calls": 4,
+            "tokens": 3054
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.829,
+            "calls": 4,
+            "tokens": 2761
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 5.786,
+            "calls": 5,
+            "tokens": 21221
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 1.407,
+            "calls": 4,
+            "tokens": 2387
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 1.049,
+            "calls": 3,
+            "tokens": 7859
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.0,
+            "calls": 4,
+            "tokens": 2965
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.668,
+            "calls": 4,
+            "tokens": 2629
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.247,
+            "calls": 7,
+            "tokens": 845
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.238,
+            "calls": 9,
+            "tokens": 1611
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 1.22,
+            "calls": 6,
+            "tokens": 823
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 4.111,
+            "calls": 5,
+            "tokens": 3129
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.774,
+            "calls": 6,
+            "tokens": 1043
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.898,
+            "calls": 5,
+            "tokens": 1320
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": null,
+            "seconds": 2.75,
+            "calls": 6,
+            "tokens": 2095
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]",
+            "seconds": 1.782,
+            "calls": 3,
+            "tokens": 53
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": false,
+            "error": null,
+            "seconds": 2.461,
+            "calls": 3,
+            "tokens": 1576
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 2.069,
+            "calls": 2,
+            "tokens": 1654
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 1.633,
+            "calls": 3,
+            "tokens": 1779
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": false,
+            "error": null,
+            "seconds": 0.821,
+            "calls": 3,
+            "tokens": 1386
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.661,
+            "calls": 2,
+            "tokens": 1259
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 2.577,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 1.332,
+            "calls": 3,
+            "tokens": 1531
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.498,
+            "calls": 2,
+            "tokens": 1151
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 1.619,
+            "calls": 2,
+            "tokens": 1396
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 2.569,
+            "calls": 3,
+            "tokens": 1993
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": false,
+            "error": null,
+            "seconds": 0.579,
+            "calls": 3,
+            "tokens": 49
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 3.245,
+            "calls": 3,
+            "tokens": 1585
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 3.061,
+            "calls": 5,
+            "tokens": 18223
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 2.862,
+            "calls": 4,
+            "tokens": 3251
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.423,
+            "calls": 4,
+            "tokens": 1112
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 3.147,
+            "calls": 4,
+            "tokens": 3054
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.49,
+            "calls": 4,
+            "tokens": 2761
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 3.724,
+            "calls": 5,
+            "tokens": 21221
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.96,
+            "calls": 4,
+            "tokens": 2387
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.462,
+            "calls": 3,
+            "tokens": 7859
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.107,
+            "calls": 4,
+            "tokens": 2965
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.467,
+            "calls": 4,
+            "tokens": 2629
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.268,
+            "calls": 7,
+            "tokens": 845
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.239,
+            "calls": 9,
+            "tokens": 1611
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 1.272,
+            "calls": 6,
+            "tokens": 823
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 3.735,
+            "calls": 5,
+            "tokens": 3129
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.742,
+            "calls": 6,
+            "tokens": 1075
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.982,
+            "calls": 5,
+            "tokens": 1320
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": null,
+            "seconds": 3.353,
+            "calls": 6,
+            "tokens": 2075
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]",
+            "seconds": 1.249,
+            "calls": 3,
+            "tokens": 53
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": false,
+            "error": null,
+            "seconds": 2.132,
+            "calls": 3,
+            "tokens": 1576
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.429,
+            "calls": 2,
+            "tokens": 1654
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 1.473,
+            "calls": 3,
+            "tokens": 1779
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": false,
+            "error": null,
+            "seconds": 0.669,
+            "calls": 3,
+            "tokens": 1386
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.636,
+            "calls": 2,
+            "tokens": 1259
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 2.506,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.968,
+            "calls": 3,
+            "tokens": 1531
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.502,
+            "calls": 2,
+            "tokens": 1151
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 1.465,
+            "calls": 2,
+            "tokens": 1396
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 2.401,
+            "calls": 3,
+            "tokens": 1993
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": false,
+            "error": null,
+            "seconds": 0.513,
+            "calls": 3,
+            "tokens": 49
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 3.114,
+            "calls": 3,
+            "tokens": 1585
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 3.137,
+            "calls": 5,
+            "tokens": 18223
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 5.484,
+            "calls": 4,
+            "tokens": 3245
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 2.365,
+            "calls": 4,
+            "tokens": 1112
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 3.32,
+            "calls": 4,
+            "tokens": 3054
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.859,
+            "calls": 4,
+            "tokens": 2761
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 3.736,
+            "calls": 5,
+            "tokens": 21221
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 1.02,
+            "calls": 4,
+            "tokens": 2387
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.451,
+            "calls": 3,
+            "tokens": 7859
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.385,
+            "calls": 4,
+            "tokens": 2965
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.393,
+            "calls": 4,
+            "tokens": 2629
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.184,
+            "calls": 7,
+            "tokens": 845
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.213,
+            "calls": 9,
+            "tokens": 1611
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 1.228,
+            "calls": 6,
+            "tokens": 823
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 4.501,
+            "calls": 5,
+            "tokens": 3129
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.753,
+            "calls": 6,
+            "tokens": 1058
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": true,
+            "error": null,
+            "seconds": 3.044,
+            "calls": 5,
+            "tokens": 1320
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": null,
+            "seconds": 2.969,
+            "calls": 6,
+            "tokens": 2057
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]",
+            "seconds": 1.243,
+            "calls": 3,
+            "tokens": 53
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": false,
+            "error": null,
+            "seconds": 1.995,
+            "calls": 3,
+            "tokens": 1576
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.535,
+            "calls": 2,
+            "tokens": 1654
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 1.745,
+            "calls": 3,
+            "tokens": 1779
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": false,
+            "error": null,
+            "seconds": 0.768,
+            "calls": 3,
+            "tokens": 1386
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.663,
+            "calls": 2,
+            "tokens": 1259
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 2.083,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.831,
+            "calls": 3,
+            "tokens": 1531
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.841,
+            "calls": 2,
+            "tokens": 1151
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 1.519,
+            "calls": 2,
+            "tokens": 1396
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 2.811,
+            "calls": 3,
+            "tokens": 1993
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": false,
+            "error": null,
+            "seconds": 1.189,
+            "calls": 3,
+            "tokens": 49
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 2.898,
+            "calls": 3,
+            "tokens": 1585
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 2.885,
+            "calls": 5,
+            "tokens": 18223
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 2.788,
+            "calls": 4,
+            "tokens": 3238
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 3.182,
+            "calls": 4,
+            "tokens": 1112
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 3.044,
+            "calls": 4,
+            "tokens": 3054
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.655,
+            "calls": 4,
+            "tokens": 2761
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 4.083,
+            "calls": 5,
+            "tokens": 21221
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.885,
+            "calls": 4,
+            "tokens": 2387
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.606,
+            "calls": 3,
+            "tokens": 7859
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.17,
+            "calls": 4,
+            "tokens": 2965
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.381,
+            "calls": 4,
+            "tokens": 2629
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.169,
+            "calls": 7,
+            "tokens": 845
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.189,
+            "calls": 9,
+            "tokens": 1611
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 1.163,
+            "calls": 6,
+            "tokens": 823
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 3.771,
+            "calls": 5,
+            "tokens": 3106
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.8,
+            "calls": 6,
+            "tokens": 1036
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": true,
+            "error": null,
+            "seconds": 3.051,
+            "calls": 5,
+            "tokens": 1320
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": null,
+            "seconds": 2.687,
+            "calls": 6,
+            "tokens": 2057
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]",
+            "seconds": 1.147,
+            "calls": 3,
+            "tokens": 53
+          }
+        ]
+      ],
+      "warm": [
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": false,
+            "error": null,
+            "seconds": 3.216,
+            "calls": 3,
+            "tokens": 1576
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 3.247,
+            "calls": 3,
+            "tokens": 1849
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 1.83,
+            "calls": 3,
+            "tokens": 1779
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": false,
+            "error": null,
+            "seconds": 1.237,
+            "calls": 3,
+            "tokens": 1386
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 2.269,
+            "calls": 2,
+            "tokens": 1259
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 2.018,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.987,
+            "calls": 3,
+            "tokens": 1531
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.504,
+            "calls": 2,
+            "tokens": 1151
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 1.571,
+            "calls": 2,
+            "tokens": 1396
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 2.434,
+            "calls": 3,
+            "tokens": 1963
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": false,
+            "error": null,
+            "seconds": 1.206,
+            "calls": 3,
+            "tokens": 49
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 1.585,
+            "calls": 3,
+            "tokens": 1554
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 1.941,
+            "calls": 5,
+            "tokens": 18150
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 4.469,
+            "calls": 4,
+            "tokens": 3162
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.949,
+            "calls": 4,
+            "tokens": 1112
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 3.91,
+            "calls": 4,
+            "tokens": 2993
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.925,
+            "calls": 4,
+            "tokens": 2725
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 2.169,
+            "calls": 5,
+            "tokens": 21174
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.516,
+            "calls": 4,
+            "tokens": 2372
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.674,
+            "calls": 3,
+            "tokens": 7848
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.407,
+            "calls": 4,
+            "tokens": 2885
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.875,
+            "calls": 4,
+            "tokens": 2607
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.234,
+            "calls": 7,
+            "tokens": 845
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 0.617,
+            "calls": 9,
+            "tokens": 1611
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 0.622,
+            "calls": 6,
+            "tokens": 823
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.385,
+            "calls": 5,
+            "tokens": 3055
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.878,
+            "calls": 6,
+            "tokens": 1050
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.994,
+            "calls": 5,
+            "tokens": 1308
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": null,
+            "seconds": 2.672,
+            "calls": 6,
+            "tokens": 2033
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]",
+            "seconds": 0.317,
+            "calls": 3,
+            "tokens": 53
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": false,
+            "error": null,
+            "seconds": 2.109,
+            "calls": 3,
+            "tokens": 1576
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.323,
+            "calls": 2,
+            "tokens": 1654
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.853,
+            "calls": 3,
+            "tokens": 1779
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": false,
+            "error": null,
+            "seconds": 0.431,
+            "calls": 3,
+            "tokens": 1386
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.614,
+            "calls": 2,
+            "tokens": 1259
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 2.056,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 1.126,
+            "calls": 3,
+            "tokens": 1531
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.617,
+            "calls": 2,
+            "tokens": 1151
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 1.951,
+            "calls": 2,
+            "tokens": 1396
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 5.343,
+            "calls": 3,
+            "tokens": 1952
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": false,
+            "error": null,
+            "seconds": 1.1,
+            "calls": 3,
+            "tokens": 49
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 2.916,
+            "calls": 3,
+            "tokens": 1554
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 2.142,
+            "calls": 5,
+            "tokens": 18150
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 2.456,
+            "calls": 4,
+            "tokens": 3176
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 4.896,
+            "calls": 4,
+            "tokens": 1112
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 3.347,
+            "calls": 4,
+            "tokens": 2993
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.888,
+            "calls": 4,
+            "tokens": 2725
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 1.954,
+            "calls": 5,
+            "tokens": 21174
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.666,
+            "calls": 4,
+            "tokens": 2372
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.256,
+            "calls": 3,
+            "tokens": 7848
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.292,
+            "calls": 4,
+            "tokens": 2885
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.932,
+            "calls": 4,
+            "tokens": 2607
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.498,
+            "calls": 7,
+            "tokens": 845
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 0.63,
+            "calls": 9,
+            "tokens": 1611
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 0.636,
+            "calls": 6,
+            "tokens": 823
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 3.665,
+            "calls": 5,
+            "tokens": 2946
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.756,
+            "calls": 6,
+            "tokens": 1062
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.482,
+            "calls": 5,
+            "tokens": 1308
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": null,
+            "seconds": 2.651,
+            "calls": 6,
+            "tokens": 2079
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]",
+            "seconds": 0.99,
+            "calls": 3,
+            "tokens": 53
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": false,
+            "error": null,
+            "seconds": 2.091,
+            "calls": 3,
+            "tokens": 1576
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.069,
+            "calls": 2,
+            "tokens": 1654
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 1.032,
+            "calls": 3,
+            "tokens": 1779
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": false,
+            "error": null,
+            "seconds": 0.53,
+            "calls": 3,
+            "tokens": 1386
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 2.459,
+            "calls": 2,
+            "tokens": 1259
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 2.761,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 1.289,
+            "calls": 3,
+            "tokens": 1531
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.609,
+            "calls": 2,
+            "tokens": 1151
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 1.842,
+            "calls": 2,
+            "tokens": 1396
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 2.683,
+            "calls": 3,
+            "tokens": 1963
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": false,
+            "error": null,
+            "seconds": 1.125,
+            "calls": 3,
+            "tokens": 49
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 2.537,
+            "calls": 3,
+            "tokens": 1554
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 2.55,
+            "calls": 5,
+            "tokens": 18150
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 3.339,
+            "calls": 4,
+            "tokens": 3166
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.795,
+            "calls": 4,
+            "tokens": 1112
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 2.942,
+            "calls": 4,
+            "tokens": 2993
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.845,
+            "calls": 4,
+            "tokens": 2725
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 2.129,
+            "calls": 5,
+            "tokens": 21174
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.576,
+            "calls": 4,
+            "tokens": 2372
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.287,
+            "calls": 3,
+            "tokens": 7848
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.328,
+            "calls": 4,
+            "tokens": 2885
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 0.904,
+            "calls": 4,
+            "tokens": 2607
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 2.046,
+            "calls": 7,
+            "tokens": 845
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 0.603,
+            "calls": 9,
+            "tokens": 1611
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 0.615,
+            "calls": 6,
+            "tokens": 823
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.492,
+            "calls": 5,
+            "tokens": 3055
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.712,
+            "calls": 6,
+            "tokens": 1044
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.605,
+            "calls": 5,
+            "tokens": 1308
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": null,
+            "seconds": 2.332,
+            "calls": 6,
+            "tokens": 2062
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]",
+            "seconds": 0.921,
+            "calls": 3,
+            "tokens": 53
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": false,
+            "error": null,
+            "seconds": 1.828,
+            "calls": 3,
+            "tokens": 1576
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.161,
+            "calls": 2,
+            "tokens": 1654
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 0.809,
+            "calls": 3,
+            "tokens": 1779
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": false,
+            "error": null,
+            "seconds": 0.546,
+            "calls": 3,
+            "tokens": 1386
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.639,
+            "calls": 2,
+            "tokens": 1259
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 2.516,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 1.109,
+            "calls": 3,
+            "tokens": 1531
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.671,
+            "calls": 2,
+            "tokens": 1151
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 2.397,
+            "calls": 2,
+            "tokens": 1396
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 2.679,
+            "calls": 3,
+            "tokens": 1963
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": false,
+            "error": null,
+            "seconds": 2.326,
+            "calls": 3,
+            "tokens": 49
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 3.303,
+            "calls": 3,
+            "tokens": 1554
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 2.231,
+            "calls": 5,
+            "tokens": 18150
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 3.07,
+            "calls": 4,
+            "tokens": 3153
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.812,
+            "calls": 4,
+            "tokens": 1112
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 2.818,
+            "calls": 4,
+            "tokens": 2993
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 1.92,
+            "calls": 4,
+            "tokens": 2725
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 2.071,
+            "calls": 5,
+            "tokens": 21172
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.596,
+            "calls": 4,
+            "tokens": 2372
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.309,
+            "calls": 3,
+            "tokens": 7848
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.664,
+            "calls": 4,
+            "tokens": 2885
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 1.529,
+            "calls": 4,
+            "tokens": 2607
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.54,
+            "calls": 7,
+            "tokens": 845
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 1.005,
+            "calls": 9,
+            "tokens": 1611
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 0.735,
+            "calls": 6,
+            "tokens": 823
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 3.364,
+            "calls": 5,
+            "tokens": 3055
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 1.051,
+            "calls": 6,
+            "tokens": 1054
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.798,
+            "calls": 5,
+            "tokens": 1308
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": null,
+            "seconds": 2.609,
+            "calls": 6,
+            "tokens": 2048
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]",
+            "seconds": 1.001,
+            "calls": 3,
+            "tokens": 53
+          }
+        ],
+        [
+          {
+            "id": "answer-rust-designer",
+            "ok": false,
+            "error": null,
+            "seconds": 1.719,
+            "calls": 3,
+            "tokens": 1576
+          },
+          {
+            "id": "answer-v8-developer",
+            "ok": true,
+            "error": null,
+            "seconds": 1.65,
+            "calls": 3,
+            "tokens": 1849
+          },
+          {
+            "id": "answer-http2-year",
+            "ok": true,
+            "error": null,
+            "seconds": 1.389,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-ownership-rule",
+            "ok": false,
+            "error": null,
+            "seconds": 0.411,
+            "calls": 3,
+            "tokens": 1386
+          },
+          {
+            "id": "answer-sqlite-server",
+            "ok": true,
+            "error": null,
+            "seconds": 1.631,
+            "calls": 2,
+            "tokens": 1259
+          },
+          {
+            "id": "answer-apache-date",
+            "ok": true,
+            "error": null,
+            "seconds": 2.321,
+            "calls": 3,
+            "tokens": 1767
+          },
+          {
+            "id": "answer-node-runtime",
+            "ok": true,
+            "error": null,
+            "seconds": 0.815,
+            "calls": 3,
+            "tokens": 1531
+          },
+          {
+            "id": "answer-rust-home-purpose",
+            "ok": true,
+            "error": null,
+            "seconds": 0.867,
+            "calls": 2,
+            "tokens": 1151
+          },
+          {
+            "id": "answer-linux-description",
+            "ok": true,
+            "error": null,
+            "seconds": 1.573,
+            "calls": 2,
+            "tokens": 1396
+          },
+          {
+            "id": "answer-requests-tagline",
+            "ok": true,
+            "error": null,
+            "seconds": 2.356,
+            "calls": 3,
+            "tokens": 1963
+          },
+          {
+            "id": "answer-serde-purpose",
+            "ok": false,
+            "error": null,
+            "seconds": 1.095,
+            "calls": 3,
+            "tokens": 49
+          },
+          {
+            "id": "answer-queryselector-null",
+            "ok": true,
+            "error": null,
+            "seconds": 2.937,
+            "calls": 3,
+            "tokens": 1554
+          },
+          {
+            "id": "follow-wikipedia-data-scraping",
+            "ok": true,
+            "error": null,
+            "seconds": 2.077,
+            "calls": 5,
+            "tokens": 18150
+          },
+          {
+            "id": "follow-hn-new",
+            "ok": true,
+            "error": null,
+            "seconds": 5.175,
+            "calls": 4,
+            "tokens": 3152
+          },
+          {
+            "id": "follow-example-learn-more",
+            "ok": true,
+            "error": null,
+            "seconds": 1.822,
+            "calls": 4,
+            "tokens": 1112
+          },
+          {
+            "id": "follow-python-runners",
+            "ok": true,
+            "error": null,
+            "seconds": 2.831,
+            "calls": 4,
+            "tokens": 2993
+          },
+          {
+            "id": "follow-sqlite-download",
+            "ok": true,
+            "error": null,
+            "seconds": 2.015,
+            "calls": 4,
+            "tokens": 2725
+          },
+          {
+            "id": "follow-pypi-help",
+            "ok": true,
+            "error": null,
+            "seconds": 1.965,
+            "calls": 5,
+            "tokens": 21103
+          },
+          {
+            "id": "follow-rust-install",
+            "ok": true,
+            "error": null,
+            "seconds": 0.794,
+            "calls": 4,
+            "tokens": 2372
+          },
+          {
+            "id": "follow-rust-book-borrowing",
+            "ok": false,
+            "error": "no element labelled ['4.2. References and Borrowing', 'References and Borrowing']",
+            "seconds": 0.311,
+            "calls": 3,
+            "tokens": 7848
+          },
+          {
+            "id": "follow-node-download",
+            "ok": true,
+            "error": null,
+            "seconds": 0.364,
+            "calls": 4,
+            "tokens": 2885
+          },
+          {
+            "id": "follow-iana-domains",
+            "ok": true,
+            "error": null,
+            "seconds": 1.02,
+            "calls": 4,
+            "tokens": 2607
+          },
+          {
+            "id": "form-httpbin-contact",
+            "ok": true,
+            "error": null,
+            "seconds": 1.161,
+            "calls": 7,
+            "tokens": 845
+          },
+          {
+            "id": "form-httpbin-choices",
+            "ok": true,
+            "error": null,
+            "seconds": 0.624,
+            "calls": 9,
+            "tokens": 1611
+          },
+          {
+            "id": "form-httpbin-delivery",
+            "ok": true,
+            "error": null,
+            "seconds": 0.611,
+            "calls": 6,
+            "tokens": 823
+          },
+          {
+            "id": "form-wikipedia-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.475,
+            "calls": 5,
+            "tokens": 3055
+          },
+          {
+            "id": "form-duckduckgo-lite",
+            "ok": false,
+            "error": null,
+            "seconds": 0.874,
+            "calls": 6,
+            "tokens": 1060
+          },
+          {
+            "id": "form-pypi-search",
+            "ok": true,
+            "error": null,
+            "seconds": 2.707,
+            "calls": 5,
+            "tokens": 1308
+          },
+          {
+            "id": "form-docs-rs-search",
+            "ok": false,
+            "error": null,
+            "seconds": 3.345,
+            "calls": 6,
+            "tokens": 2045
+          },
+          {
+            "id": "form-crates-io-search",
+            "ok": false,
+            "error": "no element labelled ['Search', 'q', \"Type 'S' or '/' to search\"]",
+            "seconds": 0.969,
+            "calls": 3,
+            "tokens": 53
+          }
+        ]
+      ]
+    }
+  },
+  "finished_at": "2026-12-16T13:46:17+05:00",
+  "load_after": [
+    3.33,
+    3.45,
+    3.66
+  ]
+}
