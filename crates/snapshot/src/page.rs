@@ -69,6 +69,9 @@ pub(crate) struct Block {
     /// The element the block's first text sits in.
     pub(crate) anchor: NodeId,
     pub(crate) is_heading: bool,
+    /// For text in a definition (`dd`): the index in [`Page::blocks`] of the
+    /// term (`dt`) it defines.
+    pub(crate) term: Option<usize>,
     pub(crate) text: String,
 }
 
@@ -168,6 +171,15 @@ fn heading_level(tag: &str) -> Option<u8> {
     }
 }
 
+/// An open `dl`.
+struct DefinitionList {
+    list: NodeId,
+    term: Option<usize>,
+    /// The open `dt` or `dd` of this list.
+    open_term: Option<NodeId>,
+    open_definition: Option<NodeId>,
+}
+
 struct Analyser<'a> {
     document: &'a Document,
     visibility: &'a dyn Visibility,
@@ -191,6 +203,9 @@ struct Analyser<'a> {
     lists: Vec<(NodeId, Option<i64>)>,
     item_marker: Option<String>,
     quotes: Vec<NodeId>,
+    /// Open definition lists: the element, the block of its latest term, and
+    /// the definition being read, if one is.
+    definitions: Vec<DefinitionList>,
     preformatted: Option<NodeId>,
     /// A link or button boundary was crossed since the last text.
     at_boundary: bool,
@@ -270,6 +285,7 @@ pub(crate) fn analyse(document: &Document, visibility: &dyn Visibility, url: Opt
         lists: Vec::new(),
         item_marker: None,
         quotes: Vec::new(),
+        definitions: Vec::new(),
         preformatted: None,
         at_boundary: false,
         open_hidden: None,
@@ -396,6 +412,22 @@ impl<'a> Analyser<'a> {
                 };
                 self.item_marker = Some(marker);
             }
+            "dl" => self.definitions.push(DefinitionList {
+                list: id,
+                term: None,
+                open_term: None,
+                open_definition: None,
+            }),
+            "dt" => {
+                if let Some(list) = self.definitions.last_mut() {
+                    list.open_term = Some(id);
+                }
+            }
+            "dd" => {
+                if let Some(list) = self.definitions.last_mut() {
+                    list.open_definition = Some(id);
+                }
+            }
             "blockquote" => self.quotes.push(id),
             "pre" if self.preformatted.is_none() => self.preformatted = Some(id),
             "td" | "th" if !self.block.is_empty() => {
@@ -490,6 +522,17 @@ impl<'a> Analyser<'a> {
         }
         if self.quotes.last() == Some(&id) {
             self.quotes.pop();
+        }
+        if let Some(list) = self.definitions.last_mut() {
+            if list.open_term == Some(id) {
+                list.open_term = None;
+            }
+            if list.open_definition == Some(id) {
+                list.open_definition = None;
+            }
+            if list.list == id {
+                self.definitions.pop();
+            }
         }
         if self.preformatted == Some(id) {
             self.preformatted = None;
@@ -636,11 +679,21 @@ impl<'a> Analyser<'a> {
             landmark.label = quoted(&label);
         }
         let order = self.take_order();
+        let this_block = self.page.blocks.len();
+        let mut term = None;
+        if let Some(list) = self.definitions.last_mut() {
+            if list.open_term.is_some() {
+                list.term = Some(this_block);
+            } else if list.open_definition.is_some() {
+                term = list.term;
+            }
+        }
         self.page.blocks.push(Block {
             landmark: landmark_index,
             order,
             anchor,
             is_heading: heading.is_some(),
+            term,
             text: line,
         });
         self.block.clear();

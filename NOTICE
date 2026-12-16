@@ -39,5 +39,17 @@ Licence:   dom, html, url, encoding, console, fetch, xhr: WHATWG, Creative
            hr-time, cssom, SVG: W3C Software and Document License
            (https://www.w3.org/copyright/software-license-2023/).
 
+--------------------------------------------------------------------------
+Test fixture: Wikipedia's article on Rust
+--------------------------------------------------------------------------
+
+File:      crates/snapshot/tests/fixtures/wikipedia-rust.html.gz (the page as
+           served, compressed, otherwise unmodified)
+Used by:   the tests of crates/snapshot only; not part of the product
+Source:    https://en.wikipedia.org/wiki/Rust_(programming_language),
+           retrieved 2026-12-16; its history lists its authors
+Licence:   Creative Commons Attribution-ShareAlike 4.0 International
+           (https://creativecommons.org/licenses/by-sa/4.0/)
+
 Rust crates this product links against are listed with their versions in
 Cargo.lock; each is distributed under its own licence.

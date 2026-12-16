@@ -454,7 +454,7 @@ Obscura's suite so that the numbers are comparable.
 ## 9. Action Map: what the model reads
 
 Status: levels 0 to 2, references, the token budget and the ordering rules are
-**built** (`crates/snapshot`). Diffs, find and extract are **design**.
+**built** (`crates/snapshot`), and so are find and extract. Diffs are **design**.
 
 A snapshot format decides the token bill. Obscura's `browser_snapshot` gives a
 list of element references followed by the page's text, cut at 4,000
@@ -560,8 +560,12 @@ rewrite earlier lines.
 **Find and extract (server side).** The cheapest tokens are the ones never
 sent:
 
-- `find("delivery time field")` returns the matching L1 lines, ranked, without
-  the rest of the page.
+- `find("delivery time field")` returns the matching lines (elements and text)
+  without the rest of the page: ranked by BM25, then cut off. A line is
+  returned if it holds at least half as much of the question as the best line
+  does (four fifths when some line holds all of it). The page's opening is
+  added only when even the best line holds less than half. The rule and why it
+  is so are in the module notes of `crates/snapshot/src/find.rs`.
 - `extract(schema)` takes a JSON Schema and returns JSON that validates against
   it, built from the DOM (tables, lists, labelled values), with the references
   each value came from.

@@ -1810,6 +1810,7 @@ dependencies = [
 name = "perceo-snapshot"
 version = "0.0.1"
 dependencies = [
+ "flate2",
  "perceo-css",
  "perceo-dom",
  "perceo-html",

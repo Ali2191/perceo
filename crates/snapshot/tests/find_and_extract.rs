@@ -104,7 +104,7 @@ fn elements_are_found_by_name_kind_and_place() {
 }
 
 #[test]
-fn the_budget_is_used_and_kept() {
+fn the_budget_is_kept_and_an_answer_is_not_padded() {
     let document = package_page();
     for budget in [60, 200, 1000] {
         let found = search(&document, "licence", &small(budget));
@@ -117,11 +117,16 @@ fn the_budget_is_used_and_kept() {
         assert!(found.text.contains(" Licence\n"), "{budget}: {}", found.text);
         assert!(found.text.contains(" MIT OR Apache-2.0\n"), "{budget}: {}", found.text);
     }
-    // With room to spare, the opening of the main region comes along although it does not match.
+    // A query that is answered does not bring the rest of the page along to fill the budget.
     let roomy = search(&document, "licence", &small(1000));
-    assert!(roomy.text.contains("A fast, safe water boiler for embedded targets."));
-    assert!(roomy.hits.iter().any(|hit| hit.score == 0.0) && roomy.matched < roomy.hits.len());
-    assert!(roomy.estimated_tokens > 800, "{}", roomy.estimated_tokens);
+    assert!(
+        !roomy.text.contains("Paragraph 1 describes"),
+        "unrelated text beside an answer: {}",
+        roomy.text
+    );
+    assert!(roomy.hits.iter().all(|hit| hit.score > 0.0), "{}", roomy.text);
+    assert_eq!(roomy.matched, roomy.hits.len());
+    assert!(roomy.estimated_tokens < 120, "{}", roomy.estimated_tokens);
     // A tight budget returns the match and little else.
     let tight = search(&document, "licence", &small(60));
     assert!(tight.hits.len() <= 5, "{}", tight.text);
@@ -308,4 +313,146 @@ fn schemas_outside_the_subset_are_refused_with_the_place() {
     }
     let bad_selector = fill(&document, &json!({ "properties": { "a": { "selector": "p[" } } })).unwrap_err();
     assert!(matches!(bad_selector, ExtractError::Selector { ref property, .. } if property == "a"));
+}
+
+const RUST_URL: &str = "https://en.wikipedia.org/wiki/Rust_(programming_language)";
+
+/// Wikipedia's article on Rust as served on 16 Dec 2026 (CC BY-SA 4.0, see NOTICE): the page
+/// on which an agent met the two faults these tests hold down.
+fn rust_article() -> Document {
+    let compressed = include_bytes!("fixtures/wikipedia-rust.html.gz");
+    let mut html = String::new();
+    std::io::Read::read_to_string(&mut flate2::read::GzDecoder::new(&compressed[..]), &mut html).unwrap();
+    perceo_html::parse_str(&html).unwrap().document
+}
+
+fn search_article(document: &Document, query: &str, region: Option<perceo_dom::NodeId>) -> Found {
+    let style = StaticStyle::compute(document, &HashMap::new(), Viewport::default());
+    let options = FindOptions {
+        region,
+        ..FindOptions::default()
+    };
+    find(document, &style, RUST_URL, query, &options)
+}
+
+#[test]
+fn a_question_gets_its_answer_without_lines_that_share_one_word_with_it() {
+    let found = search_article(&rust_article(), "who created Rust and in what year", None);
+    assert!(
+        found
+            .text
+            .contains("Software developer Graydon Hoare created Rust in 2006 while working at Mozilla"),
+        "{}",
+        found.text
+    );
+    for noise in [
+        "Memory leaks",
+        "Discord",
+        "Rust IDEs",
+        "5 years ago",
+        "link \"\"",
+        "link \"[21]\"",
+        "link \"CLU\"",
+    ] {
+        assert!(!found.text.contains(noise), "{noise:?} is noise here:\n{}", found.text);
+    }
+    assert!(
+        estimate_tokens(&found.text) <= 500,
+        "{} tokens:\n{}",
+        estimate_tokens(&found.text),
+        found.text
+    );
+}
+
+#[test]
+fn a_region_search_returns_the_regions_sentences_and_no_bare_links() {
+    let document = rust_article();
+    let section = document
+        .descendants(document.root())
+        .find(|id| document.attribute(*id, "aria-labelledby") == Some("2006\u{2013}2009:_Early_years"))
+        .unwrap();
+    for query in [
+        "2006-2009: Early years",
+        "who created Rust and in what year",
+        "early years",
+        "something the section never says",
+    ] {
+        let found = search_article(&document, query, Some(section));
+        assert!(
+            found
+                .text
+                .contains("In 2006, Rust began as a personal project by Mozilla employee Graydon Hoare."),
+            "{query}:\n{}",
+            found.text
+        );
+        assert!(!found.text.contains("link \"\""), "{query}:\n{}", found.text);
+        assert!(!found.text.contains("link \"["), "{query}:\n{}", found.text);
+    }
+}
+
+#[test]
+fn a_cut_paragraph_still_says_what_it_is_about() {
+    // The whole article, so the paragraph is cut to a window.
+    let found = search_article(&rust_article(), "2006-2009: Early years", None);
+    assert!(
+        found.text.contains("In 2006, Rust began as a personal project"),
+        "{}",
+        found.text
+    );
+}
+
+#[test]
+fn a_weak_match_still_brings_the_opening_of_the_page() {
+    let found = search(
+        &package_page(),
+        "quarterly revenue forecast for heron breeders",
+        &FindOptions::default(),
+    );
+    assert!(found.text.contains("A fast, safe water boiler"), "{}", found.text);
+    let strong = search(&package_page(), "heron mascot", &FindOptions::default());
+    assert!(strong.text.contains("heron named Brio"), "{}", strong.text);
+    assert!(!strong.text.contains("Paragraph 7"), "{}", strong.text);
+}
+
+#[test]
+fn a_line_that_is_one_link_is_printed_once() {
+    let html = "<!doctype html><title>t</title><main><h1>Tools</h1><ul><li><a href=/ides>Kettle editors</a></li>\
+                <li><a href=/lint>Kettle linters</a></li></ul><p>Nothing else here.</p></main>";
+    let document = perceo_html::parse_str(html).unwrap().document;
+    let found = search(&document, "kettle editors", &FindOptions::default());
+    assert_eq!(found.text.matches("Kettle editors").count(), 1, "{}", found.text);
+}
+
+#[test]
+fn a_definition_is_printed_under_its_term() {
+    let html = "<!doctype html><title>t</title><main><h1>Kettle functions</h1><dl>\
+                <dt>kettle.pour(cup)</dt><dd>Moves the boiled water into a cup without spilling.</dd>\
+                <dt>kettle.drain()</dt><dd>Empties the tank through the valve at its base.</dd></dl></main>";
+    let document = perceo_html::parse_str(html).unwrap().document;
+    let found = search(&document, "boiled water into cup without spilling", &small(200));
+    let term = found.text.find("kettle.pour(cup)").expect("the term of the definition");
+    assert!(term < found.text.find("Moves the boiled").unwrap(), "{}", found.text);
+    assert!(!found.text.contains("kettle.drain"), "{}", found.text);
+}
+
+#[test]
+fn a_line_that_ends_in_a_colon_brings_what_it_introduces() {
+    let html = "<!doctype html><title>t</title><main><h1>Guide</h1>\
+                <p>Once the tank has been filled to the mark and the lid is closed, and you are certain that nobody \
+                is near the spout, descale the kettle by running:</p><pre>brew --clean 3</pre>\
+                <p>The kettle is grey.</p><p>Nothing else is here.</p></main>";
+    let document = perceo_html::parse_str(html).unwrap().document;
+    let found = search(&document, "command to descale the kettle", &small(200));
+    assert!(found.text.contains("brew --clean 3"), "{}", found.text);
+}
+
+#[test]
+fn a_query_of_question_words_only_does_not_fail() {
+    let found = search(&package_page(), "what is the year?", &small(200));
+    assert!(
+        found.estimated_tokens <= 200 && !found.text.contains("NaN"),
+        "{}",
+        found.text
+    );
+    assert!(found.hits.iter().all(|hit| hit.score.is_finite()));
 }

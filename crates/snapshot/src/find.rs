@@ -13,20 +13,31 @@
 //!   plus a bonus for query words that appear side by side, and a share of
 //!   the score of the heading a block sits under (a paragraph under
 //!   "Licence" is about the licence even when it never says the word) or of
-//!   the short label just before it (a `dt` and its `dd`).
-//!   An element also answers to where it is: a link inside `nav` matches
-//!   "navigation", a button in the footer matches "footer".
-//! * **A long block is cut to a window**: the sentences that match and their
-//!   neighbours.
-//! * **The budget is used.** Everything that matches is returned best first
-//!   until the budget is spent. If the matches leave room, the page's text is
-//!   added from the top of its main region: a query can miss the words the
-//!   page uses, and a caller who allowed 1,000 tokens is better served by the
-//!   opening of the article than by 80 tokens and a second request. A page
-//!   that fits in the budget is returned whole. To get only the best lines,
-//!   ask with a small budget.
+//!   the label just before it: a short matching line, or one that ends in a
+//!   colon and so introduces what follows.
+//!   An element also answers to where it is, where the place says what its
+//!   elements are for: a link inside `nav` matches "navigation", a button in
+//!   the footer matches "footer". A section's heading is not such a place:
+//!   the links of a section called "Early years" are not about years.
+//! * **The cutoff.** A candidate's *share* is the part of the query's words it
+//!   holds, weighted by how rare each word is on the page; a long block holds
+//!   what its best sentence holds, and the words of a heading or label it
+//!   inherits from count as its own. Only candidates with at least half the
+//!   best candidate's share are returned, or four fifths of the query when
+//!   some candidate holds all of it (the three best always are): a line that
+//!   has one common word of the question is noise beside its answer.
+//! * **A long block is cut to a window**: the sentences that match, the
+//!   block's opening sentence, and neighbours.
+//! * **The budget is a limit, not a goal.** Relevant candidates are returned
+//!   best first until it is spent. Only when the match is weak (no candidate
+//!   holds half of the query) is the page's text added, after the few best
+//!   matches, from the top of its main region: the query missed the words the
+//!   page uses, and the opening of the article serves the caller better.
+//! * **A region that fits in the budget is returned whole**, uncut: the caller
+//!   already chose it, so nothing in it is dropped on a guess.
 //! * **Output is in document order**, under the same region markers as level
-//!   2, with the heading above each hit for context.
+//!   2, with the heading above each hit, and the term a definition defines,
+//!   for context.
 
 use std::collections::{HashMap, HashSet};
 
@@ -46,11 +57,30 @@ const HEADING_SHARE: f32 = 0.25;
 /// The same for the first block under a heading, which most often says what
 /// the heading promises.
 const FIRST_UNDER_HEADING_SHARE: f32 = 0.5;
+/// The cutoff (see the module notes), as a part of the best candidate's share
+/// of the query. These constants were fixed on 16 Dec 2026 on saved copies of
+/// the benchmark's in-sample pages and its spent first hold-out set.
+const SHARE_OF_BEST: f32 = 0.5;
+/// The cutoff when some candidate holds every word of the query.
+const SHARE_WHEN_ONE_HOLDS_ALL: f32 = 0.8;
+/// So many of the best matches are returned whatever their share.
+const ALWAYS_KEPT: usize = 3;
+/// Below this share of the query, even the best match is weak.
+const WEAK_SHARE: f32 = 0.5;
+/// So many weak matches come before the page's opening.
+const BEFORE_OPENING: usize = 5;
+/// A line of at least this many words is a sentence rather than a menu entry.
+const PROSE_STEMS: usize = 8;
+/// A block of at most this many words is one thought; a longer one holds only
+/// what its best sentence holds.
+const ONE_THOUGHT_STEMS: usize = 20;
 /// A matching block of at most this many words is read as a label, and the
 /// block after it as its value.
 const MAX_LABEL_STEMS: usize = 4;
 /// A block longer than this many characters is cut to a window.
 const WINDOW_OVER_CHARS: usize = 360;
+/// A heading or definition term printed for context is cut at this many characters.
+const MAX_TERM_CHARS: usize = 160;
 /// The window's size, in characters.
 const WINDOW_CHARS: usize = 480;
 
@@ -124,6 +154,7 @@ const STOP_WORDS: &[&str] = &[
     "by",
     "called",
     "can",
+    "date",
     "did",
     "do",
     "doe",
@@ -178,6 +209,7 @@ const STOP_WORDS: &[&str] = &[
     "will",
     "with",
     "would",
+    "year",
 ];
 
 /// The stems of the words in `text`: lower-cased, possessives and plural
@@ -278,6 +310,10 @@ impl Lines {
     }
 }
 
+/// Which of the query's distinct words a candidate holds, one bit per word.
+/// A query's words past the 64th are scored but do not count for the share.
+type Held = u64;
+
 struct Candidate {
     order: u32,
     landmark: usize,
@@ -288,10 +324,31 @@ struct Candidate {
     text: String,
     stems: Vec<String>,
     score: f32,
+    /// The part of the query it holds, from 0 to 1 (see the module notes).
+    share: f32,
+    /// The order of the term this block defines.
+    term: Option<u32>,
+    /// For a block that is nothing but one link, that link's index; and back.
+    twin: Option<usize>,
+}
+
+/// Regions whose role says what the elements in them are for, so that an
+/// element also answers to the region's role and label.
+fn names_its_elements(role: &str) -> bool {
+    matches!(
+        role,
+        "nav" | "form" | "search" | "header" | "footer" | "aside" | "dialog"
+    )
+}
+
+/// A block's text without the marks the snapshot puts before it.
+fn without_marks(text: &str) -> &str {
+    text.trim_start_matches(['#', '-', '>', ' '])
 }
 
 fn candidates(page: &Page) -> Vec<Candidate> {
     let mut all: Vec<Candidate> = Vec::with_capacity(page.blocks.len() + page.items.len());
+    let mut names: HashMap<u32, &str> = HashMap::with_capacity(page.items.len());
     for block in &page.blocks {
         all.push(Candidate {
             order: block.order,
@@ -302,14 +359,23 @@ fn candidates(page: &Page) -> Vec<Candidate> {
             stems: stems(&block.text),
             text: block.text.clone(),
             score: 0.0,
+            share: 0.0,
+            term: block.term.map(|term| page.blocks[term].order),
+            twin: None,
         });
     }
     for item in &page.items {
+        if item.name.is_empty() && !item.line.contains(" -> ") {
+            // Nothing a reader could choose it by: an icon or an image without a name.
+            continue;
+        }
         // An element is also found by where it is: "navigation", "footer", "Primary".
         let landmark = &page.landmarks[item.landmark];
         let mut item_stems = stems(&item.line);
-        item_stems.extend(stems(landmark.role));
-        item_stems.extend(stems(&landmark.label));
+        if names_its_elements(landmark.role) {
+            item_stems.extend(stems(landmark.role));
+            item_stems.extend(stems(&landmark.label));
+        }
         if landmark.role == "nav" {
             item_stems.extend([String::from("navigation"), String::from("menu")]);
         }
@@ -322,10 +388,37 @@ fn candidates(page: &Page) -> Vec<Candidate> {
             stems: item_stems,
             text: item.line.clone(),
             score: 0.0,
+            share: 0.0,
+            term: None,
+            twin: None,
         });
+        names.insert(item.order, &item.name);
     }
     all.sort_by_key(|candidate| candidate.order);
+    for index in 1..all.len() {
+        let (before, block) = (&all[index - 1], &all[index]);
+        let is_twin = before.interactive
+            && !block.interactive
+            && block.order == before.order + 1
+            && names
+                .get(&before.order)
+                .is_some_and(|name| without_marks(&block.text) == *name);
+        if is_twin {
+            all[index].twin = Some(index - 1);
+            all[index - 1].twin = Some(index);
+        }
+    }
     all
+}
+
+/// Which of the query's words are among `stems`.
+fn held_by(stems: &[String], query: &[&String]) -> Held {
+    query
+        .iter()
+        .take(Held::BITS as usize)
+        .enumerate()
+        .filter(|(_, term)| stems.contains(term))
+        .fold(0, |held, (bit, _)| held | 1 << bit)
 }
 
 /// Scores every candidate against the query terms, in place.
@@ -352,12 +445,28 @@ fn score(candidates: &mut [Candidate], terms: &[String]) {
         let with_term = containing.get(term).copied().unwrap_or(0.0);
         (1.0 + (count - with_term + 0.5) / (with_term + 0.5)).ln()
     };
+    let weights: Vec<f32> = distinct
+        .iter()
+        .take(Held::BITS as usize)
+        .map(|term| idf(term))
+        .collect();
+    let all_weight: f32 = weights.iter().sum();
+    let share = |held: Held| {
+        let part: f32 = weights
+            .iter()
+            .enumerate()
+            .filter(|(bit, _)| held & (1 << bit) != 0)
+            .map(|(_, weight)| weight)
+            .sum();
+        part / all_weight
+    };
+    let mut held: Vec<Held> = vec![0; candidates.len()];
     let pairs: Vec<(&str, &str)> = terms
         .windows(2)
         .map(|pair| (pair[0].as_str(), pair[1].as_str()))
         .collect();
 
-    for candidate in candidates.iter_mut() {
+    for (candidate, held) in candidates.iter_mut().zip(&mut held) {
         let length_norm = 1.0 - B + B * candidate.stems.len() as f32 / mean_length.max(1.0);
         let mut total = 0.0;
         let mut matched = 0;
@@ -380,6 +489,16 @@ fn score(candidates: &mut [Candidate], terms: &[String]) {
                 total += 0.5 * idf(first).min(idf(second));
             }
         }
+        *held = held_by(&candidate.stems, &distinct);
+        if !candidate.interactive && candidate.stems.len() > ONE_THOUGHT_STEMS {
+            // Words scattered over a long block are not about each other: the
+            // block holds what its best sentence holds.
+            *held = sentences(&candidate.text)
+                .into_iter()
+                .map(|sentence| held_by(&stems(sentence), &distinct))
+                .max_by(|a, b| share(*a).total_cmp(&share(*b)))
+                .unwrap_or(0);
+        }
         // A block that covers more of the question beats one that repeats a word of it.
         let coverage = matched as f32 / distinct.len() as f32;
         candidate.score = total * (0.5 + coverage);
@@ -390,49 +509,96 @@ fn score(candidates: &mut [Candidate], terms: &[String]) {
     let mut heading_score = 0.0;
     let mut first_under_heading = false;
     let mut label_score = 0.0;
-    for candidate in candidates.iter_mut() {
+    let mut heading_held: Held = 0;
+    let mut label_held: Held = 0;
+    for (candidate, own_held) in candidates.iter_mut().zip(held) {
         if candidate.interactive {
+            candidate.share = share(own_held);
             continue;
         }
         if candidate.is_heading {
             heading_score = candidate.score;
+            heading_held = own_held;
             first_under_heading = true;
             label_score = 0.0;
+            label_held = 0;
+            candidate.share = share(own_held);
             continue;
         }
         let own = candidate.score;
+        let mut held = own_held | label_held;
         if first_under_heading {
             candidate.score += FIRST_UNDER_HEADING_SHARE * heading_score;
+            held |= heading_held;
             first_under_heading = false;
         } else if own > 0.0 {
             candidate.score += HEADING_SHARE * heading_score;
+            held |= heading_held;
         }
         candidate.score += FIRST_UNDER_HEADING_SHARE * label_score;
-        label_score = if own > 0.0 && candidate.stems.len() <= MAX_LABEL_STEMS {
-            own
-        } else {
-            0.0
-        };
+        candidate.share = share(held);
+        (label_score, label_held) =
+            if own > 0.0 && (candidate.stems.len() <= MAX_LABEL_STEMS || candidate.text.trim_end().ends_with(':')) {
+                (own, own_held)
+            } else {
+                (0.0, 0)
+            };
     }
 }
 
-/// Splits prose into sentences, keeping their punctuation.
+/// How many bytes of `rest`, the text right after a sentence's terminator,
+/// still belong to the sentence: closing quotes and brackets, and citation
+/// marks such as `[21]` or `[22]: 7:50`.
+fn after_terminator(rest: &str) -> usize {
+    let mut end = 0;
+    loop {
+        let tail = &rest[end..];
+        let Some(c) = tail.chars().next() else { return end };
+        if matches!(c, '"' | '\'' | '\u{201D}' | '\u{2019}' | ')' | ']' | '\u{00BB}') {
+            end += c.len_utf8();
+            continue;
+        }
+        // A short bracketed mark: "[21]", "[note 4]".
+        let Some(mark) = tail
+            .strip_prefix('[')
+            .and_then(|inner| inner.find(']'))
+            .filter(|length| *length <= 12)
+        else {
+            return end;
+        };
+        end += mark + 2;
+        // The place in the source after it: ": 7:50", ": 34-35".
+        if let Some(place) = rest[end..].strip_prefix(": ") {
+            let digits = place
+                .find(|c: char| !(c.is_ascii_digit() || matches!(c, ':' | '-' | '\u{2013}' | ',')))
+                .unwrap_or(place.len());
+            if digits > 0 {
+                end += 2 + digits;
+            }
+        }
+    }
+}
+
+/// Splits prose into sentences, keeping their punctuation and the citation
+/// marks that follow it.
 fn sentences(text: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut start = 0;
-    let bytes = text.as_bytes();
     for (index, c) in text.char_indices() {
-        let ends = matches!(c, '.' | '!' | '?' | '\n')
-            && bytes
-                .get(index + c.len_utf8())
-                .is_none_or(|next| *next == b' ' || *next == b'\n');
-        if ends {
-            let end = index + c.len_utf8();
-            if !text[start..end].trim().is_empty() {
-                out.push(text[start..end].trim());
-            }
-            start = end;
+        if index < start || !matches!(c, '.' | '!' | '?' | '\n') {
+            continue;
         }
+        let mut end = index + c.len_utf8();
+        if c != '\n' {
+            end += after_terminator(&text[end..]);
+            if !text[end..].is_empty() && !text[end..].starts_with([' ', '\n']) {
+                continue;
+            }
+        }
+        if !text[start..end].trim().is_empty() {
+            out.push(text[start..end].trim());
+        }
+        start = end;
     }
     if !text[start..].trim().is_empty() {
         out.push(text[start..].trim());
@@ -440,8 +606,9 @@ fn sentences(text: &str) -> Vec<&str> {
     out
 }
 
-/// A long block cut to the sentences that match the query and their
-/// neighbours, in order, with `…` where something was left out.
+/// A long block cut to the sentences that match the query, its opening
+/// sentence if that is short (it says what the block is about) and the
+/// matches' neighbours, in order, with `…` where something was left out.
 fn window(text: &str, terms: &[String]) -> String {
     if text.chars().count() <= WINDOW_OVER_CHARS {
         return text.to_owned();
@@ -475,9 +642,12 @@ fn window(text: &str, terms: &[String]) -> String {
         used += cost;
         true
     };
-    for index in by_weight {
+    for (rank, index) in by_weight.into_iter().enumerate() {
         if !add(index, &mut keep) {
             break;
+        }
+        if rank == 0 && parts[0].chars().count() <= WINDOW_CHARS / 2 {
+            add(0, &mut keep);
         }
         if index + 1 < parts.len() {
             add(index + 1, &mut keep);
@@ -493,10 +663,11 @@ fn window(text: &str, terms: &[String]) -> String {
     let mut previous_kept = true; // no leading ellipsis when the block's start is kept
     for (index, part) in parts.iter().enumerate() {
         if keep[index] {
+            if !out.is_empty() {
+                out.push(' ');
+            }
             if !previous_kept || (index > 0 && out.is_empty()) {
                 out.push_str("\u{2026} ");
-            } else if !out.is_empty() {
-                out.push(' ');
             }
             out.push_str(&text::truncated(part, WINDOW_CHARS));
         }
@@ -535,16 +706,52 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
             .total_cmp(&all[*a].score)
             .then(all[*a].order.cmp(&all[*b].order))
     });
-    // After the matches, the page's text from the top of its main region
-    // (or of the page, if it has none), then whatever text comes before it.
-    let main_start = all
-        .iter()
-        .position(|candidate| page.landmarks[candidate.landmark].role == "main")
-        .unwrap_or(0);
-    let filler = (main_start..all.len())
-        .chain(0..main_start)
-        .filter(|index| all[*index].score <= 0.0 && !all[*index].interactive);
-    let ranked: Vec<usize> = ranked.into_iter().chain(filler).collect();
+    let best_share = all.iter().map(|candidate| candidate.share).fold(0.0, f32::max);
+    // A region the caller chose is returned whole if it fits.
+    let whole = options.region.is_some()
+        && out.eighths
+            + all
+                .iter()
+                .filter(|candidate| !candidate.interactive)
+                .map(|candidate| line_cost(&candidate.text) + estimate_eighths(&candidate.reference) + 2)
+                .sum::<usize>()
+            <= options.budget * EIGHTHS;
+    let cutoff = if best_share > 0.999 {
+        SHARE_WHEN_ONE_HOLDS_ALL
+    } else {
+        SHARE_OF_BEST * best_share
+    };
+    let mut rank = 0;
+    ranked.retain(|index| {
+        rank += 1;
+        let candidate = &all[*index];
+        rank <= ALWAYS_KEPT || candidate.share >= cutoff || (whole && !candidate.interactive)
+    });
+    if whole || best_share < WEAK_SHARE {
+        // Weak matches: the best few, then the page's text from the top of its
+        // main region (or of the page, if it has none), then whatever text
+        // comes before it, then the other matches. Sentences and headings come
+        // before short lines, which at the top of a page are mostly menus.
+        let other_matches = ranked.split_off(ranked.len().min(if whole { usize::MAX } else { BEFORE_OPENING }));
+        let main_start = all
+            .iter()
+            .position(|candidate| page.landmarks[candidate.landmark].role == "main")
+            .unwrap_or(0);
+        let already: HashSet<usize> = ranked.iter().copied().collect();
+        let mut opening: Vec<usize> = (main_start..all.len())
+            .chain(0..main_start)
+            .filter(|index| !all[*index].interactive && !already.contains(index))
+            .collect();
+        if !whole {
+            opening.sort_by_key(|index| !all[*index].is_heading && all[*index].stems.len() < PROSE_STEMS);
+        }
+        ranked.extend(opening);
+        ranked.extend(other_matches);
+    }
+    if whole {
+        // Its text first, so that the region's links cannot take the room of its sentences.
+        ranked.sort_by_key(|index| all[*index].interactive);
+    }
 
     // Choose by rank under the budget; the heading above a hit is context and is paid for too.
     let heading_of: Vec<Option<usize>> = {
@@ -563,6 +770,15 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
             })
             .collect()
     };
+    let by_order: HashMap<u32, usize> = all
+        .iter()
+        .enumerate()
+        .map(|(index, candidate)| (candidate.order, index))
+        .collect();
+    let term_of: Vec<Option<usize>> = all
+        .iter()
+        .map(|candidate| candidate.term.and_then(|order| by_order.get(&order).copied()))
+        .collect();
     let mut chosen: HashMap<usize, String> = HashMap::new();
     // The choices in the order they were made, best first.
     let mut picked: Vec<usize> = Vec::new();
@@ -581,7 +797,13 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
         if candidate.interactive && elements >= options.max_elements {
             continue;
         }
-        let printed = if candidate.interactive {
+        if chosen.contains_key(&index) {
+            continue;
+        }
+        if candidate.twin.is_some_and(|twin| chosen.contains_key(&twin)) {
+            continue; // the same words, already chosen as the link or as its text
+        }
+        let printed = if candidate.interactive || whole {
             candidate.text.clone()
         } else {
             window(&candidate.text, &terms)
@@ -591,6 +813,10 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
         let heading = heading_of[index].filter(|heading| !context.contains(heading) && !chosen.contains_key(heading));
         if let Some(heading) = heading {
             cost += line_cost(&all[heading].text) + 1;
+        }
+        let term = term_of[index].filter(|term| !context.contains(term) && !chosen.contains_key(term));
+        if let Some(term) = term {
+            cost += line_cost(&text::truncated(&all[term].text, MAX_TERM_CHARS)) + 1;
         }
         if !regions.contains(&candidate.landmark) {
             cost += 3 * EIGHTHS; // its region's marker line, such as `m3 main`
@@ -610,21 +836,20 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
         regions.insert(candidate.landmark);
         picked.push(index);
         elements += usize::from(candidate.interactive);
-        if let Some(heading) = heading {
-            context.insert(heading);
-        }
+        context.extend(heading);
+        context.extend(term);
         chosen.insert(index, printed);
     }
 
     // The selection counted lines one by one; what is printed also has a
     // marker line wherever the region changes. Render, and if that went over
     // the budget, give up the last choices until it fits.
-    let mut rendered = render(&page, &all, &heading_of, &chosen, &out);
+    let mut rendered = render(&page, &all, [&heading_of, &term_of], &chosen, &out);
     while rendered.0.eighths > budget && picked.len() > 1 {
         if let Some(dropped) = picked.pop() {
             chosen.remove(&dropped);
         }
-        rendered = render(&page, &all, &heading_of, &chosen, &out);
+        rendered = render(&page, &all, [&heading_of, &term_of], &chosen, &out);
     }
     let (out, hits) = rendered;
     Found {
@@ -640,7 +865,7 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
 fn render(
     page: &Page,
     all: &[Candidate],
-    heading_of: &[Option<usize>],
+    context_of: [&[Option<usize>]; 2],
     chosen: &HashMap<usize, String>,
     header: &Lines,
 ) -> (Lines, Vec<Hit>) {
@@ -651,8 +876,8 @@ fn render(
     }
     let context: HashSet<usize> = chosen
         .keys()
-        .filter_map(|index| heading_of[*index])
-        .filter(|heading| !chosen.contains_key(heading))
+        .flat_map(|index| context_of.iter().filter_map(|of| of[*index]))
+        .filter(|context| !chosen.contains_key(context))
         .collect();
     let mut current_landmark = usize::MAX;
     for (index, candidate) in all.iter().enumerate() {
@@ -679,7 +904,7 @@ fn render(
                     text: printed.clone(),
                 });
             }
-            None => out.push(&format!(" {}", candidate.text)),
+            None => out.push(&format!(" {}", text::truncated(&candidate.text, MAX_TERM_CHARS))),
         }
     }
     (out, hits)
@@ -721,6 +946,30 @@ mod tests {
     }
 
     #[test]
+    fn a_sentence_ends_before_its_citation_marks_do() {
+        assert_eq!(
+            sentences("He fixed it,[21] \"for good\".[21] Then he left.[22]: 7:50 [23] Nobody saw (or cared.) End"),
+            [
+                "He fixed it,[21] \"for good\".[21]",
+                "Then he left.[22]: 7:50",
+                "[23] Nobody saw (or cared.)",
+                "End"
+            ]
+        );
+        assert_eq!(sentences("See example.com.[1]"), ["See example.com.[1]"]);
+        assert_eq!(sentences("Unclosed.[ bracket stays"), ["Unclosed.[ bracket stays"]);
+    }
+
+    #[test]
+    fn a_cut_block_keeps_its_short_opening_sentence() {
+        let filler = "This sentence talks about nothing in particular at some length. ".repeat(8);
+        let text = format!("Brio is a heron. {filler}It was drawn in 2019 by Ana. {filler}");
+        let cut = window(&text, &[String::from("drawn")]);
+        assert!(cut.starts_with("Brio is a heron."), "{cut}");
+        assert!(cut.contains("It was drawn in 2019 by Ana."), "{cut}");
+    }
+
+    #[test]
     fn a_long_block_is_cut_to_the_sentences_that_match() {
         let filler = "This sentence talks about nothing in particular at some length. ".repeat(8);
         let text = format!("{filler}The mascot is a crab named Ferris. It is orange. {filler}");
@@ -729,7 +978,9 @@ mod tests {
             cut.contains("The mascot is a crab named Ferris. It is orange."),
             "{cut}"
         );
-        assert!(cut.starts_with('\u{2026}') && cut.ends_with('\u{2026}'), "{cut}");
+        // It opens with the block's first sentence, then says that something was left out.
+        assert!(cut.starts_with("This sentence talks about nothing"), "{cut}");
+        assert!(cut.contains("length. \u{2026} ") && cut.ends_with('\u{2026}'), "{cut}");
         assert!(cut.chars().count() < text.chars().count() / 2);
         let short = "Short blocks are returned whole.";
         assert_eq!(window(short, &[String::from("whole")]), short);
