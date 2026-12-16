@@ -26,3 +26,17 @@ swapped for rubygems.org and pkg.go.dev; info.cern.ch did not load, so the
 W3C archive copy of the same page is used).
 
 The run checks the hash and refuses a file that does not match.
+
+## The second set (16 Dec 2026)
+
+45 pages and 112 questions, none of them on a page of the in-sample corpus,
+the first hold-out or the 98 real-world pages. Written in session 6 before any
+engine change, checked the same way (present in the pinned Chrome's rendering,
+a script printing only present or absent; four questions and one page were
+replaced before hashing). The file stays out of the repository
+(`bench/.cache/holdout2/corpus.json`) until its one run, at the end of that
+session's work on `find`. Its sha256, committed before any tuning:
+
+```
+ffe0fceb68a94238c9fa4946683a7e2fe32d035875a1d4441eff55029ca3ead3  holdout2/corpus.json
+```
