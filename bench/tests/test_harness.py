@@ -6,6 +6,7 @@ Run with:  bench/.venv/bin/python -m unittest discover -s bench/tests -v
 from __future__ import annotations
 
 import http.client
+import argparse
 import json
 import socket
 import sys
@@ -560,6 +561,14 @@ class TokensTrackTest(unittest.TestCase):
 
     def test_the_committed_holdout_hash_is_readable(self) -> None:
         self.assertRegex(tokens.holdout_hash(), r"^[0-9a-f]{64}$")
+        self.assertRegex(tokens.holdout_hash("holdout2"), r"^[0-9a-f]{64}$")
+        self.assertNotEqual(tokens.holdout_hash(), tokens.holdout_hash("holdout2"))
+
+    def test_engines_are_chosen_by_name(self) -> None:
+        self.assertEqual(tokens.engine_list("all"), tokens.ENGINES)
+        self.assertEqual(tokens.engine_list("moli,ours,obscura"), ("obscura", "ours", "moli"))
+        with self.assertRaises(argparse.ArgumentTypeError):
+            tokens.engine_list("ours,chrome")
 
     def test_answers_match_regardless_of_case_and_whitespace(self) -> None:
         text = tokens.squash("await asyncio . sleep ( 1 )\nHyperText   Markup Language")

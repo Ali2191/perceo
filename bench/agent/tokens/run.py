@@ -66,7 +66,7 @@ Each page is read `--runs` times (default 5); token counts are medians. When a
 read fails and the network turns out to be down, the run waits and reads again.
 
 Usage:
-    bench/.venv/bin/python bench/agent/tokens/run.py [--runs 5] [--limit N] [--engine all|obscura|ours]
+    bench/.venv/bin/python bench/agent/tokens/run.py [--runs 5] [--limit N] [--engine all|ours,obscura,...]
 """
 
 from __future__ import annotations
@@ -149,6 +149,8 @@ BASELINE_READINGS: dict[str, tuple[str, ...]] = {
 }
 ENGINES = ("obscura", "ours", *BASELINE_READINGS)
 HOLDOUT_FILE = HERE.parent / "holdout" / "corpus.json"  # committed after its first run (15 Dec 2026)
+# The second set (16 Dec 2026) stays outside the repository until its one run.
+HOLDOUT2_FILE = CACHE_DIR / "holdout2" / "corpus.json"
 HOLDOUT_README = HERE.parent / "holdout" / "README.md"
 REFERENCE_TIMEOUT_S = 60
 
@@ -509,23 +511,35 @@ def summarize(pages: list[dict[str, Any]]) -> dict[str, Any]:
     return summary
 
 
-def holdout_hash() -> str:
-    """The hold-out file's sha256 as committed in bench/agent/holdout/README.md."""
-    found = re.findall(r"^([0-9a-f]{64})  corpus\.json$", HOLDOUT_README.read_text(), flags=re.MULTILINE)
+def holdout_hash(name: str = "holdout") -> str:
+    """A hold-out file's sha256 as committed in bench/agent/holdout/README.md."""
+    label = "corpus.json" if name == "holdout" else f"{name}/corpus.json"
+    pattern = rf"^([0-9a-f]{{64}})  {re.escape(label)}$"
+    found = re.findall(pattern, HOLDOUT_README.read_text(), flags=re.MULTILINE)
     if len(found) != 1:
-        raise SetupError(f"{HOLDOUT_README} must hold exactly one sha256 line for corpus.json")
+        raise SetupError(f"{HOLDOUT_README} must hold exactly one sha256 line for {label}")
     return found[0]
+
+
+def engine_list(text: str) -> tuple[str, ...]:
+    """`--engine`: "all", or engine names separated by commas, in ENGINES' order."""
+    if text == "all":
+        return ENGINES
+    names = set(text.split(","))
+    if unknown := names - set(ENGINES):
+        raise argparse.ArgumentTypeError(f"unknown engine {sorted(unknown)}; choose from {', '.join(ENGINES)}")
+    return tuple(engine for engine in ENGINES if engine in names)
 
 
 def load_corpus(name: str) -> tuple[list[dict[str, Any]], str]:
     """The pages of the in-sample or hold-out corpus and the file's sha256. The hold-out file
     must match the hash committed before its first run."""
-    path = HOLDOUT_FILE if name == "holdout" else HERE / "corpus.json"
+    path = {"holdout": HOLDOUT_FILE, "holdout2": HOLDOUT2_FILE}.get(name, HERE / "corpus.json")
     if not path.is_file():
         raise SetupError(f"{path} not found (the hold-out file is kept outside the repository)")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
-    if name == "holdout" and digest != holdout_hash():
-        raise SetupError(f"{path} has sha256 {digest}, not the committed {holdout_hash()}: refusing to run")
+    if name != "in-sample" and digest != holdout_hash(name):
+        raise SetupError(f"{path} has sha256 {digest}, not the committed {holdout_hash(name)}: refusing to run")
     return read_json(path)["pages"], digest
 
 
@@ -533,10 +547,12 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--runs", type=int, default=5, help="readings per page (default 5)")
     parser.add_argument("--limit", type=int, help="only the first N pages (for a quick check)")
-    parser.add_argument("--engine", choices=("all", *ENGINES), default="all", help="which engine to read with")
+    parser.add_argument(
+        "--engine", type=engine_list, default=ENGINES, help=f"all (default), or a comma list of {', '.join(ENGINES)}"
+    )
     parser.add_argument("--out", type=Path, help="results file (default: results/agent-tokens[-holdout]-<date>.json)")
     parser.add_argument(
-        "--corpus", choices=("in-sample", "holdout"), default="in-sample", help="which question set to read"
+        "--corpus", choices=("in-sample", "holdout", "holdout2"), default="in-sample", help="which question set to read"
     )
     parser.add_argument("--ours-javascript", action="store_true", help="run our engine with --javascript")
     args = parser.parse_args()
@@ -545,9 +561,9 @@ def main() -> int:
     if args.ours_javascript:
         use_javascript()
 
-    engines = ENGINES if args.engine == "all" else (args.engine,)
+    engines = args.engine
     if args.out is None:
-        suffix = "-holdout" if args.corpus == "holdout" else ""
+        suffix = "" if args.corpus == "in-sample" else f"-{args.corpus}"
         args.out = RESULTS_DIR / f"agent-tokens{suffix}-{today()}.json"
     try:
         corpus, corpus_sha256 = load_corpus(args.corpus)

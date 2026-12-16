@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import math
+import hashlib
 import os
 import platform
 import statistics
@@ -20,7 +21,9 @@ CACHE_DIR = BENCH_DIR / ".cache"
 RESULTS_DIR = BENCH_DIR / "results"
 SUITE_DIR = CACHE_DIR / "obscura-benchmark"
 TIMEV_BIN = REPO_DIR / "target" / "release" / "timev"
-OURS_BIN = REPO_DIR / "target" / "release" / "perceo"
+# PERCEO_BIN measures another build, such as one kept from before a change, so that engine work can
+# go on while a long run uses it.
+OURS_BIN = Path(os.environ.get("PERCEO_BIN") or REPO_DIR / "target" / "release" / "perceo")
 
 OBSCURA_VARIANTS = ("no-render", "default")
 
@@ -102,6 +105,7 @@ def ours_info() -> dict[str, str]:
     status = _command_output(["git", "-C", str(REPO_DIR), "status", "--porcelain", "--", "crates", "Cargo.toml", "Cargo.lock"])
     return {
         "version": _command_output([str(OURS_BIN), "--version"]),
+        "binary_sha256": hashlib.sha256(ours_bin().read_bytes()).hexdigest(),
         "commit": _command_output(["git", "-C", str(REPO_DIR), "rev-parse", "HEAD"]),
         # _command_output reports empty output as "unavailable: exit 0": a clean tree.
         "engine_sources_modified": not status.startswith("unavailable: exit 0"),
