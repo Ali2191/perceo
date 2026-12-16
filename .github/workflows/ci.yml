@@ -17,7 +17,7 @@ env:
   CARGO_INCREMENTAL: "0"
   # The toolchain the code is built and tested with on the owner's Mac. rust-toolchain.toml says
   # "stable", which on the runners became cargo 1.100.1, whose build directory layout
-  # (target/debug/build/v8/, no hash) the v8 crate 152.2.0 and the step below do not expect.
+  # (target/debug/build/v8/, no hash) the v8 crate 152.2.0 does not expect.
   # Move this and the Mac together.
   RUSTUP_TOOLCHAIN: "1.95.0"
 
@@ -36,26 +36,12 @@ jobs:
       - name: Install the Rust toolchain
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt,clippy
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      # The v8 crate's build script downloads V8 as target/<profile>/gn_out/obj/librusty_v8.a,
-      # outside its OUT_DIR. rust-cache does not keep gn_out but keeps the script's fingerprint,
-      # so after a partial cache match cargo recompiles v8 without rerunning the script and the
-      # link fails ("could not find native static library rusty_v8"). Forget the script's run.
-      - name: Make the v8 build script fetch V8 again
-        run: rm -rf target/debug/build/v8-* target/debug/.fingerprint/v8-*
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: Test
         run: cargo test --workspace --locked
-      - name: Show what the v8 build script did (failures only)
-        if: failure()
-        run: |
-          rustc -Vv; cargo -V
-          find target -maxdepth 5 \( -name gn_out -o -name 'librusty_v8*' -o -path '*build/v8*' -prune \) -print | head -40
-          ls -la target/debug/gn_out/obj || true
-          ls -d target/debug/build/v8-* target/debug/.fingerprint/v8-* || true
-          for f in target/debug/build/v8-*/output target/debug/build/v8-*/stderr; do echo "== $f"; cat "$f"; done || true
 
   bench-harness:
     name: Benchmark harness (offline tests)
