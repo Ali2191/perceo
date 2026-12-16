@@ -850,7 +850,10 @@ sharpen it in six places.
     replace good server-rendered text with an error page. In the session 4
     robustness sweep of the 98 pages (one pass, not a benchmark) about ten
     pages read much better with scripts and about eight much worse. Which
-    one an agent should get by default is open (section 15).
+    one an agent should get by default is open (section 15). Session 6 found
+    the causes of most of them (LESSONS.md, 16 Dec): lists that must be live
+    were copies, page objects had no type names, and import maps, `data:`
+    scripts and transform streams were missing.
 
 18. **The MCP server runs one browser thread, not the shard router.**
     `perceo mcp` (`crates/mcp`, rmcp 3.14, stdio) serves one agent. A page

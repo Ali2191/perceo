@@ -858,3 +858,44 @@ fn looking_at_a_body_does_not_use_it_up() {
         r#"<p id="out">true,false,one,true,TypeError,two,true,true</p>"#
     );
 }
+
+#[test]
+fn a_stream_does_not_pull_again_until_something_asks() {
+    let mut page = page("<body><p id=out></p>");
+    // A source that brings nothing yet must not be asked in an endless loop:
+    // that would keep this script's microtasks from ever ending.
+    page.run_script(
+        "let pulls = 0, source;
+         const stream = new ReadableStream({ start(controller) { source = controller; }, pull() { pulls++; } });
+         const read = stream.getReader().read();
+         setTimeout(async () => {
+           const asked = pulls;
+           source.enqueue('x');
+           document.getElementById('out').textContent = [asked >= 1 && asked <= 2, (await read).value].join();
+         }, 0);",
+        "pull.js",
+        None,
+    )
+    .expect("the script ends");
+    page.advance_clock_to(10.0);
+    assert!(page.run_due_timer());
+    assert_eq!(body_html(&page), r#"<p id="out">true,x</p>"#);
+}
+
+#[test]
+fn attributes_of_every_element_are_properties() {
+    let mut page = page("<html dir=RTL><body><p id=p aria-label=x contenteditable><b>i</b></p><a href=/ id=a>l</a>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const p = document.getElementById('p'), a = document.getElementById('a');
+             const out = [p.dir === '', document.dir, p.ariaLabel, p.role, p.firstChild.isContentEditable, a.isContentEditable,
+               p.contentEditable, a.contentEditable, a.draggable, p.draggable, a.tabIndex, document.body.tabIndex];
+             p.ariaLabel = null; p.role = 'note'; p.dir = 'ltr'; p.tabIndex = 3;
+             out.push(p.outerHTML);
+             return out.join('|')"
+        ),
+        "true|rtl|x||true|false|true|inherit|true|false|0|-1|\
+         <p id=\"p\" contenteditable=\"\" role=\"note\" dir=\"ltr\" tabindex=\"3\"><b>i</b></p>"
+    );
+}

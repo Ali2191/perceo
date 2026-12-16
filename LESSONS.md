@@ -3,6 +3,35 @@
 Problem, root cause, fix, how to spot it next time. Newest first. General
 tool and OS lessons live in `~/.claude/LESSONS.md`.
 
+- **An endless script on jobs.lever.co and openai.com was our own copy of a list that has to be
+  live.** Root cause: `Element.attributes` returned a snapshot, and React empties an element with
+  `for (var n = e.attributes; n.length;) e.removeAttributeNode(n[0])`, which never ends on a copy.
+  Found in minutes by sampling the JavaScript stack from the watchdog
+  (`IsolateHandle::request_interrupt` + `StackTrace::current_stack_trace`, a dozen times before
+  terminating), after a 45-minute guess-and-rule-out session on 15 Dec had not. Fix: a live
+  `NamedNodeMap`; `select.options` is live for the same reason. Spot it: every sample shows the same
+  innermost function; any DOM list the Standard calls live must not be an array made on read.
+  `document.forms`, `images` and `links` still are. (2026-12-16, S6)
+
+- **My new `ReadableStream` looped forever on glassdoor.com while its own tests passed.** Root cause:
+  after each `pull()` it pulled again if the queue was still empty; the Standard pulls again only if
+  something asked meanwhile. A source that answers later (every `tee()`) was asked in an endless
+  microtask loop. Found by the old-against-new sweep of the 96 real pages, not by a test. Fix: an
+  "asked again" flag, with a test. Spot it: after any change to the script engine, run that sweep and
+  recheck each page that moved before committing to the result. (2026-12-16, S6)
+
+- **Vue rejected our elements ("argument 1 is not a Node of this document").** Root cause:
+  `Object.prototype.toString.call(node)` said `[object Object]`, because no prototype had a
+  `Symbol.toStringTag`; Vue wraps anything of that name in a proxy, and a proxy fails the binding's
+  brand check. Fix: every interface has its type name. Spot it: an engine object that works in a
+  test page and fails inside a framework; print what the framework was handed. (2026-12-16, S6)
+
+- **The 96.2% reference stability of 15 Dec was inflated by the check itself.** Root cause: the
+  harness read `group "..."` heading lines as references; they carry no number, so they always
+  "survived". Fix: only lines with a reference count, and a new figure counts references that name
+  an element with another description on the second load. Spot it: look at what a check counts on one
+  real page before trusting its percentage. (2026-12-16, S6)
+
 - **CI showed one failure and hid a second: a crate test had been failing since the safety
   fixtures grew from 20 to 100.** Root cause: the test in `crates/snapshot/tests` reads the
   bench's manifest and asserted 20 entries; while CI could not build V8, no test ran there, and
@@ -26,7 +55,7 @@ tool and OS lessons live in `~/.claude/LESSONS.md`.
 
 - **jobs.lever.co went from 1,279 words to 0 after three missing APIs were added
   (`getPropertyPriority`, `relList`, iterating `element.style`): a script now ran until the 8 s
-  watchdog.** Root cause not found within the timebox: the endless task is a `MessagePort` delivery
+  watchdog.** (Root cause found on 16 Dec, see above.) Not found within the timebox: the endless task is a `MessagePort` delivery
   (React's scheduler) after the Qualified chat widget, which used to throw early, gets further.
   Ruled out: a busy-wait on a frozen `performance.now()` (time now flows inside a task, still
   loops), layout metrics (all 0, so `while (scrollWidth > clientWidth)` ends), MutationObserver

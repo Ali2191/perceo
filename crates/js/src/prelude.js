@@ -678,6 +678,55 @@
   getter(HTMLFormElement.prototype, "elements", function () { return namedList(controlsOf(this)); });
   getter(HTMLFormElement.prototype, "length", function () { return controlsOf(this).length; });
   const accessor = (target, name, get, set) => Object.defineProperty(target, name, { get, set, configurable: true, enumerable: true });
+  // Attributes of every element that scripts read as properties.
+  const oneOf = (attribute, known, fallback = "") => [
+    function () { const value = (this.getAttribute(attribute) || "").toLowerCase(); return known.includes(value) ? value : fallback; },
+    function (value) { this.setAttribute(attribute, String(value)); },
+  ];
+  accessor(HTMLElement.prototype, "dir", ...oneOf("dir", ["ltr", "rtl", "auto"]));
+  accessor(HTMLElement.prototype, "inputMode", ...oneOf("inputmode", ["none", "text", "tel", "url", "email", "numeric", "decimal", "search"]));
+  accessor(HTMLElement.prototype, "enterKeyHint", ...oneOf("enterkeyhint", ["enter", "done", "go", "next", "previous", "search", "send"]));
+  const [editable, setEditable] = oneOf("contenteditable", ["true", "false", "plaintext-only"], "inherit");
+  // The attribute without a value means "true".
+  accessor(HTMLElement.prototype, "contentEditable", function () { return this.getAttribute("contenteditable") === "" ? "true" : editable.call(this); }, setEditable);
+  getter(HTMLElement.prototype, "isContentEditable", function () {
+    const nearest = this.closest("[contenteditable]")?.getAttribute("contenteditable").toLowerCase();
+    return nearest !== undefined && nearest !== "false";
+  });
+  accessor(HTMLElement.prototype, "draggable",
+    function () {
+      const value = this.getAttribute("draggable")?.toLowerCase();
+      return value === "true" || (value !== "false" && (this.localName === "img" || (this.localName === "a" && this.hasAttribute("href"))));
+    },
+    function (value) { this.setAttribute("draggable", String(Boolean(value))); });
+  accessor(HTMLElement.prototype, "autofocus",
+    function () { return this.hasAttribute("autofocus"); },
+    function (value) { this.toggleAttribute("autofocus", Boolean(value)); });
+  accessor(Element.prototype, "tabIndex",
+    function () {
+      const given = parseInt(this.getAttribute("tabindex"), 10);
+      if (!Number.isNaN(given)) return given;
+      return this.matches("a[href], area[href], button, input, select, textarea, iframe, summary, [contenteditable]") ? 0 : -1;
+    },
+    function (value) { this.setAttribute("tabindex", String(Math.trunc(Number(value)) || 0)); });
+  // ARIA: the property is the attribute, or null without one.
+  for (const name of [
+    "role", "ariaAtomic", "ariaAutoComplete", "ariaBusy", "ariaChecked", "ariaColCount", "ariaColIndex", "ariaColSpan", "ariaCurrent",
+    "ariaDescription", "ariaDisabled", "ariaExpanded", "ariaHasPopup", "ariaHidden", "ariaInvalid", "ariaKeyShortcuts", "ariaLabel",
+    "ariaLevel", "ariaLive", "ariaModal", "ariaMultiLine", "ariaMultiSelectable", "ariaOrientation", "ariaPlaceholder", "ariaPosInSet",
+    "ariaPressed", "ariaReadOnly", "ariaRequired", "ariaRoleDescription", "ariaRowCount", "ariaRowIndex", "ariaRowSpan", "ariaSelected",
+    "ariaSetSize", "ariaSort", "ariaValueMax", "ariaValueMin", "ariaValueNow", "ariaValueText",
+  ]) {
+    const attribute = name === "role" ? name : "aria-" + name.slice(4).toLowerCase();
+    accessor(Element.prototype, name,
+      function () { return this.getAttribute(attribute); },
+      function (value) { if (value === null || value === undefined) this.removeAttribute(attribute); else this.setAttribute(attribute, String(value)); });
+  }
+  accessor(Document.prototype, "dir",
+    function () { return this.documentElement?.dir ?? ""; },
+    function (value) { if (this.documentElement) this.documentElement.dir = value; });
+  accessor(Document.prototype, "domain", () => location.hostname, () => {});
+  getter(Document.prototype, "scrollingElement", function () { return this.documentElement; });
   for (const cls of [HTMLButtonElement, HTMLFieldSetElement, HTMLInputElement, HTMLObjectElement, HTMLOutputElement, HTMLSelectElement, HTMLTextAreaElement]) {
     getter(cls.prototype, "form", function () { return formOwner(this); });
   }
@@ -1570,7 +1619,7 @@
     constructor(source = {}, strategy = {}) {
       for (const [name, value] of Object.entries({
         _source: source ?? {}, _chunks: [], _waiting: [], _state: "readable", _error: undefined, _reader: null,
-        _closing: false, _pulling: false, _started: false, _high: strategy?.highWaterMark ?? 1, _closed: settled(),
+        _closing: false, _pulling: false, _again: false, _started: false, _high: strategy?.highWaterMark ?? 1, _closed: settled(),
       })) define(this, name, value);
       const stream = this;
       define(this, "_controller", {
@@ -1592,11 +1641,17 @@
       Promise.resolve(started).then(() => { this._started = true; this._pull(); }, (error) => this._fail(error));
     }
     _pull() {
-      if (!this._started || this._pulling || this._closing || this._state !== "readable" || !this._source.pull) return;
+      if (!this._started || this._closing || this._state !== "readable" || !this._source.pull) return;
       if (!this._waiting.length && this._chunks.length >= this._high) return;
+      // Asked again during a pull: one more after it. A pull that brought
+      // nothing is not repeated by itself, or it would never end.
+      if (this._pulling) { this._again = true; return; }
       this._pulling = true;
       new Promise((resolve) => resolve(this._source.pull(this._controller)))
-        .then(() => { this._pulling = false; if (this._waiting.length || this._chunks.length < this._high) this._pull(); }, (error) => this._fail(error));
+        .then(() => {
+          this._pulling = false;
+          if (this._again) { this._again = false; this._pull(); }
+        }, (error) => this._fail(error));
     }
     _end() {
       this._state = "closed";
