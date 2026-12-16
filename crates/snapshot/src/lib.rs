@@ -21,7 +21,8 @@
 //!   dropped silently: the trust line counts them by reason, and
 //!   [`Options::show_hidden`] prints them in their own section, marked.
 //! * **References are stable.** A reference is a class letter and the node's
-//!   arena id in base 36 ([`resolve_reference`] turns it back into a node).
+//!   number ([`resolve_reference`] turns it back into a node), derived from
+//!   what the element is, so that it survives a page being loaded again.
 //! * **The output is a pure function of the page.** Document order, no
 //!   timestamps, no counters: the same page gives the same bytes, so a model
 //!   provider's prompt cache hits.
@@ -43,6 +44,7 @@
 mod extract;
 mod find;
 mod page;
+mod references;
 mod text;
 
 use perceo_css::Visibility;
@@ -54,7 +56,9 @@ use std::collections::{HashMap, HashSet};
 pub use extract::{extract, ExtractError, Extraction};
 pub use find::{find, FindOptions, Found, Hit};
 use page::{ItemClass, Page};
-pub use text::{estimate_tokens, resolve_reference};
+use references::reference;
+pub use references::resolve_reference;
+pub use text::estimate_tokens;
 
 /// How many links of one region level 1 prints before it counts the rest.
 pub const DEFAULT_MAX_LINKS: usize = 20;
@@ -183,7 +187,7 @@ pub fn snapshot(document: &Document, visibility: &dyn Visibility, url: &str, opt
         .hidden
         .iter()
         .map(|run| HiddenText {
-            reference: text::reference('x', run.anchor),
+            reference: reference(document, 'x', run.anchor),
             reason: run.reason,
             text: run.text.clone(),
         })
@@ -198,13 +202,13 @@ pub fn snapshot(document: &Document, visibility: &dyn Visibility, url: &str, opt
     out.line(&trust_line(&hidden));
     let whole_region = options.region.is_some();
     match options.level {
-        Level::Landmarks => landmarks(&page, &mut out),
+        Level::Landmarks => landmarks(document, &page, &mut out),
         Level::Interactive => {
-            landmarks(&page, &mut out);
+            landmarks(document, &page, &mut out);
             let max_links = options.max_links.filter(|_| !whole_region);
-            interactive(&page, max_links, &mut out);
+            interactive(document, &page, max_links, &mut out);
         }
-        Level::Text => text_blocks(&page, options.expand_navigation || whole_region, &mut out),
+        Level::Text => text_blocks(document, &page, options.expand_navigation || whole_region, &mut out),
     }
     if options.show_hidden && !hidden.is_empty() {
         hidden_section(&hidden, &mut out);
@@ -320,11 +324,15 @@ fn contents(landmark: &page::Landmark) -> String {
 }
 
 /// L0: `f2 form POST /post | 11 fields 1 button`
-fn landmarks(page: &Page, out: &mut Output) {
+fn landmarks(document: &Document, page: &Page, out: &mut Output) {
     out.line("L0");
     let with_content: Vec<&page::Landmark> = page.landmarks.iter().filter(|landmark| has_content(landmark)).collect();
     for landmark in with_content.iter().take(MAX_LANDMARK_LINES) {
-        let mut line = format!("{} {}", text::reference(landmark.prefix, landmark.id), landmark.role);
+        let mut line = format!(
+            "{} {}",
+            reference(document, landmark.prefix, landmark.id),
+            landmark.role
+        );
         if !landmark.label.is_empty() {
             line.push(' ');
             line.push_str(&landmark.label);
@@ -378,7 +386,7 @@ fn duplicate_links(page: &Page) -> HashSet<usize> {
 /// buttons are always printed (they are few and they are what a task acts
 /// on) and what is left of the budget is shared equally between the regions
 /// that have links. Links left out either way are counted on one line.
-fn interactive(page: &Page, max_links: Option<usize>, out: &mut Output) {
+fn interactive(document: &Document, page: &Page, max_links: Option<usize>, out: &mut Output) {
     out.line("L1");
     let duplicates = duplicate_links(page);
     let link_allowance = out.budget.map(|budget| {
@@ -422,7 +430,7 @@ fn interactive(page: &Page, max_links: Option<usize>, out: &mut Output) {
             let landmark = &page.landmarks[item.landmark];
             out.line(&format!(
                 "{} {}",
-                text::reference(landmark.prefix, landmark.id),
+                reference(document, landmark.prefix, landmark.id),
                 landmark.role
             ));
             current_landmark = item.landmark;
@@ -431,7 +439,7 @@ fn interactive(page: &Page, max_links: Option<usize>, out: &mut Output) {
             links_printed = 0;
         }
         let indent = " ".repeat(1 + item.groups.len());
-        let line = format!("{indent}{} {}", text::reference('e', item.id), item.line);
+        let line = format!("{indent}{} {}", reference(document, 'e', item.id), item.line);
         if item.class == ItemClass::Link {
             let cost = Output::cost(&line);
             let over_cap = max_links.is_some_and(|cap| links_printed >= cap);
@@ -471,7 +479,7 @@ fn interactive(page: &Page, max_links: Option<usize>, out: &mut Output) {
 /// With a budget, blocks are printed until it is spent; after that only
 /// headings are (up to a quarter over), so the model sees what it did not
 /// read and can ask for a region.
-fn text_blocks(page: &Page, expand_navigation: bool, out: &mut Output) {
+fn text_blocks(document: &Document, page: &Page, expand_navigation: bool, out: &mut Output) {
     out.line("L2");
     let budget = out.budget;
     let outline_limit = budget.map(|budget| budget + budget / 4);
@@ -483,7 +491,7 @@ fn text_blocks(page: &Page, expand_navigation: bool, out: &mut Output) {
         let landmark = &page.landmarks[block.landmark];
         if landmark.role == "nav" && !expand_navigation {
             if block.landmark != current_landmark {
-                let mut line = format!("{} nav", text::reference(landmark.prefix, landmark.id));
+                let mut line = format!("{} nav", reference(document, landmark.prefix, landmark.id));
                 if !landmark.label.is_empty() {
                     line.push(' ');
                     line.push_str(&landmark.label);
@@ -503,7 +511,7 @@ fn text_blocks(page: &Page, expand_navigation: bool, out: &mut Output) {
         if block.landmark != current_landmark {
             out.line(&format!(
                 "{} {}",
-                text::reference(landmark.prefix, landmark.id),
+                reference(document, landmark.prefix, landmark.id),
                 landmark.role
             ));
             current_landmark = block.landmark;

@@ -601,16 +601,18 @@ impl Browser {
                         self.tabs[index].reading
                     ));
                 }
-                // The page was parsed again; the reference must still name
-                // the same element (same tag, same text) to be clicked.
-                let same = self.tabs[index]
-                    .view
-                    .read(|document, _, _| document.is_element(element) && describe(document, element) == described);
-                if !same {
+                // The page was loaded and parsed again; the reference must
+                // still name the same element (same tag, same text) to be clicked.
+                let again = self.tabs[index].view.read(|document, _, _| {
+                    resolve(document, reference)
+                        .ok()
+                        .filter(|element| describe(document, *element) == described)
+                });
+                let Some(element) = again else {
                     return Err(format!(
                         "the page changed when it was loaded with its scripts, and {reference} is no longer {described}: take a new snapshot (level 1) and click again"
                     ));
-                }
+                };
                 self.click_live(index, element, reference).await
             }
         }

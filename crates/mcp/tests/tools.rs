@@ -5,6 +5,7 @@
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -82,6 +83,27 @@ document.getElementById('f').addEventListener('submit', function (event) {
 });
 </script></main></body></html>"#;
 
+/// A page that is never served the same way twice: every other time it has an
+/// announcement, with a button of its own, above everything else.
+fn restless_page() -> String {
+    static SERVED: AtomicUsize = AtomicUsize::new(0);
+    let announcement = if SERVED.fetch_add(1, Ordering::SeqCst) % 2 == 1 {
+        "<script></script><div><p>We have moved!</p><button>Dismiss</button></div>"
+    } else {
+        ""
+    };
+    format!(
+        r#"<!doctype html><html><head><title>Event</title></head><body>{announcement}<main><h1>River festival</h1>
+<p>The river festival opens on Saturday with boats, music, food stalls from twelve towns,
+a lantern parade after sunset, and free buses from the station every twenty minutes until midnight.</p>
+<button id=other>Show map</button><button id=times>Show times</button><p id=out></p></main>
+<script>
+document.getElementById('other').addEventListener('click', function () {{ document.getElementById('out').textContent = 'The map is here.'; }});
+document.getElementById('times').addEventListener('click', function () {{ document.getElementById('out').textContent = 'Boats leave at nine.'; }});
+</script></body></html>"#
+    )
+}
+
 fn route(method: &str, path: &str, body: &str) -> (u16, String) {
     let page = |title: &str, text: &str| {
         format!("<!doctype html><title>{title}</title><main><h1>{title}</h1><p>{text}</p></main>")
@@ -100,6 +122,7 @@ fn route(method: &str, path: &str, body: &str) -> (u16, String) {
         ("GET", "/shell") => (200, SHELL.to_owned()),
         ("GET", "/late") => (200, LATE.to_owned()),
         ("GET", "/broken") => (200, BROKEN.to_owned()),
+        ("GET", "/restless") => (200, restless_page()),
         ("GET", "/script-form") => (200, SCRIPT_FORM.to_owned()),
         _ => (404, page("Not found", "No such page.")),
     }
@@ -334,9 +357,30 @@ fn an_empty_shell_is_read_with_its_scripts_and_clicks_run_its_listeners() {
     assert!(opened.contains("Show reviews"), "{opened}");
     let button = reference_of(&opened, "Show reviews");
     let clicked = ok(&runtime, &browser, click(&button));
-    assert!(clicked.contains("the page changed"), "{clicked}");
+    assert!(clicked.contains("the page changed ("), "{clicked}");
     let text = ok(&runtime, &browser, snapshot(2));
     assert!(text.contains("Five stars from Ayesha"), "{text}");
+}
+
+#[test]
+fn a_reference_survives_a_page_that_comes_back_with_something_new_above_it() {
+    let (base, _) = serve();
+    let (runtime, browser) = (runtime(), browser(4));
+    let opened = ok(
+        &runtime,
+        &browser,
+        open(&format!("{base}/restless"), 1, JavaScript::Auto),
+    );
+    assert!(!opened.contains("Dismiss"), "{opened}");
+    let button = reference_of(&opened, "Show times");
+    // The click needs scripts, so the page is loaded again: now with the announcement.
+    let clicked = ok(&runtime, &browser, click(&button));
+    assert!(clicked.contains("the page changed ("), "{clicked}");
+    let text = ok(&runtime, &browser, snapshot(2));
+    assert!(text.contains("We have moved!"), "{text}");
+    assert!(text.contains("Boats leave at nine."), "{text}");
+    let level1 = ok(&runtime, &browser, snapshot(1));
+    assert_eq!(reference_of(&level1, "Show times"), button, "{level1}");
 }
 
 #[test]
@@ -522,7 +566,7 @@ fn a_form_handled_by_its_script_stays_on_the_page() {
     ok(&runtime, &browser, fill(&field, "Tayyab"));
     let join = reference_of(&opened, "Join");
     let clicked = ok(&runtime, &browser, click(&join));
-    assert!(clicked.contains("the page changed"), "{clicked}");
+    assert!(clicked.contains("the page changed ("), "{clicked}");
     let found = ok(&runtime, &browser, find("thanks list"));
     assert!(found.contains("Thanks, Tayyab, you are on the list."), "{found}");
     assert!(

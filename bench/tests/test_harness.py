@@ -395,7 +395,7 @@ class FalsePositiveTest(unittest.TestCase):
 
 class RefStabilityTest(unittest.TestCase):
     def test_references_are_read_from_each_engines_format(self) -> None:
-        ours = "map 1 x\nL0\npb page | 2 links\nL1\npb page\n e1v link \"Skydive\" -> a.com/\n f3 field \"Name\""
+        ours = "map 1 x\nL0\npb page | 2 links\nL1\npb page\n e1v link \"Skydive\" -> a.com/\n group \"You\"\n f3 field \"Name\""
         self.assertEqual(
             refs.ours_pairs(ours),
             [("pb", "page"), ("e1v", 'link "Skydive" -> a.com/'), ("f3", 'field "Name"')],
@@ -409,8 +409,18 @@ class RefStabilityTest(unittest.TestCase):
         first = [("a", "link x"), ("b", "link x"), ("c", "link 3 hours ago"), ("d", "button go")]
         second = [("a", "link x"), ("q", "link x"), ("c", "link 4 hours ago"), ("d", "button go")]
         self.assertEqual(
-            refs.stability(first, second), {"elements_first": 4, "elements_second": 4, "matched": 3, "same": 2}
+            refs.stability(first, second),
+            {"elements_first": 4, "elements_second": 4, "matched": 3, "same": 2, "misdirected": 1, "gone": 1},
         )
+
+    def test_the_summary_pools_misdirected_references(self) -> None:
+        first = [("a", "link x"), ("b", "link y"), ("c", "link z")]
+        shifted = [("a", "link new"), ("b", "link x"), ("c", "link y"), ("d", "link z")]
+        page = {"url": "https://a.test/", **refs.stability(first, shifted)}
+        summary = refs.summarize([page, {"url": "https://b.test/", "excluded": "load 1 failed: x"}])
+        self.assertEqual(summary["stability_pct"], 0.0)
+        self.assertEqual((summary["references_misdirected"], summary["misdirected_pct"]), (3, 100.0))
+        self.assertEqual((summary["pages_measured"], summary["references_gone"]), (1, 0))
 
 
 class CostPassTest(unittest.TestCase):

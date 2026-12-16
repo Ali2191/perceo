@@ -1156,7 +1156,7 @@ impl<'a> Analyser<'a> {
 
 /// Query parameters that identify a campaign or a click, not a page. They are
 /// removed from printed targets and ignored when comparing destinations.
-fn is_tracking_parameter(name: &str) -> bool {
+pub(crate) fn is_tracking_parameter(name: &str) -> bool {
     const EXACT: [&str; 24] = [
         "fbclid",
         "gclid",

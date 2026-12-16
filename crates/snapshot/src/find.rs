@@ -46,6 +46,7 @@ use perceo_dom::{Document, NodeId};
 use url::Url;
 
 use crate::page::{self, Page};
+use crate::references::reference;
 use crate::text::{self, estimate_eighths, EIGHTHS, LINE_BREAK_EIGHTHS};
 use crate::FORMAT_VERSION;
 
@@ -346,14 +347,14 @@ fn without_marks(text: &str) -> &str {
     text.trim_start_matches(['#', '-', '>', ' '])
 }
 
-fn candidates(page: &Page) -> Vec<Candidate> {
+fn candidates(document: &Document, page: &Page) -> Vec<Candidate> {
     let mut all: Vec<Candidate> = Vec::with_capacity(page.blocks.len() + page.items.len());
     let mut names: HashMap<u32, &str> = HashMap::with_capacity(page.items.len());
     for block in &page.blocks {
         all.push(Candidate {
             order: block.order,
             landmark: block.landmark,
-            reference: text::reference('t', block.anchor),
+            reference: reference(document, 't', block.anchor),
             interactive: false,
             is_heading: block.is_heading,
             stems: stems(&block.text),
@@ -382,7 +383,7 @@ fn candidates(page: &Page) -> Vec<Candidate> {
         all.push(Candidate {
             order: item.order,
             landmark: item.landmark,
-            reference: text::reference('e', item.id),
+            reference: reference(document, 'e', item.id),
             interactive: true,
             is_heading: false,
             stems: item_stems,
@@ -688,7 +689,7 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
     let root = options.region.unwrap_or_else(|| document.root());
     let page = page::analyse(document, visibility, parsed_url.as_ref(), root);
     let terms = query_terms(query);
-    let mut all = candidates(&page);
+    let mut all = candidates(document, &page);
     score(&mut all, &terms);
 
     let mut out = Lines::default();
@@ -844,12 +845,12 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
     // The selection counted lines one by one; what is printed also has a
     // marker line wherever the region changes. Render, and if that went over
     // the budget, give up the last choices until it fits.
-    let mut rendered = render(&page, &all, [&heading_of, &term_of], &chosen, &out);
+    let mut rendered = render(document, &page, &all, [&heading_of, &term_of], &chosen, &out);
     while rendered.0.eighths > budget && picked.len() > 1 {
         if let Some(dropped) = picked.pop() {
             chosen.remove(&dropped);
         }
-        rendered = render(&page, &all, [&heading_of, &term_of], &chosen, &out);
+        rendered = render(document, &page, &all, [&heading_of, &term_of], &chosen, &out);
     }
     let (out, hits) = rendered;
     Found {
@@ -863,6 +864,7 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
 /// Prints the chosen candidates after `header`, in document order, each
 /// under its region marker and with the heading above it for context.
 fn render(
+    document: &Document,
     page: &Page,
     all: &[Candidate],
     context_of: [&[Option<usize>]; 2],
@@ -889,7 +891,7 @@ fn render(
             let landmark = &page.landmarks[candidate.landmark];
             out.push(&format!(
                 "{} {}",
-                text::reference(landmark.prefix, landmark.id),
+                reference(document, landmark.prefix, landmark.id),
                 landmark.role
             ));
             current_landmark = candidate.landmark;

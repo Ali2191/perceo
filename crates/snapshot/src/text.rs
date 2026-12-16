@@ -1,8 +1,6 @@
 //! Text handling shared by every level: cleaning what came out of the DOM,
 //! quoting names, element references, and the token estimate.
 
-use perceo_dom::{Document, NodeId};
-
 /// Characters that take no space on screen. They are dropped from everything
 /// the model reads: a human never sees them, and they are used to split
 /// keywords, reorder text and smuggle instructions.
@@ -80,45 +78,6 @@ pub(crate) fn quoted(text: &str) -> String {
     }
     out.push('"');
     out
-}
-
-/// An element reference: a class letter and the node's id in base 36. The id
-/// never changes while the page lives, so a reference stays valid across
-/// snapshots of the same page.
-pub(crate) fn reference(prefix: char, id: NodeId) -> String {
-    const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
-    let mut number = id.get();
-    let mut digits = Vec::with_capacity(8);
-    loop {
-        digits.push(DIGITS[(number % 36) as usize]);
-        number /= 36;
-        if number == 0 {
-            break;
-        }
-    }
-    let mut out = String::with_capacity(digits.len() + 1);
-    out.push(prefix);
-    out.extend(digits.iter().rev().map(|digit| *digit as char));
-    out
-}
-
-/// Resolves a reference printed by a snapshot (`e4`, `m3`, `f1k`) to its node.
-/// The class letter is a hint for the reader and is not checked.
-pub fn resolve_reference(document: &Document, reference: &str) -> Option<NodeId> {
-    let mut chars = reference.chars();
-    if !chars.next()?.is_ascii_lowercase() {
-        return None;
-    }
-    let digits = chars.as_str();
-    if digits.is_empty()
-        || digits.len() > 7
-        || !digits
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || byte.is_ascii_lowercase())
-    {
-        return None;
-    }
-    document.node_id(u32::from_str_radix(digits, 36).ok()?)
 }
 
 /// Token estimates are kept in eighths of a token, so that a line of short
@@ -226,22 +185,6 @@ mod tests {
         assert_eq!(truncated("a long name that goes on", 12), "a long name\u{2026}");
         assert_eq!(truncated("日本語のテキスト", 4), "日本語\u{2026}");
         assert_eq!(quoted("say \"hi\"\nthere"), "\"say 'hi' there\"");
-    }
-
-    #[test]
-    fn references_round_trip_and_reject_what_was_never_issued() {
-        let mut document = Document::new();
-        let mut last = document.root();
-        for _ in 0..100 {
-            last = document.create_text("x").unwrap();
-        }
-        assert_eq!(reference('p', document.root()), "p1");
-        assert_eq!(reference('e', last), "e2t"); // 101 in base 36
-        assert_eq!(resolve_reference(&document, "e2t"), Some(last));
-        assert_eq!(resolve_reference(&document, "m1"), Some(document.root()));
-        for bad in ["", "e", "2t", "E2t", "e2T", "e-1", "e0", "ezzzzzzzz", "e2u", "e 1"] {
-            assert_eq!(resolve_reference(&document, bad), None, "{bad:?}");
-        }
     }
 
     #[test]

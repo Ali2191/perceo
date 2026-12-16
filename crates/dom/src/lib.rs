@@ -17,6 +17,7 @@
 //! attributes), mutation records, or reclaiming the space of detached nodes
 //! before the page ends. Parsing lives in `perceo-html`.
 
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::num::NonZeroU32;
 
@@ -173,6 +174,64 @@ pub struct Document {
     atom_names: Vec<Box<str>>,
     atom_ids: HashMap<Box<str>, Atom>,
     quirks_mode: QuirksMode,
+    labels: RefCell<Labels>,
+}
+
+/// Numbers given to nodes by whoever names them to the outside (the snapshot's
+/// references). They live with the document so that a node keeps its number
+/// for as long as the page lives; the document itself does not use them.
+#[derive(Debug, Default)]
+pub struct Labels {
+    numbers: HashMap<NodeId, u32>,
+    nodes: HashMap<u32, NodeId>,
+    nodes_seen: usize,
+}
+
+impl Labels {
+    /// The number of a node, if it has one.
+    pub fn get(&self, id: NodeId) -> Option<u32> {
+        self.numbers.get(&id).copied()
+    }
+
+    /// The node with this number.
+    pub fn node(&self, number: u32) -> Option<NodeId> {
+        self.nodes.get(&number).copied()
+    }
+
+    /// Gives a node its number. Returns false, and changes nothing, if the
+    /// node already has one or the number is taken.
+    pub fn insert(&mut self, id: NodeId, number: u32) -> bool {
+        if self.numbers.contains_key(&id) || self.nodes.contains_key(&number) {
+            return false;
+        }
+        self.numbers.insert(id, number);
+        self.nodes.insert(number, id);
+        true
+    }
+
+    /// How many nodes have a number.
+    pub fn len(&self) -> usize {
+        self.numbers.len()
+    }
+
+    /// True if no node has a number.
+    pub fn is_empty(&self) -> bool {
+        self.numbers.is_empty()
+    }
+
+    /// The document's node count when its elements were last numbered.
+    pub fn nodes_seen(&self) -> usize {
+        self.nodes_seen
+    }
+
+    /// Records that every node up to this count was looked at.
+    pub fn set_nodes_seen(&mut self, count: usize) {
+        self.nodes_seen = count;
+    }
+
+    fn memory_bytes(&self) -> usize {
+        (self.numbers.capacity() + self.nodes.capacity()) * (size_of::<(NodeId, u32)>() + 1)
+    }
 }
 
 impl Default for Document {
@@ -197,6 +256,7 @@ impl Document {
             text: String::new(),
             atom_names: Vec::new(),
             atom_ids: HashMap::new(),
+            labels: RefCell::default(),
             quirks_mode: QuirksMode::NoQuirks,
         }
     }
@@ -227,10 +287,17 @@ impl Document {
         self.nodes.len()
     }
 
+    /// The numbers given to nodes so far (see [`Labels`]). In a cell because
+    /// naming a node does not change the document.
+    pub fn labels(&self) -> &RefCell<Labels> {
+        &self.labels
+    }
+
     /// Bytes this document holds on the heap (capacity, not just length).
     pub fn memory_bytes(&self) -> usize {
         let atoms: usize = self.atom_names.iter().map(|name| name.len()).sum();
-        self.nodes.capacity() * size_of::<Node>()
+        self.labels.borrow().memory_bytes()
+            + self.nodes.capacity() * size_of::<Node>()
             + self.attrs.capacity() * size_of::<Attr>()
             + self.text.capacity()
             + self.atom_names.capacity() * size_of::<Box<str>>()

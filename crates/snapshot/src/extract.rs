@@ -49,6 +49,7 @@ use serde_json::{Map, Number, Value};
 use url::Url;
 
 use crate::page::{self, Page};
+use crate::references::reference;
 use crate::text::{self, push_collapsed};
 
 /// A string value is cut at this many characters.
@@ -265,7 +266,7 @@ fn convert(kind: Kind, text: &str) -> Option<Value> {
 
 impl<'a> Extractor<'a> {
     fn reference(&self, id: NodeId) -> Value {
-        Value::String(text::reference('t', id))
+        Value::String(reference(self.document, 't', id))
     }
 
     /// The text a human sees inside `root`, collapsed.
@@ -689,7 +690,7 @@ impl<'a> Extractor<'a> {
             });
             if let Some(value) = item.and_then(|item| convert(kind, item)) {
                 data.push(value);
-                sources.push(Value::String(text::reference('t', block.anchor)));
+                sources.push(self.reference(block.anchor));
             }
         }
     }

@@ -102,6 +102,15 @@ def ours_bin() -> Path:
 
 def ours_info() -> dict[str, str]:
     """Which build of our engine is measured: its version line and the commit it was built from."""
+    kept = OURS_BIN.with_suffix(".commit")  # beside a kept binary (PERCEO_BIN): the commit it was built from
+    if kept.is_file():
+        return {
+            "version": _command_output([str(OURS_BIN), "--version"]),
+            "binary_sha256": hashlib.sha256(ours_bin().read_bytes()).hexdigest(),
+            "commit": kept.read_text().strip(),
+            "engine_sources_modified": False,
+            "javascript": "none: pages are loaded statically, no page script is fetched or run",
+        }
     status = _command_output(["git", "-C", str(REPO_DIR), "status", "--porcelain", "--", "crates", "Cargo.toml", "Cargo.lock"])
     return {
         "version": _command_output([str(OURS_BIN), "--version"]),

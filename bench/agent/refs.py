@@ -23,6 +23,21 @@ page was loaded again (a new session, a retry, a page re-opened). The 14 Dec
   Reported per page and pooled over all matched elements, with the median.
   A page where either load failed, or with no matched element, is left out
   and listed.
+- Added on 16 Dec 2026, before the new references were measured: our references
+  are now derived from what an element is, and elements are matched here by
+  their description, so the figure above is partly true by construction. The
+  second figure is not: **misdirected** = references of the first load that
+  exist in the second load and stand for an element with another description
+  (an agent using one would act on the wrong element), as a share of the
+  first load's references. References that no longer exist are harmless (the
+  agent is told so) and are counted as **gone**. An element that stayed and
+  only changed its text ("3 hours ago") is counted as misdirected too, which
+  makes this an upper limit for references that are positions.
+- Corrected on 16 Dec 2026: the lines `group "..."` in our output are headings
+  without a reference, but were read as elements whose reference is "group",
+  which never changes. That raised our own figure of 15 Dec (96.2%). The
+  comparison of 16 Dec measures both versions with the corrected reader. The rule and the target
+  above are unchanged.
 
 Usage:
     bench/.venv/bin/python bench/agent/refs.py [--engine all|ours|...] [--limit N] [--out PATH]
@@ -70,7 +85,8 @@ OURS_TIMEOUT_S = 60
 Pairs = list[tuple[str, str]]
 
 # ours, L1:  " e1v link "Skydive" -> openai.com/..."   (a reference, then the element)
-OURS_LINE = re.compile(r"^\s*([a-z][0-9a-z]*)\s+(\S.*)$")
+# A line `group "Pizza Size"` is a heading without a reference.
+OURS_LINE = re.compile(r"^\s*(?!group\s)([a-z][0-9a-z]*)\s+(\S.*)$")
 # Obscura:   'ref=e1-12 a "Skydive" role=link'
 OBSCURA_REF = re.compile(r"\bref=(\S+)")
 # agent-browser: '- link "Skydive" [ref=e12]'
@@ -116,7 +132,17 @@ def stability(first: Pairs, second: Pairs) -> dict[str, int]:
         if index < len(later[description]):
             matched += 1
             same += reference == later[description][index]
-    return {"elements_first": len(first), "elements_second": len(second), "matched": matched, "same": same}
+    now = dict(second)
+    misdirected = sum(reference in now and now[reference] != description for reference, description in first)
+    gone = sum(reference not in now for reference, _ in first)
+    return {
+        "elements_first": len(first),
+        "elements_second": len(second),
+        "matched": matched,
+        "same": same,
+        "misdirected": misdirected,
+        "gone": gone,
+    }
 
 
 def read_ours(url: str, javascript: bool) -> str:
@@ -170,6 +196,8 @@ def summarize(pages: list[dict[str, Any]]) -> dict[str, Any]:
     measured = [page for page in pages if "excluded" not in page]
     matched = sum(page["matched"] for page in measured)
     same = sum(page["same"] for page in measured)
+    first = sum(page["elements_first"] for page in measured)
+    misdirected = sum(page["misdirected"] for page in measured)
     per_page = [100 * page["same"] / page["matched"] for page in measured]
     return {
         "pages": len(pages),
@@ -180,6 +208,10 @@ def summarize(pages: list[dict[str, Any]]) -> dict[str, Any]:
         "stability_pct": round(100 * same / matched, 2) if matched else None,
         "stability_median_page_pct": median(per_page, 2),
         "pages_fully_stable": sum(page["same"] == page["matched"] for page in measured),
+        "references_first_load": first,
+        "references_misdirected": misdirected,
+        "misdirected_pct": round(100 * misdirected / first, 2) if first else None,
+        "references_gone": sum(page["gone"] for page in measured),
         "elements_unmatched_first_load": sum(page["elements_first"] - page["matched"] for page in measured),
     }
 
