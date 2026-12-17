@@ -1220,6 +1220,55 @@ more than that gained nothing: a budget of 1,200 tokens in place of 1,000 found 
   the two large losses (wayfair, lite.duckduckgo.com) were robot checks that both versions
   met when the pages were loaded again.
 
+### 15.5 The final run: where it stands (stopped 17 Dec, 16:37)
+
+Tayyab stopped the run because the Mac had to be switched off. It had started
+at 15:38:51. Two of its eight parts had finished, and they are valid:
+
+| Part | State |
+|---|---|
+| Tasks, new version and Obscura | **done** 15:54:38, `agent-tasks-2026-12-17-after.json` |
+| Hold-out 3, new version, Obscura, Moli | **done** 16:31:50, `agent-tokens-holdout3-2026-12-17-after.json` |
+| Hold-out 3, old version | stopped after 18 of 50 pages, **not used** |
+| In-sample, new and old version | not run |
+| Hold-out 2, new and old version | not run |
+| Reference stability, new version | not run |
+
+| Target | Result so far | Met? |
+|---|---|---|
+| Hold-out 3, overview + `find`: answers at least 94% | **112 of 118, 94.9%** | **met** |
+| same, median tokens at most 800 | **670** | **met** |
+| same, no question above 1,500 tokens | highest 1,408 | **met** |
+| Tasks done, at least 25 of 30 | 25 (Obscura 23) | **met** |
+| Tokens per task, median at most 900 | 774 cold, 797 warm (Obscura 1,632) | **met** |
+| Reference stability at least 99% | not run | open |
+
+- **The answer target is met by one answer.** 111 of 118 would be 94.1%, 110 would
+  be 93.2%. Two questions were read a second time with scripts (15.2);
+  counted as missed, the result is 110 of 118, **93.2%, under the target**.
+- **There is no "before" on hold-out 3 yet**, so nothing is claimed about how much better the
+  new version is on unseen pages.
+- **Hold-out 3 is spent for the new version.** It was read once and is not read again
+  by it. The engine stays as it is, so the old version can still be read there.
+- The charger came out at 15:55:09, so the hold-out 3 part ran on battery,
+  against our own rule. The Mac did not sleep and the log shows no outage. Token
+  counts and answers do not depend on power; load times can, and none are quoted from that part.
+- The old version will be read in another sitting than the new one. Pages can change in
+  between; say so beside the comparison.
+- The five tasks that fail are the same five as in section 14.
+
+**To finish it:** charger in, lid open, engine unchanged (no change under `crates/`
+since `a8a6f69`, which both `bf171d4` and the saved binary contain). It runs only the
+missing parts, waits for the charger before each one, and logs to `bench/.cache/final-s7/resume.log`:
+
+```
+cd ~/Projects/perceo && caffeinate -is bench/.cache/final-s7/resume.sh
+```
+
+Then: this table completed, the README's "Latest" block, and its 90.2% explained
+(101 of the 112 questions valid in that run; 90.9% is 100 of the 110 that both
+versions were asked).
+
 ## Failures and things that went wrong
 
 - **16 Dec: the lid was closed twice** (14:15 to 14:26 and about 15:45 to
