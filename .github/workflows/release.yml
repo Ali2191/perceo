@@ -1,0 +1,90 @@
+name: Release
+
+# Builds the binaries and puts them in a DRAFT release, which only people with
+# write access see. A person looks at it and publishes it; that creates the tag.
+#   gh workflow run release.yml
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # The same toolchain as ci.yml, for the reason given there.
+  RUSTUP_TOOLCHAIN: "1.95.0"
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            os: macos-latest
+          # The oldest runner: a binary needs the glibc it was built with, or newer.
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the Rust toolchain
+        run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - name: Build
+        run: cargo build --release --locked -p perceo-cli
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+      - name: Check and pack
+        run: scripts/package.sh "${{ matrix.target }}" "v$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.target }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    name: Draft release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums
+        run: cd dist && sha256sum -- *.tar.gz | tee SHA256SUMS
+      - name: The install script installs this release
+        run: |
+          version="v$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)"
+          grep -qx "DEFAULT_VERSION=\"$version\"" install.sh
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          PERCEO_DOWNLOAD_URL="file://$PWD/dist" PERCEO_INSTALL_DIR="$RUNNER_TEMP/bin" sh install.sh
+          test "$("$RUNNER_TEMP/bin/perceo" eval '6 * 7')" = 42
+          # And on a plain Debian 12, which has nothing but the base system.
+          docker run --rm -v "$RUNNER_TEMP/bin:/perceo:ro" debian:12-slim /perceo/perceo eval '6 * 7'
+      - name: Create or refresh the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          if [ "$state" = false ]; then
+            echo "$VERSION is published already: raise the version in Cargo.toml and install.sh" >&2
+            exit 1
+          fi
+          if [ "$state" = true ]; then
+            gh release delete "$VERSION" --repo "$GITHUB_REPOSITORY" --yes
+          fi
+          gh release create "$VERSION" dist/*.tar.gz dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --draft --prerelease --target "$GITHUB_SHA" --title "Perceo ${VERSION#v}" \
+            --notes "Private alpha, built from $GITHUB_SHA. What works and what does not: see the README. Install: see the README; check by hand with \`sha256sum -c SHA256SUMS --ignore-missing\`."

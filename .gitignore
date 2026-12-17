@@ -1,6 +1,9 @@
 # Rust
 /target/
 
+# Release archives (scripts/package.sh)
+/dist/
+
 # Benchmark downloads, virtualenv and scratch output (re-created by bench/setup.sh)
 /bench/.cache/
 /bench/.venv/
