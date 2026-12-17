@@ -714,6 +714,7 @@ impl Browser {
     /// Clicks an element of a page that runs its scripts.
     async fn click_live(&mut self, index: usize, element: NodeId, reference: &str) -> Result<String, String> {
         let live = live_page(&mut self.tabs[index]);
+        live.scripts.renew_timers();
         let before = live.scripts.report().mutations;
         let navigation = click_events(live, element, reference)?;
         self.finish_action(index, before, navigation, &format!("clicked {reference}"))
@@ -781,6 +782,7 @@ impl Browser {
         let (filled, changed) = match &mut self.tabs[index].view {
             View::Static(page) => (actions::fill(&mut page.document, element, value), None),
             View::Live(live) => {
+                live.scripts.renew_timers();
                 let before = live.scripts.report().mutations;
                 let filled = live
                     .scripts

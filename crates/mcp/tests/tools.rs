@@ -158,6 +158,23 @@ var timer = setInterval(function () {
 }, 200);
 </script></body></html>"#;
 
+/// A page with a timer that never ends, whose button and field answer late.
+const TICKING: &str = r#"<!doctype html><html><head><title>Auction</title></head><body><main><h1>Auction</h1>
+<p>The clock on this page never stops while the auction is open. Bids are checked for a moment before they are shown to everyone, so the answer to a bid comes a little later.</p>
+<button id=bid type=button>Place bid</button><label>Your name <input id=name></label><p id=bids>No bids</p><p id=greeting></p></main>
+<script>
+// Uses up the time a page's timers get while it loads.
+(function tick() { setTimeout(tick, 400); document.getElementById('bids').dataset.tick = String(performance.now()); })();
+var bids = 0;
+document.getElementById('bid').addEventListener('click', function () {
+  setTimeout(function () { bids += 1; document.getElementById('bids').textContent = 'Bids so far: ' + bids; }, 900);
+});
+document.getElementById('name').addEventListener('input', function () {
+  var name = this.value;
+  setTimeout(function () { document.getElementById('greeting').textContent = 'Bidding as ' + name; }, 900);
+});
+</script></body></html>"#;
+
 /// A page that sends its visitor on.
 const REDIRECTING: &str = r#"<!doctype html><html><head><title>One moment</title></head><body>
 <p>One moment, please. You are being sent to the page you asked for.</p>
@@ -207,6 +224,7 @@ fn route(method: &str, path: &str, body: &str) -> (u16, String) {
         ("GET", "/endless") => (200, ENDLESS.to_owned()),
         ("GET", "/job") => (200, JOB.to_owned()),
         ("GET", "/job-state") => (200, String::from("Download export-7.csv")),
+        ("GET", "/ticking") => (200, TICKING.to_owned()),
         ("GET", "/redirecting") => (200, REDIRECTING.to_owned()),
         ("GET", "/no-button") => (
             200,
@@ -933,6 +951,40 @@ fn a_page_still_works_after_a_long_wait() {
     fails(&runtime, &browser, wait_for("Never there", 11.0));
     ok(&runtime, &browser, click(&button));
     assert!(ok(&runtime, &browser, snapshot(2)).contains("Five stars from Ayesha"));
+}
+
+/// Opens the page whose timer has used up its time, and returns its level 1 map.
+fn open_ticking(runtime: &tokio::runtime::Runtime, browser: &BrowserHandle) -> String {
+    let (base, _) = serve();
+    let opened = ok(
+        runtime,
+        browser,
+        open(&format!("{base}/ticking"), 1, JavaScript::Always),
+    );
+    assert!(opened.contains("read with scripts"), "{opened}");
+    opened
+}
+
+#[test]
+fn a_click_shows_its_late_effect_on_a_page_whose_timer_never_ends() {
+    let (runtime, browser) = (runtime(), browser(4));
+    let button = reference_of(&open_ticking(&runtime, &browser), "Place bid");
+    for bids in 1..=3 {
+        ok(&runtime, &browser, click(&button));
+        let text = ok(&runtime, &browser, snapshot(2));
+        assert!(text.contains(&format!("Bids so far: {bids}")), "{text}");
+    }
+}
+
+#[test]
+fn a_fill_shows_its_late_effect_on_a_page_whose_timer_never_ends() {
+    let (runtime, browser) = (runtime(), browser(4));
+    let field = reference_of(&open_ticking(&runtime, &browser), "Your name");
+    for name in ["Ayesha", "Bilal"] {
+        ok(&runtime, &browser, fill(&field, name));
+        let text = ok(&runtime, &browser, snapshot(2));
+        assert!(text.contains(&format!("Bidding as {name}")), "{text}");
+    }
 }
 
 #[test]
