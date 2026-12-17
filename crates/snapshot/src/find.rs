@@ -84,6 +84,8 @@ const ALWAYS_KEPT: usize = 3;
 const WEAK_SHARE: f32 = 0.5;
 /// So many weak matches come before the page's opening.
 const BEFORE_OPENING: usize = 5;
+/// So many sentences and headings of the opening come before the other matches.
+const OPENING_BLOCKS: usize = 5;
 /// A line of at least this many words is a sentence rather than a menu entry.
 const PROSE_STEMS: usize = 8;
 /// A block of at most this many words is one thought; a longer one holds only
@@ -105,8 +107,6 @@ const SPELLED_OUT_BONUS: f32 = 2.0;
 /// Matches below the cutoff are added only while the answer is shorter than
 /// this many tokens: a short answer leaves room for a second guess.
 const LEAST_TOKENS: usize = 450;
-/// The same when some candidate holds every word of the query.
-const LEAST_TOKENS_WHEN_ONE_HOLDS_ALL: usize = 300;
 /// So many blocks of the page's lead are returned with every answer,
 const LEAD_BLOCKS: usize = 2;
 /// taken from its first so many blocks of sentences;
@@ -892,10 +892,10 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
                 .map(|candidate| line_cost(&candidate.text) + estimate_eighths(&candidate.reference) + 2)
                 .sum::<usize>()
             <= options.budget * EIGHTHS;
-    let (cutoff, least_tokens) = if best_share > 0.999 {
-        (SHARE_WHEN_ONE_HOLDS_ALL, LEAST_TOKENS_WHEN_ONE_HOLDS_ALL)
+    let cutoff = if best_share > 0.999 {
+        SHARE_WHEN_ONE_HOLDS_ALL
     } else {
-        (SHARE_OF_BEST * best_share, LEAST_TOKENS)
+        SHARE_OF_BEST * best_share
     };
     // Those that miss the cutoff are only used to reach the least length.
     let mut rank = 0;
@@ -905,13 +905,13 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
         rank <= ALWAYS_KEPT || candidate.share >= cutoff || (whole && !candidate.interactive)
     });
     let mut ranked = kept;
-    let least = out.eighths + least_tokens * EIGHTHS;
+    let least = out.eighths + LEAST_TOKENS * EIGHTHS;
     if whole || best_share < WEAK_SHARE {
-        // Weak matches: the best few, then the page's text from the top of its
-        // main region (or of the page, if it has none), then whatever text
-        // comes before it, then the other matches. Sentences and headings come
-        // before short lines, which at the top of a page are mostly menus.
-        let other_matches = ranked.split_off(ranked.len().min(if whole { usize::MAX } else { BEFORE_OPENING }));
+        // Weak matches: the best few, then the sentences and headings at the
+        // top of the page's main region (or of the page, if it has none), then
+        // the other matches, then the rest of the page's text from that top.
+        // Short lines come last: at the top of a page they are mostly menus.
+        let mut other_matches = ranked.split_off(ranked.len().min(if whole { usize::MAX } else { BEFORE_OPENING }));
         let main_start = all
             .iter()
             .position(|candidate| page.landmarks[candidate.landmark].role == "main")
@@ -922,7 +922,14 @@ pub fn find(document: &Document, visibility: &dyn Visibility, url: &str, query: 
             .filter(|index| !all[*index].interactive && !already.contains(index))
             .collect();
         if !whole {
-            opening.sort_by_key(|index| !all[*index].is_heading && all[*index].stems.len() < PROSE_STEMS);
+            let is_prose = |index: &usize| all[*index].is_heading || all[*index].stems.len() >= PROSE_STEMS;
+            opening.sort_by_key(|index| !is_prose(index));
+            let prose = opening
+                .iter()
+                .take(OPENING_BLOCKS)
+                .take_while(|index| is_prose(index))
+                .count();
+            other_matches.extend(opening.split_off(prose));
         }
         ranked.extend(opening);
         ranked.extend(other_matches);

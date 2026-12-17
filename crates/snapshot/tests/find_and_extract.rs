@@ -608,3 +608,30 @@ fn a_page_that_is_one_long_block_is_cut_to_the_section_asked_for() {
     );
     assert!(found.contains("17. No Promises."), "{found}");
 }
+
+#[test]
+fn a_dimension_is_found_by_the_question_for_it() {
+    let page = format!(
+        "<h1>Brio</h1><table><tr><th>Basin</th><td>Vela</td></tr><tr><th>Length</th><td>2,850 km</td></tr></table>{}",
+        sections_about("The Brio river", 40)
+    );
+    let found = ask("Brio", &page, "How long is the river?");
+    assert!(found.contains("Length | 2,850 km"), "{found}");
+}
+
+#[test]
+fn a_weak_match_prefers_other_matches_to_more_of_the_opening() {
+    let loud: String = (0..9)
+        .map(|n| format!("<p>The stage number {n} is loud.</p>"))
+        .collect();
+    let page = format!(
+        "<h1>Sun</h1>{}<h2>Fate</h2>{loud}<p>Its final stage is a white dwarf.</p>",
+        filler(60)
+    );
+    let found = ask(
+        "Sun",
+        &page,
+        "Into which kind of star does stage nine collapse eventually?",
+    );
+    assert!(found.contains("white dwarf"), "{found}");
+}

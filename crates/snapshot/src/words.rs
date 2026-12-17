@@ -93,6 +93,11 @@ const STOP_WORDS: &[&str] = &[
     "years",
 ];
 
+/// Stop words that carry a question when little else does: "After whom is it
+/// named?" They are kept when fewer than [`ENOUGH_TERMS`] other words are left.
+const NAMING_WORDS: &[&str] = &["called", "name", "named", "names"];
+const ENOUGH_TERMS: usize = 2;
+
 /// Irregular forms a stemmer cannot relate, each with its base form.
 const IRREGULAR: &[(&str, &str)] = &[
     ("became", "become"),
@@ -162,7 +167,16 @@ const SAME_THING: &[&[&str]] = &[
     ],
     &["found", "founder", "establish", "start", "begin", "create", "launch"],
     &["turn", "transform", "convert"],
-    &["large", "big", "size"],
+    // "How long is it?" is answered by a length.
+    &["large", "big", "size", "area"],
+    &["long", "length"],
+    &["tall", "high", "height", "elevation"],
+    &["deep", "depth"],
+    &["wide", "width"],
+    &["old", "age"],
+    &["fast", "speed"],
+    &["heavy", "weight", "mass"],
+    &["far", "distance"],
     &["compute", "computation", "calculate", "calculation"],
     &["error", "err"],
     &["win", "award", "receive", "recipient"],
@@ -229,6 +243,26 @@ pub(crate) fn stem(word: &str) -> String {
     ENGLISH.stem(spelled.as_deref().unwrap_or(base)).into_owned()
 }
 
+/// The parts of an identifier such as `initialValue`, lower-cased; none for a
+/// word that does not start in lower case ("JavaScript" is one word).
+fn camel_parts(word: &str) -> Vec<String> {
+    let mut parts = vec![String::new()];
+    let mut previous = None;
+    for c in word.chars() {
+        if c.is_uppercase() && previous.is_some_and(char::is_lowercase) {
+            parts.push(String::new());
+        }
+        if let Some(part) = parts.last_mut() {
+            part.extend(c.to_lowercase());
+        }
+        previous = Some(c);
+    }
+    if parts.len() == 1 || !word.starts_with(char::is_lowercase) {
+        parts.clear();
+    }
+    parts
+}
+
 /// The words of `text`, lower-cased and without possessive endings. A
 /// compound ("robots.txt", "e-mail", "snake_case") gives its parts and itself.
 fn split(text: &str) -> Vec<String> {
@@ -271,9 +305,15 @@ fn split(text: &str) -> Vec<String> {
     out
 }
 
-/// The stems of the words in `text`.
+/// The stems of the words in a page's `text`. An identifier such as
+/// `initialValue` gives its parts too, so that "initial value" finds it.
 pub(crate) fn stems(text: &str) -> Vec<String> {
-    split(text).iter().map(|word| stem(word)).collect()
+    let mut stems: Vec<String> = split(text).iter().map(|word| stem(word)).collect();
+    if text.contains(char::is_uppercase) {
+        let parts = text.split(|c: char| !c.is_alphanumeric()).flat_map(camel_parts);
+        stems.extend(parts.map(|part| stem(&part)));
+    }
+    stems
 }
 
 /// One word of a query.
@@ -339,7 +379,8 @@ impl Term {
     }
 }
 
-/// The query's words without the stop words (with them, if nothing else is left).
+/// The query's words without the stop words (with some or all of them, if
+/// little or nothing else is left).
 pub(crate) fn query_terms(query: &str) -> Vec<Term> {
     let all = split(query);
     let kept: Vec<Term> = all
@@ -347,10 +388,18 @@ pub(crate) fn query_terms(query: &str) -> Vec<Term> {
         .filter(|word| !STOP_WORDS.contains(&word.as_str()))
         .map(|word| Term::new(word))
         .collect();
-    if kept.is_empty() {
+    if kept.len() >= ENOUGH_TERMS {
+        return kept;
+    }
+    let with_naming_words: Vec<Term> = all
+        .iter()
+        .filter(|word| !STOP_WORDS.contains(&word.as_str()) || NAMING_WORDS.contains(&word.as_str()))
+        .map(|word| Term::new(word))
+        .collect();
+    if with_naming_words.is_empty() {
         all.iter().map(|word| Term::new(word)).collect()
     } else {
-        kept
+        with_naming_words
     }
 }
 
@@ -502,5 +551,20 @@ mod tests {
         assert!(spells_out("the Department of Defense", "dd"));
         assert!(!spells_out("the CPU is a central part", "cpu"));
         assert!(!spells_out("central unit", "cpu"));
+    }
+
+    #[test]
+    fn an_identifier_is_found_by_its_parts_and_a_name_is_one_word() {
+        assert_eq!(stems("initialValue is"), ["initialvalu", "is", "initi", "valu"]);
+        assert_eq!(stems("JavaScript"), ["javascript"]);
+        assert_eq!(stems("TCP port"), ["tcp", "port"]);
+    }
+
+    #[test]
+    fn a_question_word_is_kept_when_it_carries_the_question() {
+        let terms = |query: &str| -> Vec<String> { query_terms(query).into_iter().map(|term| term.stem).collect() };
+        assert_eq!(terms("After whom is it named?"), ["after", "name"]);
+        assert_eq!(terms("What is the largest moon called?"), ["largest", "moon"]);
+        assert_eq!(terms("What is it?"), ["what", "is", "it"]);
     }
 }
