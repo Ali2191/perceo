@@ -11,6 +11,11 @@ const PAGE: &str = "<!doctype html><html><head><title>Order status</title><style
 
 /// Serves `PAGE` at `/` (404 elsewhere) for as long as the test process lives.
 fn serve() -> u16 {
+    serve_page(PAGE)
+}
+
+/// Serves `page` at `/` (404 elsewhere) for as long as the test process lives.
+fn serve_page(page: &'static str) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     thread::spawn(move || {
@@ -27,7 +32,7 @@ fn serve() -> u16 {
                 }
                 let found = head.starts_with(b"GET / ");
                 let (status, body) = if found {
-                    ("200 OK", PAGE)
+                    ("200 OK", page)
                 } else {
                     ("404 Not Found", "<title>Gone</title><p>Nothing here.</p>")
                 };
@@ -193,6 +198,68 @@ fn find_prints_what_matches_each_query() {
     let usage = run(&["find", &url]);
     assert_eq!(usage.status.code(), Some(2));
     assert!(text(&usage.stderr).contains("at least one query"));
+}
+
+fn find_report(url: &str, arguments: &[&str]) -> serde_json::Value {
+    let mut all = vec!["find", url, "--json", "--allow-private-network"];
+    all.extend(arguments);
+    let output = run(&all);
+    assert!(output.status.success(), "{}", text(&output.stderr));
+    serde_json::from_slice(&output.stdout).expect("one JSON object")
+}
+
+#[test]
+fn find_reads_the_page_again_with_scripts_only_when_a_query_matches_nothing() {
+    let url = format!(
+        "http://127.0.0.1:{}/",
+        serve_page(
+            "<!doctype html><title>Crate</title><main><p>Version nine.</p><p id=more></p></main>\
+             <script>document.getElementById('more').textContent='Licensed under Zlib.'</script>"
+        )
+    );
+    let report = find_report(&url, &["which licence", "version"]);
+    let (licence, version) = (&report["finds"][0], &report["finds"][1]);
+    assert!(
+        licence["text"].as_str().unwrap().contains("Licensed under Zlib."),
+        "{licence}"
+    );
+    assert_eq!(licence["with_scripts"], true);
+    // A query the static page answers keeps that answer.
+    assert_eq!(version["with_scripts"], false);
+    assert!(!version["text"].as_str().unwrap().contains("Zlib"), "{version}");
+    assert!(
+        report["read_again"].as_str().unwrap().starts_with("read with scripts"),
+        "{report}"
+    );
+
+    let answered = find_report(&url, &["version"]);
+    assert!(answered.get("read_again").is_none(), "nothing was missing: {answered}");
+
+    let off = find_report(&url, &["which licence", "--static-only"]);
+    assert_eq!(off["finds"][0]["matched"], 0);
+    assert!(off.get("read_again").is_none());
+
+    let both = run(&["find", &url, "licence", "--static-only", "--javascript"]);
+    assert_eq!(both.status.code(), Some(2));
+    assert!(text(&both.stderr).contains("contradict"));
+}
+
+#[test]
+fn find_keeps_the_static_page_when_its_scripts_lose_the_text() {
+    let url = format!(
+        "http://127.0.0.1:{}/",
+        serve_page(
+            "<!doctype html><title>News</title><main><p>World politics, sport and culture today. The council met on Monday and will meet again next week.</p></main>\
+             <script>document.querySelector('main').textContent='Licence error'</script>"
+        )
+    );
+    let report = find_report(&url, &["licence"]);
+    assert_eq!(report["finds"][0]["with_scripts"], false, "{report}");
+    assert_eq!(report["finds"][0]["matched"], 0);
+    assert!(
+        report["read_again"].as_str().unwrap().starts_with("read statically"),
+        "{report}"
+    );
 }
 
 #[test]

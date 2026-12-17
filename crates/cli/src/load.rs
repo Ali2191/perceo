@@ -72,7 +72,7 @@ pub(crate) fn failure(json_output: bool, mut report: Value, message: String) -> 
 
 /// Loads the page `args` names and hands it to `then`, on the I/O runtime.
 /// Every way the load can fail becomes an [`Outcome`] here.
-pub(crate) fn with_page(args: &LoadArgs, json_output: bool, then: impl FnOnce(&Loaded) -> Outcome) -> Outcome {
+pub(crate) fn with_page(args: &LoadArgs, json_output: bool, then: impl AsyncFnOnce(&Loaded) -> Outcome) -> Outcome {
     let unloaded = |message: String| failure(json_output, json!({ "requested_url": args.url }), message);
     let url = match parse_url(&args.url) {
         Ok(url) => url,
@@ -91,30 +91,18 @@ pub(crate) fn with_page(args: &LoadArgs, json_output: bool, then: impl FnOnce(&L
             Ok(client) => Arc::new(client),
             Err(err) => return unloaded(err.to_string()),
         };
-        let javascript = args.javascript.then(|| ScriptOptions {
-            user_agent: client.config().user_agent.header(),
-            wait_for_every_site: args.wait_for_every_site,
-            ..ScriptOptions::default()
-        });
-        let options = LoadOptions {
-            stylesheets: args.stylesheets,
-            javascript,
-            ..LoadOptions::default()
-        };
-        let limit = Duration::from_secs(args.timeout_seconds);
-        let message = match tokio::time::timeout(limit, perceo_runtime::load(&client, &url, &options)).await {
-            Ok(Ok(page)) => {
-                return then(&Loaded {
+        match load_page(args, &client, &url, args.javascript).await {
+            Ok(page) => {
+                then(&Loaded {
                     client,
                     page,
                     url,
                     started,
                 })
+                .await
             }
-            Ok(Err(err)) => err.to_string(),
-            Err(_) => format!("the page did not load within {} s", args.timeout_seconds),
-        };
-        failure(json_output, report(args, &url, &client, started), message)
+            Err(message) => failure(json_output, report(args, &url, &client, started), message),
+        }
     };
     match perceo_runtime::block_on(run) {
         Ok(outcome) => outcome,
@@ -122,7 +110,30 @@ pub(crate) fn with_page(args: &LoadArgs, json_output: bool, then: impl FnOnce(&L
     }
 }
 
+/// Loads `url` once, with or without its scripts, within the time allowed for a load.
+async fn load_page(args: &LoadArgs, client: &Arc<Client>, url: &Url, with_scripts: bool) -> Result<Page, String> {
+    let options = LoadOptions {
+        stylesheets: args.stylesheets,
+        javascript: with_scripts.then(|| ScriptOptions {
+            user_agent: client.config().user_agent.header(),
+            wait_for_every_site: args.wait_for_every_site,
+            ..ScriptOptions::default()
+        }),
+        ..LoadOptions::default()
+    };
+    let limit = Duration::from_secs(args.timeout_seconds);
+    match tokio::time::timeout(limit, perceo_runtime::load(client, url, &options)).await {
+        Ok(loaded) => loaded.map_err(|err| err.to_string()),
+        Err(_) => Err(format!("the page did not load within {} s", args.timeout_seconds)),
+    }
+}
+
 impl Loaded {
+    /// Loads the page again with its scripts. A failure leaves this reading as it is.
+    pub(crate) async fn read_with_scripts(&self, args: &LoadArgs) -> Result<Page, String> {
+        load_page(args, &self.client, &self.url, true).await
+    }
+
     /// The load report for this page (see [`report`]).
     pub(crate) fn report(&self, args: &LoadArgs) -> Value {
         let mut report = report(args, &self.url, &self.client, self.started);
@@ -165,13 +176,7 @@ impl Loaded {
 
     /// The element a `--region` reference names.
     pub(crate) fn region(&self, reference: Option<&str>) -> Result<Option<NodeId>, String> {
-        let Some(reference) = reference else {
-            return Ok(None);
-        };
-        resolve_reference(&self.page.document, reference)
-            .filter(|id| self.page.document.is_element(*id))
-            .map(Some)
-            .ok_or_else(|| format!("no element has the reference {reference:?} on this page"))
+        region_of(&self.page, reference)
     }
 
     /// A warning for stderr when the server did not answer 2xx.
@@ -179,6 +184,17 @@ impl Loaded {
         (!(200..300).contains(&self.page.status))
             .then(|| format!("warning: the server answered HTTP {}", self.page.status))
     }
+}
+
+/// The element of `page` a `--region` reference names.
+pub(crate) fn region_of(page: &Page, reference: Option<&str>) -> Result<Option<NodeId>, String> {
+    let Some(reference) = reference else {
+        return Ok(None);
+    };
+    resolve_reference(&page.document, reference)
+        .filter(|id| page.document.is_element(*id))
+        .map(Some)
+        .ok_or_else(|| format!("no element has the reference {reference:?} on this page"))
 }
 
 pub(crate) fn round(milliseconds: f64) -> f64 {

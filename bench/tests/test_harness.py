@@ -541,6 +541,26 @@ class TokensTrackTest(unittest.TestCase):
         self.assertEqual(p95([7.0, None], 1), 7.0)
         self.assertIsNone(p95([None]))
 
+    def test_answers_from_a_second_reading_are_also_counted_as_missed(self) -> None:
+        page = {"id": "p", "url": "https://a.test/", "category": "c"}
+        page["questions"] = [{"q": "one?", "a": ["alpha"]}, {"q": "two?", "a": ["beta"]}, {"q": "three?", "a": ["gamma"]}]
+        levels = dict.fromkeys(("0", "1", "2", "2_expanded"), "map gamma")
+        report = {"levels": levels, "text": "map", "status": 200, "total_ms": 1.0, "transfer": {"bytes_total": 1}}
+        report["stats"] = {"estimated_tokens": 1, "hidden_runs": 0}
+        found = [tokens.OursFind("alpha", False), tokens.OursFind("beta", True), tokens.OursFind("gamma", True)]
+        with (
+            mock.patch.object(tokens, "chrome_reference", return_value="<p>alpha beta gamma</p>"),
+            mock.patch.object(tokens, "ours_bin", return_value=Path("perceo")),
+            mock.patch.object(tokens, "ours_snapshot", return_value=report),
+            mock.patch.object(tokens, "ours_find", return_value=found),
+        ):
+            measured = tokens.measure_page(page, 1, ("ours",))
+        summary = tokens.summarize([measured])[tokens.PER_QUESTION]
+        self.assertEqual(summary["answers_present"], 3)
+        # "gamma" is in the static overview too, so only "beta" needed the scripts.
+        self.assertEqual(summary["answers_present_static"], 2)
+        self.assertEqual(summary["questions_read_with_scripts"], 2)
+
     def test_every_engine_has_its_readings_listed(self) -> None:
         names = tokens.reading_names(tokens.ENGINES)
         self.assertEqual(len(names), len(set(names)))

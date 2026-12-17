@@ -28,6 +28,7 @@ import os
 import queue
 import subprocess
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional, Sequence
 
@@ -247,8 +248,20 @@ def ours_command(
     return command + OURS_EXTRA_ARGUMENTS
 
 
-def ours_find(binary: Path, url: str, queries: Sequence[str], *, user_agent: str = OURS_USER_AGENT) -> list[str]:
-    """Loads `url` in a fresh `perceo` process and returns the `find` text for each query, in order.
+@dataclass(frozen=True)
+class OursFind:
+    """What `perceo find` printed for one query."""
+
+    text: str
+    # The static page had no match and the page was read again with its scripts
+    # (RESULTS.md 15.2). Always False from engines built before 17 Dec 2026.
+    with_scripts: bool
+
+
+def ours_find(
+    binary: Path, url: str, queries: Sequence[str], *, user_agent: str = OURS_USER_AGENT
+) -> list[OursFind]:
+    """Loads `url` in a fresh `perceo` process and returns what `find` gave each query, in order.
 
     Raises ReaderError when no page was loaded.
     """
@@ -264,7 +277,7 @@ def ours_find(binary: Path, url: str, queries: Sequence[str], *, user_agent: str
     finds = report.get("finds", [])
     if len(finds) != len(queries):
         raise ReaderError(f"perceo find answered {len(finds)} of {len(queries)} queries")
-    return [found["text"] for found in finds]
+    return [OursFind(found["text"], bool(found.get("with_scripts", False))) for found in finds]
 
 
 def parse_ours_report(stdout: str) -> dict[str, Any]:

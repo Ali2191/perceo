@@ -34,7 +34,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
-use crate::fallback::judge;
+use crate::fallback::{judge, reading_text};
 
 /// A static page with fewer visible words than this, and a script, is an
 /// empty shell: `open` tries its scripts at once. Fixed on 15 Dec 2026,
@@ -788,24 +788,6 @@ fn is_shell(page: &Page) -> bool {
         },
     );
     counted.stats.words < SHELL_WORDS
-}
-
-/// The whole visible text of a page, navigation included, without the
-/// snapshot's header: what the fallback rule compares.
-fn reading_text(document: &Document, style: &StaticStyle, url: &Url) -> String {
-    let full = perceo_snapshot::snapshot(
-        document,
-        style,
-        url.as_str(),
-        &Options {
-            level: Level::Text,
-            budget: None,
-            max_links: None,
-            expand_navigation: true,
-            ..Options::default()
-        },
-    );
-    full.text.lines().skip(3).collect::<Vec<_>>().join("\n")
 }
 
 /// The node a reference names, if it is an element still in the page.

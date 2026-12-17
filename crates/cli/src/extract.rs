@@ -32,7 +32,7 @@ pub(crate) fn run(args: &ExtractArgs) -> Outcome {
         // Refused before anything is fetched.
         Err(message) => return failure(args.json, json!({ "requested_url": args.load.url }), message),
     };
-    with_page(&args.load, args.json, |loaded| fill(args, &schema, loaded))
+    with_page(&args.load, args.json, async |loaded| fill(args, &schema, loaded))
 }
 
 fn fill(args: &ExtractArgs, schema: &Value, loaded: &Loaded) -> Outcome {

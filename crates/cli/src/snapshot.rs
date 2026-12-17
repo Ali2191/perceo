@@ -11,7 +11,7 @@ use crate::load::{failure, round, with_page, Loaded, Outcome};
 
 /// Runs the command to completion.
 pub(crate) fn run(args: &SnapshotArgs) -> Outcome {
-    with_page(&args.load, args.json, |loaded| render(args, loaded))
+    with_page(&args.load, args.json, async |loaded| render(args, loaded))
 }
 
 fn render(args: &SnapshotArgs, loaded: &Loaded) -> Outcome {

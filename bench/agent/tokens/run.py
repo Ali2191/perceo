@@ -37,6 +37,11 @@ and, per question, the reading the tokens target is judged on:
                          The query is the question exactly as written in
                          corpus.json; the answer strings are never given to
                          the engine. Tokens are those of both texts together.
+                         Since 17 Dec 2026 `perceo find`, like the MCP server,
+                         reads a page again with its scripts when a question
+                         matches nothing on it (RESULTS.md 15.2). Answers are
+                         therefore counted twice: as printed, and with the text
+                         of every such second reading left out.
 
 Baselines (14 Dec 2026 rules), each as it ships, with its own defaults:
 
@@ -92,6 +97,7 @@ from agent.readers import (  # noqa: E402
     OURS_USER_AGENT,
     AgentBrowser,
     ObscuraMcp,
+    OursFind,
     ReaderError,
     lightpanda_fetch,
     moli_fetch,
@@ -221,12 +227,12 @@ def join_levels(level1: str, level2: str) -> str:
 
 def read_page_ours(
     url: str, questions: Sequence[str]
-) -> tuple[dict[str, Optional[str]], dict[str, Any], Optional[list[str]]]:
+) -> tuple[dict[str, Optional[str]], dict[str, Any], Optional[list[OursFind]]]:
     """Our engine's readings of `url` (three cold processes), what the first load cost, and
-    the `find` text for each question (None if that process failed)."""
+    what `find` gave each question (None if that process failed)."""
     readings: dict[str, Optional[str]] = dict.fromkeys(OURS_READINGS)
     cost: dict[str, Any] = {}
-    finds: Optional[list[str]] = None
+    finds: Optional[list[OursFind]] = None
     try:
         report = ours_snapshot(ours_bin(), url, level=2, all_levels=True)
         levels = report["levels"]
@@ -348,9 +354,13 @@ def measure_page(page: dict[str, Any], runs: int, engines: Sequence[str] = ("obs
                 per_question_runs.append(
                     [
                         {
-                            "tokens": count_tokens(overview) + count_tokens(found),
-                            "find_tokens": count_tokens(found),
-                            "answer": answer_present(question["a"], squash(overview + "\n" + found)),
+                            "tokens": count_tokens(overview) + count_tokens(found.text),
+                            "find_tokens": count_tokens(found.text),
+                            "answer": answer_present(question["a"], squash(overview + "\n" + found.text)),
+                            "answer_static": answer_present(
+                                question["a"], squash(overview if found.with_scripts else overview + "\n" + found.text)
+                            ),
+                            "with_scripts": found.with_scripts,
                         }
                         for question, found in zip(page["questions"], finds)
                     ]
@@ -413,6 +423,10 @@ def measure_page(page: dict[str, Any], runs: int, engines: Sequence[str] = ("obs
                     "find_tokens": median((run[index]["find_tokens"] for run in per_question_runs), 0),
                     # Answerable if the answer was there in a majority of the runs.
                     "answer": sum(run[index]["answer"] for run in per_question_runs) * 2 > len(per_question_runs),
+                    # The same without the text of second readings, made with scripts.
+                    "answer_static": sum(run[index]["answer_static"] for run in per_question_runs) * 2
+                    > len(per_question_runs),
+                    "runs_with_scripts": sum(run[index]["with_scripts"] for run in per_question_runs),
                     "tokens_per_run": [run[index]["tokens"] for run in per_question_runs],
                 }
                 for index in range(len(page["questions"]))
@@ -470,7 +484,7 @@ def summarize(pages: list[dict[str, Any]]) -> dict[str, Any]:
         }
     if any(PER_QUESTION in page for page in pages):
         # Over valid questions; a question on a page that could not be read counts as not answered.
-        asked = answered = 0
+        asked = answered = answered_static = second_readings = 0
         tokens = []
         for page in pages:
             measured = page.get(PER_QUESTION, {}).get("questions", [])
@@ -480,12 +494,18 @@ def summarize(pages: list[dict[str, Any]]) -> dict[str, Any]:
                 asked += 1
                 if index < len(measured):
                     answered += bool(measured[index]["answer"])
+                    answered_static += bool(measured[index]["answer_static"])
+                    second_readings += bool(measured[index]["runs_with_scripts"])
                     tokens.append(measured[index]["tokens"])
         summary[PER_QUESTION] = {
             "questions_asked": asked,
             "questions_read": len(tokens),
             "answers_present": answered,
             "answers_present_pct": round(100 * answered / asked, 1) if asked else None,
+            # Every answer that came from a second reading, with scripts, counted as missed.
+            "answers_present_static": answered_static,
+            "answers_present_static_pct": round(100 * answered_static / asked, 1) if asked else None,
+            "questions_read_with_scripts": second_readings,
             "tokens_median": median(tokens, 0),
             "tokens_p95": p95(tokens, 0),
             "tokens_mean": round(statistics.fmean(tokens), 0) if tokens else None,
@@ -571,7 +591,7 @@ def main() -> int:
         corpus, corpus_sha256 = load_corpus(args.corpus)
         corpus = corpus[: args.limit]
         document: dict[str, Any] = {
-            "schema": 4,
+            "schema": 5,
             "generated_by": "bench/agent/tokens/run.py",
             "engines": list(engines),
             "date": today(),

@@ -23,6 +23,11 @@
 //!   shows its error state looks like. A run whose only errors come from,
 //!   say, an analytics script, and whose page grew, is not penalised.
 
+use perceo_css::StaticStyle;
+use perceo_dom::Document;
+use perceo_net::Url;
+use perceo_snapshot::{Level, Options};
+
 /// The least share of the static text a script reading must keep.
 pub const KEEP_AT_LEAST: f64 = 0.5;
 
@@ -88,6 +93,24 @@ pub fn judge(static_text: &str, script_text: &str, uncaught_errors: usize) -> Ju
         errors: uncaught_errors,
         use_scripts: kept >= KEEP_AT_LEAST && !errors_replaced_html,
     }
+}
+
+/// The whole visible text of a page, navigation included, without the
+/// snapshot's header: what the fallback rule compares.
+pub fn reading_text(document: &Document, style: &StaticStyle, url: &Url) -> String {
+    let full = perceo_snapshot::snapshot(
+        document,
+        style,
+        url.as_str(),
+        &Options {
+            level: Level::Text,
+            budget: None,
+            max_links: None,
+            expand_navigation: true,
+            ..Options::default()
+        },
+    );
+    full.text.lines().skip(3).collect::<Vec<_>>().join("\n")
 }
 
 #[cfg(test)]

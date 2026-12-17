@@ -30,6 +30,9 @@ Snapshot options:
 Find options:
   --budget <tokens>        Stop at about this many tokens per query (default 1000)
   --region <ref>           Search only inside this region or element
+  --static-only            Never run the page's scripts. Without it, when a query matches nothing the
+                           page is read again with its scripts, and that reading answers the query
+                           if it kept the page's text (the same rule as `perceo mcp`)
   --json                   Print one JSON object: per query the text and the hits, plus the load report
 
 Extract options:
@@ -54,7 +57,7 @@ Options for every command that loads a page:
                            that have not changed the page (by default the page waits only for its
                            own sites and for other sites once they change it)
 
-Without --javascript pages are loaded statically. Images, fonts, media and known trackers
+Without --javascript pages are loaded statically (but see --static-only). Images, fonts, media and known trackers
 are never fetched. See README.md for what works.";
 
 /// How to load the page, whatever is done with it afterwards.
@@ -107,6 +110,8 @@ pub(crate) struct FindArgs {
     pub(crate) queries: Vec<String>,
     pub(crate) budget: Option<usize>,
     pub(crate) region: Option<String>,
+    /// Do not read the page again with its scripts when a query matches nothing.
+    pub(crate) static_only: bool,
     pub(crate) json: bool,
 }
 
@@ -250,6 +255,7 @@ fn parse_find(args: &[String]) -> Result<FindArgs, String> {
         queries: Vec::new(),
         budget: None,
         region: None,
+        static_only: false,
         json: false,
     };
     let mut url = None;
@@ -261,6 +267,7 @@ fn parse_find(args: &[String]) -> Result<FindArgs, String> {
         match arg.as_str() {
             "--budget" => parsed.budget = Some(budget_of(arg, &mut rest)?),
             "--region" => parsed.region = Some(value_of(arg, "a reference such as m3", &mut rest)?),
+            "--static-only" => parsed.static_only = true,
             "--json" => parsed.json = true,
             option if option.starts_with("--") => return Err(format!("unknown find option: {option}")),
             _ if url.is_none() => url = Some(arg.clone()),
@@ -271,6 +278,9 @@ fn parse_find(args: &[String]) -> Result<FindArgs, String> {
     parsed.load.url = url.ok_or_else(|| String::from("find needs a URL and a query"))?;
     if parsed.queries.is_empty() {
         return Err(String::from("find needs at least one query after the URL"));
+    }
+    if parsed.static_only && parsed.load.javascript {
+        return Err(String::from("--static-only and --javascript contradict each other"));
     }
     Ok(parsed)
 }
