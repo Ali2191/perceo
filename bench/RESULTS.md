@@ -1215,6 +1215,10 @@ more than that gained nothing: a budget of 1,200 tokens in place of 1,000 found 
   gives HTTP 200 and 344 words. The pinned Chrome got no text, so there is nothing to compare with.
   **indeed.com** shows the pinned Chrome "Blocked"; we read 409 words without scripts and
   65 with them. One load each.
+- The 98 real pages were read with scripts by the old and the new version, one load
+  each: 91 within 5% (or 20 words), five moved by more (three up, two down), and
+  the two large losses (wayfair, lite.duckduckgo.com) were robot checks that both versions
+  met when the pages were loaded again.
 
 ## Failures and things that went wrong
 
