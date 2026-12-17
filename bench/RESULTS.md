@@ -1157,6 +1157,65 @@ This helps us on pages that are empty without scripts, and hold-out 3 has one of
 numbers will be reported: with the second reading, and with every question
 answered from it counted as missed.
 
+### 15.3 What was changed, and what it costs (written before the final run)
+
+- **Words (bucket d):** a word matches in any form and in British or American
+  spelling, and, for less, as another word for the same thing (created,
+  designed, developer). The list of such words is short and by hand. "How
+  long" finds a Length, an abbreviation finds the words it stands for,
+  `initialValue` is found by "initial value".
+- **What comes back (buckets c and d):** the page's first two paragraphs and its
+  byline come with every question; a label brings its value; a table row whose label
+  is asked for counts more; contents lists and lists of sources count less; an
+  answer under 350 tokens is filled up with the next best lines; a cut
+  paragraph keeps its title.
+- **Empty pages (bucket a):** the second reading with scripts of 15.2.
+- **Bucket b is unchanged.** Text a person cannot see stays out.
+
+**How it was tuned.** Offline, on saved pages of the sets that are no longer
+unseen, and on five practice sets written for this (635 questions, in
+`bench/.cache`, answers not checked against Chrome). Each practice set was first read
+by a version that had never seen it:
+
+| Practice set, first reading | Before | New version at that moment |
+|---|---|---|
+| 1 (124 answerable questions) | 116 | 117 |
+| 2 (127) | 111 | 119 |
+| 3 (107) | 92 | 96 |
+| 4 (125) | 109 | 116 |
+| 5 (128) | 120 | 126 |
+
+Sets 1 and 3 showed that rules which looked good on familiar pages carried over
+badly; the later changes are the general ones found that way. **The same author
+wrote the practice sets, the rules and hold-out 3**, so hold-out 3 is unseen by
+the engine but not independent of the author. No practice page is in hold-out
+3, but three question wordings also occur there, on other pages: "Who wrote the book?",
+"Under which licence is it distributed?" and "What does WAL stand for?".
+
+**The trade** (offline, static, answers found and median tokens of overview + `find`):
+
+| Set | Before | After |
+|---|---|---|
+| In-sample (83 answerable) | 78, 654 tokens | 82, **684** tokens |
+| All eight familiar sets (905) | 820, 714 tokens | 875, **738** tokens |
+
+An earlier version of the same day found 880 of the 905 at 826 tokens. That was
+over the 800 allowed, so paragraphs are now cut shorter and answers filled up less:
+five answers fewer, 88 tokens less at the median. Asking for
+more than that gained nothing: a budget of 1,200 tokens in place of 1,000 found no more.
+
+### 15.4 Smaller items
+
+- **An element's id is a global variable** (`window.out` for `<p id=out>`), as in browsers.
+- **finance.yahoo.com** spends 6.9 of its 8 seconds fetching its own scripts. **coingecko.com**
+  is stopped inside a consent script of another company; it lacks `WebSocket`
+  and `XMLHttpRequestEventTarget`, and its page without scripts has more text (9,490
+  words against 2,603). Neither is a small fix; both are left as they are.
+- **goodreads.com** answers HTTP 202 and no text without scripts; with scripts it now
+  gives HTTP 200 and 344 words. The pinned Chrome got no text, so there is nothing to compare with.
+  **indeed.com** shows the pinned Chrome "Blocked"; we read 409 words without scripts and
+  65 with them. One load each.
+
 ## Failures and things that went wrong
 
 - **16 Dec: the lid was closed twice** (14:15 to 14:26 and about 15:45 to
