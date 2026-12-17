@@ -46,6 +46,7 @@ mod find;
 mod page;
 mod references;
 mod text;
+mod words;
 
 use perceo_css::Visibility;
 use perceo_dom::{Document, NodeId};

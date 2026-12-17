@@ -456,3 +456,155 @@ fn a_query_of_question_words_only_does_not_fail() {
     );
     assert!(found.hits.iter().all(|hit| hit.score.is_finite()));
 }
+
+/// Finds `query` in a page with this title and these contents of `main`.
+fn ask(title: &str, main: &str, query: &str) -> String {
+    let html = format!("<!doctype html><title>{title}</title><main>{main}</main>");
+    let document = perceo_html::parse_str(&html).unwrap().document;
+    search(&document, query, &FindOptions::default()).text
+}
+
+/// Paragraphs that share no word with the questions below.
+fn filler(paragraphs: usize) -> String {
+    (0..paragraphs)
+        .map(|n| {
+            format!("<p>Part {n} goes over old pots, pans and the ways people cook with them at home every day.</p>")
+        })
+        .collect()
+}
+
+/// Sections that all say the page's name, as the sections of an article do.
+fn sections_about(name: &str, count: usize) -> String {
+    (0..count)
+        .map(|n| format!("<h2>Part {n}</h2><p>{name} has a part {n} and people use {name} for pots, pans and {name} lids of many kinds.</p>"))
+        .collect()
+}
+
+#[test]
+fn another_form_or_spelling_of_a_word_is_the_same_word() {
+    let page = format!(
+        "<h1>Kettle</h1>{}<h2>Facts</h2><p>License: Zlib</p><p>Beginners can learn it here.</p>",
+        filler(60)
+    );
+    let found = ask("Kettle", &page, "Under which licence is it released?");
+    assert!(found.contains("Zlib"), "{found}");
+    let found = ask("Kettle", &page, "Where does the learning start?");
+    assert!(found.contains("Beginners can learn"), "{found}");
+}
+
+#[test]
+fn another_word_for_the_same_thing_finds_a_labelled_row() {
+    let page = format!(
+        "<h1>Brio</h1><table><tr><th>First appeared</th><td>2011</td></tr><tr><th>Developer</th><td>Ana Ruiz</td></tr></table>\
+         {}<h2>Functions</h2><p>A function is created in Brio by writing its name.</p>",
+        sections_about("Brio", 40)
+    );
+    let found = ask("Brio", &page, "Who created Brio?");
+    assert!(found.contains("Developer | Ana Ruiz"), "{found}");
+}
+
+#[test]
+fn a_question_about_an_abbreviation_finds_the_words_behind_it() {
+    let page = format!(
+        "<h1>Machines</h1>{}<p>It runs each step through a central processing unit, which is fast.</p>{}<p>The CPU gets hot.</p>",
+        filler(40),
+        "<p>A CPU has a fan. The CPU may stand on a board.</p>".repeat(20)
+    );
+    let found = ask("Machines", &page, "What does the abbreviation CPU stand for?");
+    assert!(found.contains("central processing unit"), "{found}");
+}
+
+#[test]
+fn a_question_also_gets_the_pages_lead_but_the_name_of_a_label_does_not() {
+    let page = format!(
+        "<h1>Brio</h1><p>\"Brio\" redirects here. For other uses, see Brio (disambiguation) and all the other lists.</p>\
+         <p>Brio is a heron kept by the harbour town of Vela, where it was the centrepiece of the 1989 fair.</p>{}\
+         <h2>Later</h2><p>The event hall was built in 1990.</p><h2>Weight</h2><p>9 kg</p>",
+        filler(60)
+    );
+    let found = ask("Brio", &page, "For which event was it built?");
+    assert!(found.contains("the 1989 fair"), "{found}");
+    assert!(!found.contains("redirects here"), "{found}");
+    let found = ask("Brio", &page, "weight");
+    assert!(found.contains("9 kg") && !found.contains("the 1989 fair"), "{found}");
+}
+
+#[test]
+fn the_line_under_the_title_is_returned_for_what_it_is_and_who_wrote_it() {
+    let page = format!(
+        "<h1>On kettles</h1><p>Ana Ruiz</p><p>5 May 2011</p>{}<p>Some say that others wrote about kettles first.</p>",
+        sections_about("A kettle", 40)
+    );
+    let found = ask("On kettles", &page, "Who wrote the article?");
+    assert!(found.contains("Ana Ruiz"), "{found}");
+    let page = format!(
+        "<h1>brio 1.2</h1><p>The stubborn kettle timer.</p><p>pip install brio</p>{}",
+        sections_about("Brio", 40)
+    );
+    let found = ask("brio", &page, "What is Brio?");
+    assert!(found.contains("The stubborn kettle timer."), "{found}");
+}
+
+#[test]
+fn lists_of_contents_and_of_sources_do_not_crowd_out_the_text() {
+    let html = format!(
+        "<!doctype html><title>Brio</title><nav><h2>Contents</h2><ul>{}</ul></nav><main><h1>Brio</h1>{}\
+         <h2>Life</h2><p>Ana lived by the harbour of Vela for nine years, until the boats were sold and the family moved on.</p>{}\
+         <h2>References</h2>{}</main>",
+        "<li>The harbour</li><li>Harbour life</li>".repeat(20),
+        filler(10),
+        filler(10),
+        "<p>1. \u{2191} \"The harbour\". News. Retrieved 5 May 2011.</p>".repeat(40)
+    );
+    let document = perceo_html::parse_str(&html).unwrap().document;
+    let found = search(&document, "Which harbour?", &small(300)).text;
+    assert!(found.contains("Vela"), "{found}");
+}
+
+#[test]
+fn a_label_brings_its_value_or_its_choices() {
+    let page = format!(
+        "<h1>Plan 9</h1><dl><dt>Author:</dt><dd>Ana Ruiz &lt;ana at example.com&gt;</dd><dt>Status:</dt><dd>Draft</dd></dl>{}\
+         <form><p>Cup size</p><label><input type=radio name=s>Small</label><br><label><input type=radio name=s>Medium</label><br>\
+         <label><input type=radio name=s>Huge</label></form>",
+        filler(40)
+    );
+    let found = ask("Plan 9", &page, "Who is the author?");
+    assert!(found.contains("Ana Ruiz"), "{found}");
+    let found = ask("Plan 9", &page, "Which cup sizes can be chosen?");
+    for choice in ["Small", "Medium", "Huge"] {
+        assert!(found.contains(choice), "{choice}: {found}");
+    }
+}
+
+#[test]
+fn a_short_answer_leaves_room_for_the_next_best_lines() {
+    let page = format!(
+        "<h1>Task runner</h1>{}<h2>Attribute macros</h2><p>Marks a function to be executed by the runtime and sets up the runtime.</p>\
+         <p>This macro sets up a test runtime.</p><p>Each macro sets up one runtime.</p><p>The runtime sets its own attribute.</p>\
+         <h2>Use</h2><p>Most programs can put #[kettle::main] on top, a macro with few options.</p>",
+        filler(30)
+    );
+    let found = ask(
+        "Task runner",
+        &page,
+        "Which attribute macro sets up the runtime for a function?",
+    );
+    assert!(found.contains("#[kettle::main]"), "{found}");
+}
+
+#[test]
+fn a_page_that_is_one_long_block_is_cut_to_the_section_asked_for() {
+    let sections: String = (1..40)
+        .map(|n| {
+            let title = if n == 17 { "No Promises" } else { "General Matter" };
+            format!("{n}. {title}. This section says in many words what each section of such a title says about section after section. ")
+        })
+        .collect();
+    let found = ask(
+        "Terms",
+        &format!("<p>{sections}</p>"),
+        "What is the title of section 17?",
+    );
+    assert!(found.contains("17. No Promises."), "{found}");
+}
