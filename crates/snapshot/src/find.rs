@@ -119,6 +119,8 @@ const FIRST_LINES_AMONG: usize = 5;
 const WINDOW_OVER_CHARS: usize = 360;
 /// A heading or definition term printed for context is cut at this many characters.
 const MAX_TERM_CHARS: usize = 160;
+/// An opening sentence this short is the title of its block.
+const MAX_TITLE_CHARS: usize = 60;
 /// The window's size, in characters.
 const WINDOW_CHARS: usize = 480;
 
@@ -694,6 +696,8 @@ fn window(text: &str, query: &Query) -> String {
     let mut by_weight: Vec<usize> = (0..parts.len()).filter(|index| weights[*index] > 0.0).collect();
     by_weight.sort_by(|a, b| weights[*b].total_cmp(&weights[*a]).then(a.cmp(b)));
     let mut keep = vec![false; parts.len()];
+    // "3. Grant of Patent License.": a title is kept however long the match is.
+    keep[0] = !by_weight.is_empty() && parts[0].chars().count() <= MAX_TITLE_CHARS;
     let mut used = 0;
     let mut add = |index: usize, keep: &mut Vec<bool>| {
         if keep[index] {

@@ -635,3 +635,26 @@ fn a_weak_match_prefers_other_matches_to_more_of_the_opening() {
     );
     assert!(found.contains("white dwarf"), "{found}");
 }
+
+#[test]
+fn a_cut_paragraph_keeps_its_title_beside_a_long_match() {
+    let section = |title: &str| {
+        format!(
+            "<p>{title} Subject to the terms of this section, each person {} as this section says.</p>",
+            "who takes part gives every other person a right to use, copy and change the work, ".repeat(8)
+        )
+    };
+    let page = format!(
+        "{}{}{}{}",
+        section("2. Grant of Cups."),
+        section("3. Grant of Pots."),
+        section("4. Pans."),
+        "<p>Round 3 of 3.</p>".repeat(30)
+    );
+    let found = ask(
+        "Terms",
+        &page,
+        "Which title does section 3 have for a person who takes part?",
+    );
+    assert!(found.contains("3. Grant of Pots."), "{found}");
+}
