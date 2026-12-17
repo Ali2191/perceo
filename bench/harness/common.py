@@ -100,6 +100,11 @@ def ours_bin() -> Path:
     return OURS_BIN
 
 
+# `find` reads a page a second time, with its scripts, only since 17 Dec 2026
+# (RESULTS.md 15.2); each tokens result says how many questions that touched.
+OURS_JAVASCRIPT = "none, except that `find` reads a page again with its scripts when a question matches nothing on it"
+
+
 def ours_info() -> dict[str, str]:
     """Which build of our engine is measured: its version line and the commit it was built from."""
     kept = OURS_BIN.with_suffix(".commit")  # beside a kept binary (PERCEO_BIN): the commit it was built from
@@ -109,7 +114,7 @@ def ours_info() -> dict[str, str]:
             "binary_sha256": hashlib.sha256(ours_bin().read_bytes()).hexdigest(),
             "commit": kept.read_text().strip(),
             "engine_sources_modified": False,
-            "javascript": "none: pages are loaded statically, no page script is fetched or run",
+            "javascript": OURS_JAVASCRIPT,
         }
     status = _command_output(["git", "-C", str(REPO_DIR), "status", "--porcelain", "--", "crates", "Cargo.toml", "Cargo.lock"])
     return {
@@ -118,7 +123,7 @@ def ours_info() -> dict[str, str]:
         "commit": _command_output(["git", "-C", str(REPO_DIR), "rev-parse", "HEAD"]),
         # _command_output reports empty output as "unavailable: exit 0": a clean tree.
         "engine_sources_modified": not status.startswith("unavailable: exit 0"),
-        "javascript": "none: pages are loaded statically, no page script is fetched or run",
+        "javascript": OURS_JAVASCRIPT,
     }
 
 
