@@ -105,8 +105,9 @@ const ASIDE_PENALTY: f32 = 0.25;
 /// For words that spell out the abbreviation asked about, in query weights.
 const SPELLED_OUT_BONUS: f32 = 2.0;
 /// Matches below the cutoff are added only while the answer is shorter than
-/// this many tokens: a short answer leaves room for a second guess.
-const LEAST_TOKENS: usize = 450;
+/// this many tokens: a short answer leaves room for a second guess. Larger finds
+/// little more and costs every question (`bench/RESULTS.md`, 15.3).
+const LEAST_TOKENS: usize = 350;
 /// So many blocks of the page's lead are returned with every answer,
 const LEAD_BLOCKS: usize = 2;
 /// taken from its first so many blocks of sentences;
@@ -115,14 +116,12 @@ const LEAD_AMONG: usize = 8;
 const FIRST_LINES: usize = 2;
 /// from the first so many lines.
 const FIRST_LINES_AMONG: usize = 5;
-/// A block longer than this many characters is cut to a window.
-const WINDOW_OVER_CHARS: usize = 360;
 /// A heading or definition term printed for context is cut at this many characters.
 const MAX_TERM_CHARS: usize = 160;
 /// An opening sentence this short is the title of its block.
 const MAX_TITLE_CHARS: usize = 60;
-/// The window's size, in characters.
-const WINDOW_CHARS: usize = 480;
+/// A block longer than this many characters is cut to a window of this size.
+const WINDOW_CHARS: usize = 360;
 
 /// How much `find` returns.
 #[derive(Debug, Clone)]
@@ -684,7 +683,7 @@ fn sentences(text: &str) -> Vec<&str> {
 /// sentence if that is short (it says what the block is about) and the
 /// matches' neighbours, in order, with `…` where something was left out.
 fn window(text: &str, query: &Query) -> String {
-    if text.chars().count() <= WINDOW_OVER_CHARS {
+    if text.chars().count() <= WINDOW_CHARS {
         return text.to_owned();
     }
     let parts = sentences(text);
