@@ -123,13 +123,21 @@ function more() {
   item.textContent = 'Story number ' + part;
   list.appendChild(item);
 }
+// Uses up the time a page's timers get while it loads.
+(function tick() { setTimeout(tick, 400); document.getElementById('box').dataset.tick = String(performance.now()); })();
 var observer = new IntersectionObserver(function (entries) {
   if (!entries[0].isIntersecting) return;
   more();
   if (part === 3) observer.unobserve(entries[0].target);
 });
 observer.observe(document.getElementById('end'));
-window.addEventListener('scroll', function () { document.getElementById('at').textContent = 'Scrolled to ' + window.scrollY; });
+window.addEventListener('scroll', function () {
+  var page = document.documentElement, at = 'Scrolled to ' + window.scrollY;
+  // The ways pages ask whether this is the end.
+  if (Math.abs(page.scrollTop - (page.scrollHeight - page.clientHeight)) <= 1) at += ', end';
+  if (window.innerHeight + window.pageYOffset >= document.body.offsetHeight) at += ', bottom';
+  setTimeout(function () { document.getElementById('at').textContent = at; }, 300);
+});
 document.getElementById('box').addEventListener('scroll', function () { this.innerHTML += '<p>An older comment</p>'; });
 </script></body></html>"#;
 
@@ -807,11 +815,11 @@ fn scrolling_loads_the_next_part_of_an_endless_list() {
         text.contains("Story number 2") && !text.contains("Story number 3"),
         "one part for each scroll:\n{text}"
     );
-    assert!(text.contains("Scrolled to 800"), "{text}");
+    assert!(text.contains("Scrolled to 800, end, bottom"), "{text}");
     ok(&runtime, &browser, scroll(None));
     ok(&runtime, &browser, scroll(None));
     let text = ok(&runtime, &browser, snapshot(2));
-    assert!(text.contains("Scrolled to 2400"), "{text}");
+    assert!(text.contains("Scrolled to 2400, end, bottom"), "{text}");
     assert!(
         text.contains("Story number 3") && !text.contains("Story number 4"),
         "an element no longer observed is not reported:\n{text}"

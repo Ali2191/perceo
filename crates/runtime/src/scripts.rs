@@ -490,6 +490,7 @@ pub async fn start(
         loading: HashMap::new(),
         in_order: VecDeque::new(),
         next_load: 0,
+        timers_from: (0.0, 0),
     };
     // A script in an endless loop never yields to this thread's timers, so
     // a watchdog thread stops it when the budget runs out.
@@ -609,9 +610,17 @@ impl LivePage {
         watchdog.finish();
         // The time waited is on top of what the page may use by itself, or
         // a page waited for would have no timers left for the next action.
-        self.driver.options.virtual_limit_ms += self.driver.page.clock_ms() - clock;
-        self.driver.options.max_timer_runs += self.driver.report.timers_run - timers;
+        self.driver.timers_from.0 += self.driver.page.clock_ms() - clock;
+        self.driver.timers_from.1 += self.driver.report.timers_run - timers;
         self.active += started.elapsed();
+    }
+
+    /// Gives the page's timers their whole allowance again
+    /// ([`ScriptOptions::virtual_limit_ms`], [`ScriptOptions::max_timer_runs`]),
+    /// to react to an action: one with a repeating timer may have used it up
+    /// while it loaded.
+    pub fn renew_timers(&mut self) {
+        self.driver.timers_from = (self.driver.page.clock_ms(), self.driver.report.timers_run);
     }
 
     /// Ends the page and returns its document and what its scripts did.
@@ -684,6 +693,9 @@ struct Driver {
     /// The load numbers of the scripts that run in insertion order.
     in_order: VecDeque<u64>,
     next_load: u64,
+    /// The page clock and the number of timer callbacks run that the limits
+    /// on timers are counted from: the load, or the last action that renewed them.
+    timers_from: (f64, u32),
 }
 
 /// A script-inserted classic script on its way.
@@ -1238,7 +1250,7 @@ impl Driver {
                 self.count_not_waited_for();
                 return Ok(());
             }
-            if timer.due_ms > self.options.virtual_limit_ms {
+            if timer.due_ms > self.timers_from.0 + self.options.virtual_limit_ms {
                 return Err(self.pending("the virtual time limit was reached"));
             }
             // Nothing in flight: jump the clock to the timer.
@@ -1330,7 +1342,7 @@ impl Driver {
     }
 
     fn run_timer(&mut self) -> Result<(), String> {
-        if self.report.timers_run >= self.options.max_timer_runs {
+        if self.report.timers_run - self.timers_from.1 >= self.options.max_timer_runs {
             return Err(self.pending(&format!("{} timer callbacks ran", self.options.max_timer_runs)));
         }
         if self.page.run_due_timer() {

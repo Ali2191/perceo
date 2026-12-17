@@ -860,6 +860,7 @@ impl Browser {
             }
         }
         let live = live_page(&mut self.tabs[index]);
+        live.scripts.renew_timers();
         let before = live.scripts.report().mutations;
         let (element, action, base) = {
             let document = live.scripts.document();
@@ -912,6 +913,7 @@ impl Browser {
             }
         }
         let live = live_page(&mut self.tabs[index]);
+        live.scripts.renew_timers();
         let before = live.scripts.report().mutations;
         // The document's scroll events bubble to the window; a box's do not.
         // Which box around an element scrolls only layout could say, so all

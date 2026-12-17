@@ -1981,12 +1981,28 @@
   // The agent's scroll: one screen further down, and everything still watched
   // for comes into view, which is how endless lists load their next part.
   // First in line on the window, so that the page's own listeners see the new position.
+  // There is no layout, so a page cannot know where its end is: once the
+  // agent scrolls, the page is as long as what has been scrolled past, so
+  // every way of asking "is this the end?" says yes.
+  const pageBoxes = () => {
+    const page = document.documentElement;
+    const height = () => global.scrollY + viewport.height;
+    for (const box of [page, document.body]) {
+      if (!box) continue;
+      getter(box, "scrollHeight", height);
+      getter(box, "offsetHeight", height);
+    }
+    if (!page) return;
+    getter(page, "clientHeight", () => viewport.height);
+    getter(page, "scrollTop", () => global.scrollY);
+  };
   let reporting = false;
   global.addEventListener("scroll", (event) => {
     if (!event.isTrusted) return;
     if (event.target === document) {
       global.scrollY += viewport.height;
       global.pageYOffset = global.scrollY;
+      pageBoxes();
     }
     if (reporting) return; // one scroll, however many boxes it passes through
     reporting = true;
