@@ -10,6 +10,7 @@
 
 pub(crate) mod host;
 mod impls;
+pub(crate) use impls::window::install_named_elements;
 pub(crate) mod support;
 
 /// Generated code: see the module documentation. Its callback names join

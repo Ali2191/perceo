@@ -7,10 +7,5 @@ pub(crate) fn get_element_by_id(
     this: NodeId,
     element_id: String,
 ) -> Result<Option<NodeId>, Throw> {
-    let document = cx.realm.document.borrow();
-    let found = document
-        .descendants(this)
-        .skip(1)
-        .find(|id| document.attribute(*id, "id") == Some(element_id.as_str()));
-    Ok(found)
+    Ok(cx.realm.document.borrow().element_by_id(this, &element_id))
 }

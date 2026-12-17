@@ -899,3 +899,49 @@ fn attributes_of_every_element_are_properties() {
          <p id=\"p\" contenteditable=\"\" role=\"note\" dir=\"ltr\" tabindex=\"3\"><b>i</b></p>"
     );
 }
+
+#[test]
+fn an_element_with_an_id_is_a_global_variable_unless_the_name_is_taken() {
+    let mut page = page(
+        "<!doctype html><body><p id=out>one</p><p id=out>two</p><p id=taken>x</p><p id=document>y</p><p id=toString>z</p>",
+    );
+    assert_eq!(
+        eval(&mut page, "return window.out.textContent + out.textContent"),
+        "oneone"
+    );
+    assert_eq!(eval(&mut page, "return out === document.getElementById('out')"), "true");
+    assert_eq!(eval(&mut page, "return 'out' in window"), "true");
+    // Names that nothing has stay undefined, so feature tests work.
+    assert_eq!(
+        eval(
+            &mut page,
+            "return [typeof missing, window.missing, 'missing' in window].join()"
+        ),
+        "undefined,,false"
+    );
+    assert_eq!(
+        eval(&mut page, "try { return missing } catch (error) { return error.name }"),
+        "ReferenceError"
+    );
+    // What the platform or the page defines comes first.
+    assert_eq!(
+        eval(&mut page, "return [document.nodeType, typeof window.toString].join()"),
+        "9,function"
+    );
+    page.run_script("var taken = 5; function late() {}", "a.js", None)
+        .unwrap();
+    assert_eq!(eval(&mut page, "return taken"), "5");
+    page.run_script("var out; let fresh = 1;", "b.js", None).unwrap();
+    assert_eq!(eval(&mut page, "out = 7; return window.out"), "7");
+    // The element has to be in the page, with that id, now.
+    assert_eq!(
+        eval(
+            &mut page,
+            "const p = document.createElement('p'); p.id = 'later';
+             const before = typeof later; document.body.append(p);
+             const during = later === p; p.id = 'other';
+             return [before, during, typeof later, other === p].join()"
+        ),
+        "undefined,true,undefined,true"
+    );
+}

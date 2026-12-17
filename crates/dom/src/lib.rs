@@ -18,7 +18,7 @@
 //! before the page ends. Parsing lives in `perceo-html`.
 
 use std::cell::RefCell;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::num::NonZeroU32;
 
 /// Identifies a node within one [`Document`]. Never reused while the document lives.
@@ -173,6 +173,8 @@ pub struct Document {
     text: String,
     atom_names: Vec<Box<str>>,
     atom_ids: HashMap<Box<str>, Atom>,
+    /// Every value an `id` attribute has ever had in this document.
+    ids_used: HashSet<Box<str>>,
     quirks_mode: QuirksMode,
     labels: RefCell<Labels>,
 }
@@ -256,6 +258,7 @@ impl Document {
             text: String::new(),
             atom_names: Vec::new(),
             atom_ids: HashMap::new(),
+            ids_used: HashSet::new(),
             labels: RefCell::default(),
             quirks_mode: QuirksMode::NoQuirks,
         }
@@ -304,6 +307,8 @@ impl Document {
             // Each name is stored twice (id -> name and name -> id), plus the map's slots.
             + 2 * atoms
             + self.atom_ids.capacity() * (size_of::<Box<str>>() + size_of::<Atom>())
+            + self.ids_used.iter().map(|id| id.len()).sum::<usize>()
+            + self.ids_used.capacity() * size_of::<Box<str>>()
     }
 
     /// Interns `name` and returns its atom.
@@ -361,6 +366,7 @@ impl Document {
         let start = u32::try_from(self.attrs.len()).map_err(|_| DomError::TooLarge("attributes"))?;
         let len = u16::try_from(attributes.len()).map_err(|_| DomError::TooLarge("attributes on one element"))?;
         for (attr_name, value) in attributes {
+            self.note_id(attr_name, value);
             let attr = Attr {
                 name: self.atom(attr_name)?,
                 value: self.store_text(value)?,
@@ -409,6 +415,7 @@ impl Document {
             u16::try_from(old.len() + missing.len()).map_err(|_| DomError::TooLarge("attributes on one element"))?;
         let mut merged: Vec<Attr> = self.attrs[old.clone()].to_vec();
         for (attr_name, value) in missing {
+            self.note_id(attr_name, value);
             merged.push(Attr {
                 name: self.atom(attr_name)?,
                 value: self.store_text(value)?,
@@ -485,6 +492,7 @@ impl Document {
             .position(|attr| &*self.atom_names[attr.name.0 as usize] == name);
         match existing {
             Some(offset) => {
+                self.note_id(name, value);
                 let span = self.store_text(value)?;
                 self.attrs[attrs_start as usize + offset].value = span;
                 Ok(())
@@ -825,6 +833,23 @@ impl Document {
             .map(|(_, value)| value)
     }
 
+    fn note_id(&mut self, name: &str, value: &str) {
+        if name == "id" && !value.is_empty() && !self.ids_used.contains(value) {
+            self.ids_used.insert(value.into());
+        }
+    }
+
+    /// The first element in tree order below `root` whose id is `wanted`.
+    /// Asking for an id no element ever had does not walk the tree.
+    pub fn element_by_id(&self, root: NodeId, wanted: &str) -> Option<NodeId> {
+        if !self.ids_used.contains(wanted) {
+            return None;
+        }
+        self.descendants(root)
+            .skip(1)
+            .find(|id| self.attribute(*id, "id") == Some(wanted))
+    }
+
     /// The parent of a node, if it is attached.
     pub fn parent(&self, id: NodeId) -> Option<NodeId> {
         self.nodes.get(id.index())?.parent
@@ -1051,6 +1076,25 @@ impl Iterator for Descendants<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_element_is_found_by_the_id_it_has_now() {
+        let mut doc = Document::new();
+        let root = doc.root();
+        let first = doc.create_element("p", &[("id", "a")]).unwrap();
+        let second = doc.create_element("p", &[]).unwrap();
+        doc.append_child(root, first).unwrap();
+        doc.append_child(root, second).unwrap();
+        assert_eq!(doc.element_by_id(root, "a"), Some(first));
+        assert_eq!(doc.element_by_id(root, "b"), None);
+        doc.set_attribute(second, "id", "b").unwrap();
+        assert_eq!(doc.element_by_id(root, "b"), Some(second));
+        doc.set_attribute(first, "id", "b").unwrap();
+        assert_eq!(doc.element_by_id(root, "a"), None, "the id was changed");
+        assert_eq!(doc.element_by_id(root, "b"), Some(first), "the first in tree order");
+        doc.remove_attribute(first, "id").unwrap();
+        assert_eq!(doc.element_by_id(root, "b"), Some(second));
+    }
 
     /// html > body > (h1 "Title", p#intro.lead > ("Hello ", b "world", "!"), <!-- note -->)
     fn sample() -> (Document, NodeId, NodeId, NodeId) {

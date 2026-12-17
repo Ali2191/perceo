@@ -14,7 +14,9 @@ use perceo_dom::{Document, NodeId};
 use url::Url;
 
 use crate::bindings::support::Cx;
-use crate::bindings::{build_templates, host, install_namespaces, InterfaceId, GLOBAL_INTERFACE};
+use crate::bindings::{
+    build_templates, host, install_named_elements, install_namespaces, InterfaceId, GLOBAL_INTERFACE,
+};
 use crate::error::JsError;
 use crate::modules;
 use crate::realm::{ConsoleMessage, HostRequest, HostResponse, ImportRequest, ReadyState, Realm, TimerKind};
@@ -119,6 +121,7 @@ impl Page {
             v8::scope!(let scope, &mut *locker);
             let templates = build_templates(scope);
             let global_template = templates[GLOBAL_INTERFACE as usize].instance_template(scope);
+            install_named_elements(global_template);
             let context = v8::Context::new(
                 scope,
                 v8::ContextOptions {

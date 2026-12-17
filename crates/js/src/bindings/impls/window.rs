@@ -37,3 +37,41 @@ pub(crate) fn get_computed_style<'s>(
     // element's own inline style: enough for code that reads back what it set.
     css_style_declaration::of(cx, element)
 }
+
+/// `window.out` for `<p id=out>`: the first element in the page with that id.
+/// An element's `name` does not count here, as it does in browsers for forms,
+/// images and frames.
+fn element_named<'s, 'i>(
+    scope: &mut v8::PinScope<'s, 'i>,
+    key: v8::Local<'s, v8::Name>,
+    _args: v8::PropertyCallbackArguments<'s>,
+    mut rv: v8::ReturnValue<'_, v8::Value>,
+) -> v8::Intercepted {
+    let name = key.to_rust_string_lossy(scope);
+    let Some(cx) = Cx::enter(scope) else {
+        return v8::Intercepted::kNo;
+    };
+    let element = {
+        // A lookup while the document is being changed finds nothing.
+        let Ok(document) = cx.realm.document.try_borrow() else {
+            return v8::Intercepted::kNo;
+        };
+        document.element_by_id(document.root(), &name)
+    };
+    match element.and_then(|element| cx.realm.wrap(cx.scope, element)) {
+        Some(wrapper) => {
+            rv.set(wrapper.into());
+            v8::Intercepted::kYes
+        }
+        None => v8::Intercepted::kNo,
+    }
+}
+
+/// Makes element ids readable as global variables. Anything else with the
+/// name, such as a variable of the page, comes first.
+pub(crate) fn install_named_elements(global: v8::Local<'_, v8::ObjectTemplate>) {
+    let handler = v8::NamedPropertyHandlerConfiguration::new()
+        .getter(element_named)
+        .flags(v8::PropertyHandlerFlags::ONLY_INTERCEPT_STRINGS | v8::PropertyHandlerFlags::NON_MASKING);
+    global.set_named_property_handler(handler);
+}
