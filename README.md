@@ -85,7 +85,7 @@ tool descriptions themselves cost about 2,000 tokens once per session.
 | **Pages** | Articles, documentation, shops, forums, and other pages whose text comes from the server | **Sites built mostly with JavaScript are hit and miss.** Perceo runs a page's scripts when an answer is missing, but on 98 popular sites it rendered 72 where Obscura, the browser we compare with, rendered 89 (14 Dec; not measured again since) |
 | **Robot checks** | | Pages that ask "are you human?" (CAPTCHA, Cloudflare and the like). Perceo does not try to get past them; the agent sees the check, or little text |
 | **Forms** | Text fields, selects, checkboxes, radio buttons, GET and POST, Enter to send | File uploads. Search boxes that only scripts build: the searches on pypi.org, docs.rs and crates.io fail in our own tasks |
-| **Clicks and keys** | Links, buttons, menus and tabs that scripts handle; single keys | Hover, drag, key combinations (Control+K). On a page that keeps a timer running, a click whose effect comes after a delay can do nothing |
+| **Clicks and keys** | Links, buttons, menus and tabs that scripts handle; single keys | Hover, drag, key combinations (Control+K). |
 | **Scrolling** | Lists that load more when their end is reached | There is no page layout, so lists that work out what to show from pixel positions do not work |
 | **Seeing** | Text, links, fields, tables as text | Screenshots, images, video, PDF, text drawn on a canvas |
 | **Logging in** | Cookies last while the server runs | Not tested with real accounts, so do not use it with one that matters. Nothing is saved between runs |
@@ -117,9 +117,10 @@ get right.
   also occur in our practice sets. Nobody outside the project has repeated any of this.
 - Measured on 15 to 17 Dec 2026, on one Mac (Apple M4) and one home network,
   with `--user-agent chrome`. Live pages change.
-- The answers and tasks were measured on commit `bf171d4`. This release adds
-  `press_key`, `scroll` and `wait_for_text`. Afterwards the tasks and the
-  hidden-text test were run once more, with the same counts; the 118 questions were not.
+- **The 94.9% belongs to commit `bf171d4`, not to this release.** This release
+  (engine of commit `f18e83b`) adds `press_key`, `scroll` and `wait_for_text` and
+  a fix to `click` and `fill`. The tasks and the hidden-text test were run once
+  more on it, with the same counts; the 118 questions were not.
 
 Everything, including what went wrong: [bench/RESULTS.md](bench/RESULTS.md).
 To repeat it: [bench/README.md](bench/README.md#reproduce-the-numbers).

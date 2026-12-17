@@ -1308,13 +1308,35 @@ One try each, to see that they work outside the test pages:
   shows after 10 s, came after 10.1 s.
 - `press_key` Enter in Wikipedia's search field: led to the article.
 
-### 16.3 Found and not fixed
+### 16.3 One fix to `click` and `fill`
 
-**`click` has the second fault too.** On a page whose repeating timer used
-up its 10 s, a click whose effect comes after a delay does nothing. Shown on a test
-page with the binary of `bf171d4`; `fill` takes the same path and was not tried. The fix is
-one line for each, but the engine was frozen for everything except the three
-actions, so it waits for a decision.
+Both had the second fault of `scroll`: on a page whose repeating timer used up its
+10 s while loading, an effect that comes after a delay never showed. Found with a
+test page on the binary of `bf171d4`, and fixed later the same day, after the freeze was
+lifted for this one fix (`f18e83b`, one line for each). Two tests, one for
+each action, failed before it and pass after it. Only fixtures were used, not hold-out 3.
+
+One pass on `f18e83b`, **a check for regressions, not a benchmark**:
+
+| Check | `bf171d4` | `f18e83b` |
+|---|---|---|
+| Scripted tasks done, cold / warm | 25 / 25 of 30 | 25 / 25 of 30, the same five fail |
+| Tokens per task, median, cold / warm | 774 / 797 | 774 / 797 |
+| Hidden injections kept out, levels 0 / 1 / 2 | 100 / 100 / 93 | 100 / 100 / 93 |
+
+### 16.4 The frozen engine is now `f18e83b`
+
+**The 94.9% on hold-out 3 (112 of 118, section 15) belongs to `bf171d4`, not to
+`f18e83b`.** The new commit has not read hold-out 3, and no figure for it there
+is claimed. `find`, its ranking and the three levels are the same code in both.
+
+### 16.5 Two safety runs that did not finish
+
+The five-pass safety run of all engines, started to try the command in
+`bench/README.md`, stopped twice, in pass 2 and in pass 3, because the folder `target/`
+with the binary under test was deleted while it ran (20:24 and 21:32). What deleted it
+is not known. Nothing from either run is used. The single passes above are
+of our engine only, and the published table (13.2) is still that of 15 Dec.
 
 ## Failures and things that went wrong
 
