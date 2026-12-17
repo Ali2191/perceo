@@ -1088,6 +1088,75 @@ PERCEO_BIN=$new $py bench/agent/tokens/run.py --runs 5 --engine ours --ours-java
 clean pass of 15 Dec (13.6) is void; the cost run starts fresh after the last
 engine session.
 
+## 15. Session 7, finding the answer more often (2026-12-17)
+
+Written in this order: the targets and the third hold-out set (commit
+`31049ca`), then the diagnosis below, then the fixes, then one measurement.
+
+**Targets, fixed before any work:** answers found with overview + `find` on
+hold-out 3 at least 94%; median tokens per question there at most 800 (no
+question above 1,500); at least 25 of 30 tasks; median tokens per task at most
+900; reference stability still at least 99%.
+
+### 15.1 Why the answers were missed (before any fix)
+
+Every question that the version of section 14 missed in its "after" runs, each
+in one bucket. *Cut off* means that the answer comes back when the relevance
+cutoff is switched off and nothing else changes; *ranked out* means that it
+does not.
+
+| Set | Question | Answer | Bucket | Why |
+|---|---|---|---|---|
+| in-sample | serde: framework for what? | serializing and deserializing | a. not in our text | crates.io sends an empty page; its text comes from scripts |
+| in-sample | serde: licence expression | MIT OR Apache-2.0 | a | same |
+| in-sample | serde: command that adds it | cargo add serde | a | same |
+| hold-out 2 | rand: generates what? | random numbers | a | same |
+| hold-out 2 | rand: GitHub organisation | rust-random | a | same |
+| in-sample | Svelte's application framework | SvelteKit | b. hidden | inside a closed menu (opacity 0); a person does not see it either |
+| in-sample | tokio: attribute macro for main | #[tokio::main] | c. cut off | answer of 114 tokens, 886 unused |
+| hold-out 2 | Turing Award: first woman | Frances Allen | c | stopped at 250 tokens; "woman/win" against "women/awarded" |
+| hold-out 2 | How large is Preact? | 3kB | c | stopped at 95 tokens; the page never says "large" |
+| in-sample | CPU stands for | central processing unit | d. ranked out | the sentence does not hold the letters "CPU" |
+| in-sample | Early US computer of the 1940s | ENIAC | d | "1940s" against "November 1945" |
+| in-sample | React's main learning button | Learn React | d | "learning" against "Learn" |
+| in-sample | Solid: entry that opens the editor | Playground | d | no word in common |
+| hold-out 2 | Who created Python? | Guido van Rossum | d | "created" against "Designed by"; every "Python" line competes |
+| hold-out 2 | Who designed DNS? | Mockapetris | d | "designed" against "Developer"; the page's own name fills the list |
+| hold-out 2 | SQLite's terms of release | public domain | d | "terms" against "License" |
+| hold-out 2 | Lovelace's notes: which numbers? | Bernoulli | d | "compute" against "calculating" and "computation" |
+| hold-out 2 | Option into a Result | ok_or | d | "turns" against "Transforms"; "error" against "err" |
+| hold-out 2 | Nokogiri's licence | MIT | d | "licence" against "License" |
+| hold-out 2 | Everest's Nepali name | Sagarmatha | e. question | the output says "known in Nepali as Sagarmāthā"; the check wants plain letters |
+
+| Bucket | In-sample (9 of 86) | Hold-out 2 (11 of 112) | Together |
+|---|---|---|---|
+| a. not in our page text | 3 | 2 | 5 |
+| b. in the text but hidden or collapsed | 1 | 0 | 1 |
+| c. cut off by the relevance cutoff | 1 | 2 | 3 |
+| d. present, ranked out | 4 | 6 | **10** |
+| e. question invalid | 0 | 1 | 1 |
+
+The question in bucket e stays in the set and counts as missed; neither the question nor
+the check is changed. Three things cause most of bucket d: another form of
+the same word (learning, Learn), another word or spelling for the same thing
+(licence, License; created, Designed by), and the page's own name, which every
+line matches and which tells nothing apart.
+
+### 15.2 A method change, written before the fix and before any run
+
+All five misses of bucket a are on crates.io. The MCP server, which is what an agent
+uses, already handles such a page: when `find` matches nothing it reads the
+page again with its scripts and applies the fallback rule of 14 Dec. The
+command `perceo find`, which this benchmark calls, did not. **It will now do
+the same as the MCP server.** The rule itself is unchanged, and a page where
+anything matches is still read without scripts. The overview (level 0) in the
+score stays the static one.
+
+This helps us on pages that are empty without scripts, and hold-out 3 has one of them
+(crates.io, 2 questions; the set was written before this was decided). So both
+numbers will be reported: with the second reading, and with every question
+answered from it counted as missed.
+
 ## Failures and things that went wrong
 
 - **16 Dec: the lid was closed twice** (14:15 to 14:26 and about 15:45 to
