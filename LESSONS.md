@@ -3,6 +3,15 @@
 Problem, root cause, fix, how to spot it next time. Newest first. General
 tool and OS lessons live in `~/.claude/LESSONS.md`.
 
+- **`scroll` passed its tests and did nothing on the first real endless list.** Two root causes. The
+  page asks `position == height - screen`, and without layout the height is 0, so moving the position
+  alone broke the test. And the limits on a page's timers (10 s of page clock, 2,000 callbacks) were
+  counted from the load: a page with a repeating timer used them up loading, and nothing after an
+  action could run. Fix: after a scroll the page is as long as what was scrolled past;
+  `renew_timers` before `press_key` and `scroll`. `click` and `fill` still lack it (RESULTS 16.3).
+  Spot it: the answer says "the virtual time limit was reached" beside "nothing changed". Try a new
+  action on a real page before writing it down as done. (2026-12-17, S8)
+
 - **An endless script on jobs.lever.co and openai.com was our own copy of a list that has to be
   live.** Root cause: `Element.attributes` returned a snapshot, and React empties an element with
   `for (var n = e.attributes; n.length;) e.removeAttributeNode(n[0])`, which never ends on a copy.

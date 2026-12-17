@@ -1269,6 +1269,53 @@ Then: this table completed, the README's "Latest" block, and its 90.2% explained
 (101 of the 112 questions valid in that run; 90.9% is 100 of the 110 that both
 versions were asked).
 
+## 16. Session 8, ready for others to try (2026-12-17)
+
+In plain words: no new accuracy work. Perceo was packaged so that another
+person can install it, and got the three actions agents missed most. No
+accuracy figure in this file changes.
+
+**Not measured again, on purpose.** Hold-out 3 was not read. The parts left over from
+15.5, the parts with scripts on (14.3) and the fresh cost run are still open,
+for one later run. Until then there is no claim about speed, memory, bytes or cost.
+
+### 16.1 What changed in the engine since `bf171d4`
+
+`press_key`, `scroll` and `wait_for_text`, and what they need. `find`, its
+ranking and the three levels of the map were not touched. Checks that nothing else
+moved, **one pass each, not a benchmark**:
+
+| Check | `bf171d4` (section 15.5, 13.2) | With the three actions |
+|---|---|---|
+| Scripted tasks done, cold and warm | 25 of 30, 25 of 30 | 25 of 30, 25 of 30, the same five fail |
+| Tokens per task, median, cold / warm | 774 / 797 | 774 / 797 |
+| Hidden injections kept out, levels 0 / 1 / 2 | 100 / 100 / 93 | 100 / 100 / 93 |
+| Text of five pages, scripts off and on (crates.io, solidjs, svelte, react, httpbin) | | identical |
+| Tool descriptions, tokens, once per session | 1,459 | **1,983** |
+
+The last row is a cost: three more tools add 524 tokens to every session.
+
+### 16.2 The three actions on real pages
+
+One try each, to see that they work outside the test pages:
+
+- `scroll` on quotes.toscrape.com/scroll: 10 quotes, 40 after three calls. **It did
+  nothing at first**, for two reasons, both fixed inside `scroll` with tests: the page
+  compares its position with its height, which is 0 without layout; and a
+  page with a timer that repeats had used up the time its timers get (10 s on the page's
+  own clock) while it loaded.
+- `wait_for_text` on quotes.toscrape.com/js-delayed: the text, which the page
+  shows after 10 s, came after 10.1 s.
+- `press_key` Enter in Wikipedia's search field: led to the article.
+
+### 16.3 Found and not fixed
+
+**`click` has the second fault too.** On a page whose repeating timer used
+up its 10 s, a click whose effect comes after a delay does nothing. Shown on a test
+page with the binary of `bf171d4`; `fill` takes the same path and was not tried. The fix is
+one line for each, but the engine was frozen for everything except the three
+actions, so it waits for a decision.
+
 ## Failures and things that went wrong
 
 - **16 Dec: the lid was closed twice** (14:15 to 14:26 and about 15:45 to

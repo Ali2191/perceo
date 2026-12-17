@@ -7,11 +7,34 @@ beside Obscura in every agent table, and the token rows also read Lightpanda
 ahead of the best of them in the same run. Our engine reads statically unless
 a number says `--javascript`.
 
-**One command reruns everything:** `bench/run-all.sh` (several hours; raw JSON
-to `results/`). Both hold-out sets are committed since their first run and are now spent: see
-[agent/holdout/README.md](agent/holdout/README.md).
+A *hold-out* set is a set of pages and questions that `find` was not tuned on.
+All three are committed and spent: see [agent/holdout/README.md](agent/holdout/README.md).
 
 Results: [RESULTS.md](RESULTS.md). Raw data: `results/*.json`.
+
+## Reproduce the numbers
+
+On a Mac with Apple Silicon, from the repository's root, for the four rows of the main
+README's table:
+
+```sh
+bench/run-all.sh setup build safety tasks holdout3 refs
+```
+
+It downloads the pinned engines and Chrome into `bench/.cache` (about 1 GB; nothing
+is installed system-wide), builds Perceo, and writes one JSON file per step to
+`bench/results/`, named after the step and the day. Needs `git`, `curl`,
+`python3`, `npm`, Rust and a steady network. In our own runs the tasks took about 16
+minutes, the hold-out 40 and the references an hour.
+
+- The published answers and tasks come from commit `bf171d4`. To measure that
+  version, build it elsewhere and set `PERCEO_BIN=<its binary>`.
+- Live pages change, so expect close figures, not equal ones. `safety` uses
+  pages on disk and should match exactly.
+- `summary` in each file holds the figures. For the hold-out:
+  `ours_l0_plus_find` is Perceo, `readings.snapshot_full` is Obscura's whole text.
+- Without step names, `bench/run-all.sh` runs every other track too (cost, scripts on,
+  false positives): several hours.
 
 ## Rules
 

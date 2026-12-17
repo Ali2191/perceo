@@ -13,6 +13,14 @@
 #   cost     the 98 pages: bytes, time-to-ready (median, p95), memory; Obscura,
 #            Moli, Chrome and ours, 5 passes; ours again with page JavaScript
 #
+# Usage:
+#   bench/run-all.sh                 every step above
+#   bench/run-all.sh <step>...       only these, by the names at the bottom
+#
+# Two steps run only when they are named, holdout2 and holdout3: the second
+# and third sets of unseen pages. This project reads each set once with a
+# version it makes a claim about; to check that claim, name the step.
+#
 # A step that fails is reported and the others still run; the exit status is
 # non-zero if any failed. Takes several hours. Written for macOS's bash 3.2.
 set -uo pipefail
@@ -23,10 +31,19 @@ py="$bench/.venv/bin/python"
 day="$(date +%Y-%m-%d)"
 out="$bench/results"
 failed=""
+wanted=" $* "
+known=""
 
+# step <name> <command>...: runs it if it was named, or if none was.
 step() {
   local name="$1"
   shift
+  known="$known $name"
+  case "$wanted" in
+    *" $name "*) ;;
+    "  ") ;;
+    *) return 0 ;;
+  esac
   echo "run-all: $(date +%H:%M:%S) $name"
   if ! "$@"; then
     echo "run-all: $name FAILED" >&2
@@ -50,6 +67,24 @@ step false-positives "$py" "$bench/agent/safety/false_positives.py" --out "$out/
 step refs "$py" "$bench/agent/refs.py" --out "$out/agent-refs-$day.json"
 step cost "$py" "$bench/cost/run.py" --runs 5 --engines obscura,moli,chrome,ours --out "$out/cost-$day.json"
 step cost-js "$py" "$bench/cost/run.py" --runs 5 --engines ours --ours-javascript --out "$out/cost-$day-ours-js.json"
+
+# Only by name (see above).
+if [ $# -gt 0 ]; then
+  for set in holdout2 holdout3; do
+    step "$set" "$py" "$bench/agent/tokens/run.py" --runs 5 --corpus "$set" --engine obscura,moli,ours \
+      --out "$out/agent-tokens-$set-$day.json"
+  done
+fi
+
+for name in "$@"; do
+  case "$known " in
+    *" $name "*) ;;
+    *)
+      echo "run-all: there is no step $name; the steps are:$known" >&2
+      failed="$failed $name"
+      ;;
+  esac
+done
 
 if [ -n "$failed" ]; then
   echo "run-all: failed:$failed" >&2
