@@ -28,7 +28,9 @@ How to use it:
 with references. Use snapshot(level 2) to read all the text, snapshot(level 1) to list links, \
 fields and buttons with their references (e12, f3, b4), and region=<ref> to read one region in full.
 3. To act: fill(ref, value) types into a field or chooses an option; click(ref) follows a link, \
-presses a button or submits a form. Both use references from the latest snapshot or find.
+presses a button or submits a form. Both use references from the latest snapshot or find. \
+press_key(key, ref) presses Enter, Escape or another key; scroll() loads the next part of an endless list; \
+wait_for_text(text) waits for text that appears later.
 4. extract(schema) fills a JSON schema from the page when you need structured values.
 Pages are read statically first; the browser runs a page's scripts by itself only when an answer is \
 missing (find matched nothing, extract left fields empty, the page was an empty shell, a click needed \
@@ -194,6 +196,44 @@ pub struct FillParams {
     pub page: Option<String>,
 }
 
+/// Parameters of `press_key`.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct PressKeyParams {
+    /// Enter, Escape, Tab, Space, Backspace, Delete, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Home, End, PageUp,
+    /// PageDown, or one character.
+    pub key: String,
+    /// The element it is pressed on (f3). Default: the page itself.
+    #[serde(default, rename = "ref")]
+    pub reference: Option<String>,
+    /// The page id (p1). Default: the page used last.
+    #[serde(default)]
+    pub page: Option<String>,
+}
+
+/// Parameters of `scroll`.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct ScrollParams {
+    /// Something inside a list that has its own scroll bar. Default: the page.
+    #[serde(default, rename = "ref")]
+    pub reference: Option<String>,
+    /// The page id (p1). Default: the page used last.
+    #[serde(default)]
+    pub page: Option<String>,
+}
+
+/// Parameters of `wait_for_text`.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub struct WaitForTextParams {
+    /// The text to wait for, within one line or paragraph; case does not matter.
+    pub text: String,
+    /// Give up after this many seconds (default 10, at most 30).
+    #[serde(default)]
+    pub timeout: Option<f64>,
+    /// The page id (p1). Default: the page used last.
+    #[serde(default)]
+    pub page: Option<String>,
+}
+
 /// Parameters of `close`.
 #[derive(Debug, Deserialize, JsonSchema)]
 pub struct CloseParams {
@@ -311,6 +351,47 @@ or set a checkbox or radio button (true or false). Does not submit; click the su
             page: params.page,
             reference: params.reference,
             value: params.value,
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Press a key on an element by its reference, or on the page. Enter in a field submits its form. \
+Does not type text: use fill for that.",
+        annotations(read_only_hint = false, destructive_hint = false, open_world_hint = true)
+    )]
+    async fn press_key(&self, Parameters(params): Parameters<PressKeyParams>) -> Result<String, String> {
+        self.answer(Command::PressKey {
+            page: params.page,
+            key: params.key,
+            reference: params.reference,
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Scroll down one screen, for pages that load more as you scroll (endless lists, feeds). \
+Not needed to read a page: snapshot and find already see all of it.",
+        annotations(read_only_hint = false, destructive_hint = false, open_world_hint = true)
+    )]
+    async fn scroll(&self, Parameters(params): Parameters<ScrollParams>) -> Result<String, String> {
+        self.answer(Command::Scroll {
+            page: params.page,
+            reference: params.reference,
+        })
+        .await
+    }
+
+    #[tool(
+        description = "Wait until a text is visible on the page, such as a result that arrives late. Returns the line \
+it is in, or an error when the timeout ends.",
+        annotations(read_only_hint = true, open_world_hint = true)
+    )]
+    async fn wait_for_text(&self, Parameters(params): Parameters<WaitForTextParams>) -> Result<String, String> {
+        self.answer(Command::WaitForText {
+            page: params.page,
+            text: params.text,
+            timeout: params.timeout,
         })
         .await
     }

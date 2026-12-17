@@ -150,7 +150,21 @@ fn an_agent_can_list_the_tools_open_a_page_find_and_click() {
     let tools = listed["result"]["tools"].as_array().unwrap();
     let mut names: Vec<&str> = tools.iter().map(|tool| tool["name"].as_str().unwrap()).collect();
     names.sort_unstable();
-    assert_eq!(names, ["click", "close", "extract", "fill", "find", "open", "snapshot"]);
+    assert_eq!(
+        names,
+        [
+            "click",
+            "close",
+            "extract",
+            "fill",
+            "find",
+            "open",
+            "press_key",
+            "scroll",
+            "snapshot",
+            "wait_for_text"
+        ]
+    );
     let click = tools.iter().find(|tool| tool["name"] == "click").unwrap();
     assert_eq!(click["inputSchema"]["required"], json!(["ref"]), "{click}");
 
@@ -179,7 +193,16 @@ fn an_agent_can_list_the_tools_open_a_page_find_and_click() {
     let (refused, error) = server.call("fill", json!({ "ref": link, "value": "x" }));
     assert!(error, "a link cannot be filled: {refused}");
 
-    let (clicked, error) = server.call("click", json!({ "ref": link }));
+    let (waited, error) = server.call("wait_for_text", json!({ "text": "shipped on tuesday", "timeout": 1 }));
+    assert!(!error && waited.contains("(waited 0.0 s)"), "{waited}");
+    let (refused, error) = server.call("wait_for_text", json!({ "text": "Delivered" }));
+    assert!(error && refused.contains("is not on the page"), "{refused}");
+    let (refused, error) = server.call("scroll", json!({}));
+    assert!(error && refused.contains("without scrolling"), "{refused}");
+    let (refused, error) = server.call("press_key", json!({ "key": "Escape" }));
+    assert!(error && refused.contains("does nothing without scripts"), "{refused}");
+
+    let (clicked, error) = server.call("press_key", json!({ "key": "Enter", "ref": link }));
     assert!(!error, "{clicked}");
     assert!(clicked.contains("title Tracking"), "{clicked}");
 

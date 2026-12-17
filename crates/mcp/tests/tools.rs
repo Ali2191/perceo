@@ -83,6 +83,78 @@ document.getElementById('f').addEventListener('submit', function (event) {
 });
 </script></main></body></html>"#;
 
+/// A page whose scripts listen for keys: shortcuts on the page, a field with
+/// suggestions, and a form that its script handles.
+const KEYS: &str = r#"<!doctype html><html><head><title>Keys</title></head><body><main><h1>Keys</h1>
+<p>Type the name of a town to see its boats, its markets and its festivals; press a key to move through the list, and use the menu for everything else on this site.</p>
+<form id=f action="/never-sent"><input id=q name=q placeholder="Find a town"><input name=other><button>Go</button></form>
+<button id=menu type=button>Menu</button><p id=out></p><p id=log></p></main>
+<script>
+var out = document.getElementById('out'), log = document.getElementById('log');
+document.addEventListener('keydown', function (event) {
+  log.textContent += ' ' + [event.key, event.code, event.keyCode, event.isTrusted, event instanceof KeyboardEvent].join('/');
+  if (event.key === 'Escape') out.textContent = 'The dialog is closed.';
+  if (event.key === '/') out.textContent = 'The search is open.';
+});
+document.getElementById('q').addEventListener('keydown', function (event) {
+  if (event.key === 'ArrowDown') out.textContent = 'Suggestion: Lahore';
+  if (event.key === 'Enter' && document.querySelector('[name=other]').value === 'stop') {
+    event.preventDefault();
+    out.textContent = 'Enter was stopped.';
+  }
+});
+document.getElementById('menu').addEventListener('click', function () { out.textContent = 'The menu is open.'; });
+document.getElementById('f').addEventListener('submit', function (event) {
+  event.preventDefault();
+  out.textContent = 'Results for ' + document.getElementById('q').value;
+});
+</script></body></html>"#;
+
+/// Two endless lists: one loads more when its last line comes into view, the
+/// other (with its own scroll bar) when it is scrolled.
+const ENDLESS: &str = r#"<!doctype html><html><head><title>Feed</title></head><body><main><h1>Feed</h1>
+<p>A feed of short stories from the twelve towns along the river, newest first, with more below as you go on reading.</p>
+<ul id=list></ul><div id=end>More below</div><div id=box><p>Comments</p></div><p id=at></p></main>
+<script>
+var part = 0, list = document.getElementById('list');
+function more() {
+  part += 1;
+  var item = document.createElement('li');
+  item.textContent = 'Story number ' + part;
+  list.appendChild(item);
+}
+var observer = new IntersectionObserver(function (entries) {
+  if (!entries[0].isIntersecting) return;
+  more();
+  if (part === 3) observer.unobserve(entries[0].target);
+});
+observer.observe(document.getElementById('end'));
+window.addEventListener('scroll', function () { document.getElementById('at').textContent = 'Scrolled to ' + window.scrollY; });
+document.getElementById('box').addEventListener('scroll', function () { this.innerHTML += '<p>An older comment</p>'; });
+</script></body></html>"#;
+
+/// A job that a script asks about until it is done, long after the page is quiet.
+const JOB: &str = r#"<!doctype html><html><head><title>Export</title></head><body><main><h1>Export</h1>
+<p>Your file is being made. This page shows the link as soon as the file is ready for you to download, which takes a little longer when many people ask at once.</p>
+<p id=state>Working</p><p id=secret style="display:none"></p></main>
+<script>
+var asked = 0;
+var timer = setInterval(function () {
+  asked += 1;
+  if (asked === 8) document.getElementById('secret').textContent = 'Hidden words';
+  if (asked < 9) return;
+  clearInterval(timer);
+  fetch('/job-state').then(function (answer) { return answer.text(); }).then(function (text) {
+    document.getElementById('state').textContent = text;
+  });
+}, 200);
+</script></body></html>"#;
+
+/// A page that sends its visitor on.
+const REDIRECTING: &str = r#"<!doctype html><html><head><title>One moment</title></head><body>
+<p>One moment, please. You are being sent to the page you asked for.</p>
+<script>setTimeout(function () { location.href = '/next'; }, 50);</script></body></html>"#;
+
 /// A page that is never served the same way twice: every other time it has an
 /// announcement, with a button of its own, above everything else.
 fn restless_page() -> String {
@@ -123,6 +195,15 @@ fn route(method: &str, path: &str, body: &str) -> (u16, String) {
         ("GET", "/late") => (200, LATE.to_owned()),
         ("GET", "/broken") => (200, BROKEN.to_owned()),
         ("GET", "/restless") => (200, restless_page()),
+        ("GET", "/keys") => (200, KEYS.to_owned()),
+        ("GET", "/endless") => (200, ENDLESS.to_owned()),
+        ("GET", "/job") => (200, JOB.to_owned()),
+        ("GET", "/job-state") => (200, String::from("Download export-7.csv")),
+        ("GET", "/redirecting") => (200, REDIRECTING.to_owned()),
+        ("GET", "/no-button") => (
+            200,
+            String::from("<!doctype html><title>Ask</title><form action=/search><input name=q placeholder=\"Your question\"></form>"),
+        ),
         ("GET", "/script-form") => (200, SCRIPT_FORM.to_owned()),
         _ => (404, page("Not found", "No such page.")),
     }
@@ -260,6 +341,29 @@ fn fill(reference: &str, value: &str) -> Command {
         page: None,
         reference: reference.to_owned(),
         value: value.to_owned(),
+    }
+}
+
+fn press(key: &str, reference: Option<&str>) -> Command {
+    Command::PressKey {
+        page: None,
+        key: key.to_owned(),
+        reference: reference.map(str::to_owned),
+    }
+}
+
+fn scroll(reference: Option<&str>) -> Command {
+    Command::Scroll {
+        page: None,
+        reference: reference.map(str::to_owned),
+    }
+}
+
+fn wait_for(text: &str, timeout: f64) -> Command {
+    Command::WaitForText {
+        page: None,
+        text: text.to_owned(),
+        timeout: Some(timeout),
     }
 }
 
@@ -576,6 +680,251 @@ fn a_form_handled_by_its_script_stays_on_the_page() {
             .all(|(_, path, _)| path != "/never-sent?name=Tayyab"),
         "the script cancelled the submission"
     );
+}
+
+#[test]
+fn enter_submits_a_static_form_with_and_without_a_button() {
+    let (base, seen) = serve();
+    let (runtime, browser) = (runtime(), browser(4));
+    let opened = ok(&runtime, &browser, open(&format!("{base}/"), 1, JavaScript::Auto));
+    let field = reference_of(&opened, "Search the shop");
+    ok(&runtime, &browser, fill(&field, "kettle"));
+    let pressed = ok(&runtime, &browser, press("Enter", Some(&field)));
+    assert!(
+        pressed.contains(&format!("now at {base}/search?q=kettle")) && pressed.contains("title Search results"),
+        "{pressed}"
+    );
+
+    let opened = ok(
+        &runtime,
+        &browser,
+        open(&format!("{base}/no-button"), 1, JavaScript::Auto),
+    );
+    let field = reference_of(&opened, "Your question");
+    ok(&runtime, &browser, fill(&field, "why"));
+    let pressed = ok(&runtime, &browser, press("enter", Some(&field)));
+    assert!(
+        pressed.contains(&format!("submitted the form of {field}: now at {base}/search?q=why")),
+        "{pressed}"
+    );
+    assert_eq!(seen.lock().unwrap().len(), 4, "each page and each answer once");
+}
+
+#[test]
+fn keys_on_a_static_page_do_what_they_can_and_say_what_they_cannot() {
+    let (base, _) = serve();
+    let (runtime, browser) = (runtime(), browser(4));
+    let opened = ok(&runtime, &browser, open(&format!("{base}/"), 1, JavaScript::Auto));
+    let gift = reference_of(&opened, "Gift wrap");
+    assert!(ok(&runtime, &browser, press("Space", Some(&gift))).contains("it is now checked"));
+    let note = reference_of(&opened, "Note");
+    let typed = fails(&runtime, &browser, press("a", Some(&note)));
+    assert!(typed.contains("use fill"), "{typed}");
+    let unknown = fails(&runtime, &browser, press("Control+K", None));
+    assert!(unknown.contains("combinations such as Control+K"), "{unknown}");
+    let refused = fails(&runtime, &browser, press("Escape", None));
+    assert_eq!(
+        refused,
+        "pressing \"Escape\" on the page does nothing without scripts; the page has no scripts"
+    );
+    assert!(fails(&runtime, &browser, press("Enter", Some("e9999"))).contains("no element has the reference"));
+    let link = reference_of(&opened, "Next page");
+    assert!(ok(&runtime, &browser, press("Enter", Some(&link))).contains("title Second page"));
+}
+
+#[test]
+fn keys_reach_the_scripts_of_a_page_that_listens() {
+    let (base, seen) = serve();
+    let (runtime, browser) = (runtime(), browser(4));
+    let opened = ok(&runtime, &browser, open(&format!("{base}/keys"), 1, JavaScript::Auto));
+    assert!(opened.starts_with("page p1 · read statically\n"), "{opened}");
+    // A key no static page answers to: the page is loaded again with its scripts, and says so.
+    let pressed = ok(&runtime, &browser, press("Escape", None));
+    assert!(
+        pressed.starts_with("page p1 · a key needed scripts, so the page was loaded again and its fields are as at first; read with scripts"),
+        "{pressed}"
+    );
+    assert!(
+        pressed.contains("pressed \"Escape\" on the page: the page changed ("),
+        "{pressed}"
+    );
+    let text = ok(&runtime, &browser, snapshot(2));
+    assert!(text.contains("The dialog is closed."), "{text}");
+    ok(&runtime, &browser, press("/", None));
+    let text = ok(&runtime, &browser, snapshot(2));
+    assert!(text.contains("The search is open."), "{text}");
+    assert!(
+        text.contains("Escape/Escape/27/true/true //Slash/191/true/true"),
+        "{text}"
+    );
+
+    let level1 = ok(&runtime, &browser, snapshot(1));
+    let (field, menu) = (reference_of(&level1, "Find a town"), reference_of(&level1, "Menu"));
+    ok(&runtime, &browser, press("ArrowDown", Some(&field)));
+    assert!(ok(&runtime, &browser, snapshot(2)).contains("Suggestion: Lahore"));
+    ok(&runtime, &browser, press("Space", Some(&menu)));
+    assert!(ok(&runtime, &browser, snapshot(2)).contains("The menu is open."));
+
+    // Enter sends the form through its submit event, unless keydown is cancelled.
+    ok(&runtime, &browser, fill(&field, "Multan"));
+    ok(&runtime, &browser, press("Enter", Some(&field)));
+    let text = ok(&runtime, &browser, snapshot(2));
+    assert!(text.contains("Results for Multan"), "{text}");
+    let other = reference_of(&level1, "text \"other\"");
+    let filled = ok(&runtime, &browser, fill(&other, "stop"));
+    assert!(filled.contains("now holds \"stop\""), "{filled}");
+    ok(&runtime, &browser, press("Enter", Some(&field)));
+    let text = ok(&runtime, &browser, snapshot(2));
+    assert!(text.contains("Enter was stopped."), "{text}");
+    let never_sent = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .all(|(_, path, _)| !path.starts_with("/never-sent"));
+    assert!(never_sent, "the script handled the form");
+}
+
+#[test]
+fn scrolling_loads_the_next_part_of_an_endless_list() {
+    let (base, _) = serve();
+    let (runtime, browser) = (runtime(), browser(4));
+    let opened = ok(
+        &runtime,
+        &browser,
+        open(&format!("{base}/endless"), 2, JavaScript::Always),
+    );
+    assert!(
+        opened.contains("Story number 1") && !opened.contains("Story number 2"),
+        "{opened}"
+    );
+    let scrolled = ok(&runtime, &browser, scroll(None));
+    assert!(
+        scrolled.contains("scrolled the page down: the page changed ("),
+        "{scrolled}"
+    );
+    let text = ok(&runtime, &browser, snapshot(2));
+    assert!(
+        text.contains("Story number 2") && !text.contains("Story number 3"),
+        "one part for each scroll:\n{text}"
+    );
+    assert!(text.contains("Scrolled to 800"), "{text}");
+    ok(&runtime, &browser, scroll(None));
+    ok(&runtime, &browser, scroll(None));
+    let text = ok(&runtime, &browser, snapshot(2));
+    assert!(text.contains("Scrolled to 2400"), "{text}");
+    assert!(
+        text.contains("Story number 3") && !text.contains("Story number 4"),
+        "an element no longer observed is not reported:\n{text}"
+    );
+    assert!(
+        !text.contains("An older comment"),
+        "only the page was scrolled:\n{text}"
+    );
+
+    let inside = reference_of(&ok(&runtime, &browser, find("comments")), "Comments");
+    let scrolled = ok(&runtime, &browser, scroll(Some(&inside)));
+    assert!(
+        scrolled.contains(&format!("scrolled {inside} down: the page changed (")),
+        "{scrolled}"
+    );
+    let text = ok(&runtime, &browser, snapshot(2));
+    assert_eq!(text.matches("An older comment").count(), 1, "{text}");
+    assert!(
+        text.contains("Scrolled to 2400"),
+        "the page stayed where it was:\n{text}"
+    );
+}
+
+#[test]
+fn scrolling_a_page_without_scripts_says_that_it_is_already_readable() {
+    let (base, seen) = serve();
+    let (runtime, browser) = (runtime(), browser(4));
+    ok(&runtime, &browser, open(&format!("{base}/"), 0, JavaScript::Auto));
+    let refused = fails(&runtime, &browser, scroll(None));
+    assert_eq!(
+        refused,
+        "scrolling the page does nothing without scripts (all of its text can be read without scrolling: use find, or snapshot level 2); the page has no scripts"
+    );
+    assert_eq!(seen.lock().unwrap().len(), 1, "never fetched again");
+}
+
+#[test]
+fn waiting_for_text_runs_the_page_until_it_shows() {
+    let (base, seen) = serve();
+    let (runtime, browser) = (runtime(), browser(4));
+    ok(&runtime, &browser, open(&format!("{base}/job"), 0, JavaScript::Auto));
+    // There already: nothing runs.
+    let there = ok(&runtime, &browser, wait_for("your FILE  is being", 5.0));
+    assert!(
+        there.starts_with("page p1 · read statically\n") && there.contains("(waited 0.0 s): Your file is being made."),
+        "{there}"
+    );
+    assert_eq!(seen.lock().unwrap().len(), 1);
+
+    let shown = ok(&runtime, &browser, wait_for("download export", 10.0));
+    assert!(
+        shown.starts_with("page p1 · the text was not there statically, so the page was loaded again"),
+        "{shown}"
+    );
+    assert!(shown.contains("s): Download export-7.csv"), "{shown}");
+
+    // Text a person cannot see is not found, and the wait ends on time.
+    let started = std::time::Instant::now();
+    let missed = fails(&runtime, &browser, wait_for("Hidden words", 0.5));
+    assert!(
+        missed.starts_with("\"Hidden words\" did not appear within 0.5 s"),
+        "{missed}"
+    );
+    let took = started.elapsed();
+    assert!(
+        took >= Duration::from_millis(500) && took < Duration::from_secs(5),
+        "{took:?}"
+    );
+}
+
+#[test]
+fn waiting_follows_a_page_that_sends_its_visitor_on() {
+    let (base, _) = serve();
+    let (runtime, browser) = (runtime(), browser(4));
+    ok(
+        &runtime,
+        &browser,
+        open(&format!("{base}/redirecting"), 0, JavaScript::Auto),
+    );
+    let shown = ok(&runtime, &browser, wait_for("You followed the link", 10.0));
+    assert!(shown.contains("s): You followed the link."), "{shown}");
+    assert!(ok(&runtime, &browser, snapshot(0)).contains(&format!("{base}/next")));
+}
+
+#[test]
+fn waiting_refuses_what_cannot_come_and_times_out_of_range() {
+    let (base, seen) = serve();
+    let (runtime, browser) = (runtime(), browser(4));
+    ok(&runtime, &browser, open(&format!("{base}/"), 0, JavaScript::Auto));
+    let refused = fails(&runtime, &browser, wait_for("Sold out", 10.0));
+    assert!(
+        refused.starts_with("\"Sold out\" is not on the page") && refused.ends_with("the page has no scripts"),
+        "{refused}"
+    );
+    assert!(fails(&runtime, &browser, wait_for(" ", 1.0)).contains("the text is empty"));
+    for timeout in [-1.0, 31.0, f64::NAN] {
+        let refused = fails(&runtime, &browser, wait_for("kettle", timeout));
+        assert!(refused.contains("between 0 and 30 seconds"), "{refused}");
+    }
+    assert_eq!(seen.lock().unwrap().len(), 1, "never fetched again");
+}
+
+#[test]
+fn a_page_still_works_after_a_long_wait() {
+    let (base, _) = serve();
+    let runtime = runtime();
+    let browser = browser(4);
+    let opened = ok(&runtime, &browser, open(&format!("{base}/shell"), 1, JavaScript::Auto));
+    let button = reference_of(&opened, "Show reviews");
+    // Longer than the 10 s of page time a page's own timers get.
+    fails(&runtime, &browser, wait_for("Never there", 11.0));
+    ok(&runtime, &browser, click(&button));
+    assert!(ok(&runtime, &browser, snapshot(2)).contains("Five stars from Ayesha"));
 }
 
 #[test]

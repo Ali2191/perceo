@@ -54,7 +54,7 @@
   const MouseEvent = eventClass("MouseEvent", mouse, UIEvent);
   eventClass("PointerEvent", { pointerId: 0, pointerType: "mouse", isPrimary: true }, MouseEvent);
   eventClass("FocusEvent", { relatedTarget: null }, UIEvent);
-  eventClass("KeyboardEvent", { key: "", code: "", repeat: false, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false }, UIEvent);
+  eventClass("KeyboardEvent", { key: "", code: "", repeat: false, ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, keyCode: 0, charCode: 0, which: 0 }, UIEvent);
   eventClass("InputEvent", { data: null, inputType: "", isComposing: false }, UIEvent);
   eventClass("ErrorEvent", { message: "", filename: "", lineno: 0, colno: 0, error: null });
   eventClass("PopStateEvent", { state: null });
@@ -1952,24 +1952,52 @@
   }
   // IntersectionObserver reports every observed element as fully visible,
   // once: without layout there is no viewport to be outside of, and content
-  // that waits to be scrolled into view should load.
+  // that waits to be scrolled into view should load. Scrolling (the host's
+  // trusted `scroll` event, below) reports the elements still observed again.
+  const watching = new Set(); // the observers that have targets
   class IntersectionObserver {
     constructor(callback, options = {}) {
       this._callback = callback;
       this.root = options.root || null;
       this.rootMargin = options.rootMargin || "0px";
       this.thresholds = [].concat(options.threshold || 0);
+      this._targets = new Set();
     }
     observe(target) {
+      this._targets.add(target);
+      watching.add(this);
       setTimeout(() => {
-        const entry = { target, isIntersecting: true, intersectionRatio: 1, time: performance.now(), boundingClientRect: {}, intersectionRect: {}, rootBounds: null };
-        this._callback([entry], this);
+        this._callback([visible(target)], this);
       }, 0);
     }
-    unobserve() {}
-    disconnect() {}
+    unobserve(target) { this._targets.delete(target); }
+    disconnect() {
+      this._targets.clear();
+      watching.delete(this);
+    }
     takeRecords() { return []; }
   }
+  const visible = (target) => ({ target, isIntersecting: true, intersectionRatio: 1, time: performance.now(), boundingClientRect: {}, intersectionRect: {}, rootBounds: null });
+  // The agent's scroll: one screen further down, and everything still watched
+  // for comes into view, which is how endless lists load their next part.
+  // First in line on the window, so that the page's own listeners see the new position.
+  let reporting = false;
+  global.addEventListener("scroll", (event) => {
+    if (!event.isTrusted) return;
+    if (event.target === document) {
+      global.scrollY += viewport.height;
+      global.pageYOffset = global.scrollY;
+    }
+    if (reporting) return; // one scroll, however many boxes it passes through
+    reporting = true;
+    setTimeout(() => { reporting = false; }, 0);
+    for (const observer of [...watching]) {
+      setTimeout(() => {
+        const entries = [...observer._targets].filter((target) => target.isConnected).map(visible);
+        if (entries.length) observer._callback(entries, observer);
+      }, 0);
+    }
+  }, true);
   class ResizeObserver {
     constructor(callback) { this._callback = callback; }
     observe() {}

@@ -8,7 +8,9 @@
 //!   and at least one script (the page builds itself in the browser);
 //! * `find` matches nothing;
 //! * `extract` leaves a field missing;
-//! * `click` hits an element that does nothing without scripts.
+//! * `click` hits an element that does nothing without scripts, and so do
+//!   `press_key` and `scroll`;
+//! * `wait_for_text` waits for text that is not there.
 //!
 //! The page is then loaded again with its scripts, and
 //! [`fallback::judge`](crate::fallback::judge) decides which reading the
@@ -22,12 +24,13 @@
 //! submitted, boxes ticked.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use perceo_css::StaticStyle;
 use perceo_dom::{Document, NodeId};
 use perceo_net::{Client, ClientConfig, Url};
 use perceo_runtime::actions::{self, Activation, Filled};
+use perceo_runtime::keys::{self, KeyAction};
 use perceo_runtime::{document_base, has_scripts, LiveLoad, LoadOptions, Navigation, Page, ScriptOptions};
 use perceo_snapshot::{FindOptions, Level, Options};
 use schemars::JsonSchema;
@@ -47,6 +50,23 @@ pub const DEFAULT_BUDGET: usize = 4000;
 /// At most this many pages stay open; opening one more closes the one
 /// used least recently.
 pub const DEFAULT_MAX_PAGES: usize = 4;
+
+/// `wait_for_text` gives up after this many seconds unless the agent asks otherwise.
+pub const DEFAULT_WAIT: f64 = 10.0;
+
+/// The longest `wait_for_text` may take, in seconds. Loading the page with
+/// its scripts may come on top (30 s at most), and MCP clients commonly
+/// give up on a call after 60 s.
+pub const MAX_WAIT: f64 = 30.0;
+
+/// `wait_for_text` shows this many characters of the line it found.
+const LINE_SHOWN: usize = 200;
+
+/// Said when an action made the browser load a static page again.
+const LOADED_AGAIN: &str = ", so the page was loaded again and its fields are as at first";
+
+/// `wait_for_text` looks at the page this often, if it changed.
+const WAIT_STEP: Duration = Duration::from_millis(100);
 
 /// When to run a page's scripts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, JsonSchema)]
@@ -141,6 +161,31 @@ pub enum Command {
         reference: String,
         /// The value.
         value: String,
+    },
+    /// Press a key.
+    PressKey {
+        /// The page.
+        page: Option<String>,
+        /// The key's name (`Enter`) or a character.
+        key: String,
+        /// The element it is pressed on; the page itself when `None`.
+        reference: Option<String>,
+    },
+    /// Scroll down, so that a page loads what it loads on scrolling.
+    Scroll {
+        /// The page.
+        page: Option<String>,
+        /// The element that scrolls; the page itself when `None`.
+        reference: Option<String>,
+    },
+    /// Wait until a text can be read on the page.
+    WaitForText {
+        /// The page.
+        page: Option<String>,
+        /// The text.
+        text: String,
+        /// Give up after this many seconds.
+        timeout: Option<f64>,
     },
     /// Close a page.
     Close {
@@ -297,6 +342,11 @@ impl Browser {
             Command::Extract { page, schema } => self.extract(page.as_deref(), schema).await,
             Command::Click { page, reference } => self.click(page.as_deref(), &reference).await,
             Command::Fill { page, reference, value } => self.fill(page.as_deref(), &reference, &value).await,
+            Command::PressKey { page, key, reference } => {
+                self.press_key(page.as_deref(), &key, reference.as_deref()).await
+            }
+            Command::Scroll { page, reference } => self.scroll(page.as_deref(), reference.as_deref()).await,
+            Command::WaitForText { page, text, timeout } => self.wait_for_text(page.as_deref(), &text, timeout).await,
             Command::Close { page } => self.close(page.as_deref()),
         };
         // The client records every request; a server's client lives for
@@ -538,6 +588,12 @@ impl Browser {
     async fn click(&mut self, page: Option<&str>, reference: &str) -> Result<String, String> {
         let index = self.use_tab(page)?;
         let element = element_of(&self.tabs[index].view, reference)?;
+        self.click_element(index, element, reference).await
+    }
+
+    /// Clicks `element`, which the agent named with `reference` (or which a
+    /// key pressed there stands for).
+    async fn click_element(&mut self, index: usize, element: NodeId, reference: &str) -> Result<String, String> {
         if matches!(self.tabs[index].view, View::Live(_)) {
             return self.click_live(index, element, reference).await;
         }
@@ -588,106 +644,100 @@ impl Browser {
                 ))
             }
             Activation::Nothing => {
-                let described = self.tabs[index].view.read(|document, _, _| describe(document, element));
-                if !self.retry_with_scripts(index, "a click needed scripts").await {
-                    return Err(format!(
-                        "clicking {reference} ({described}) does nothing without scripts: it is not a link, a submit button, a checkbox or a summary{}",
-                        why_no_scripts(&self.tabs[index])
-                    ));
-                }
-                if !matches!(self.tabs[index].view, View::Live(_)) {
-                    return Err(format!(
-                        "clicking {reference} ({described}) does nothing without scripts, and the page's scripts could not be used: {}",
-                        self.tabs[index].reading
-                    ));
-                }
-                // The page was loaded and parsed again; the reference must
-                // still name the same element (same tag, same text) to be clicked.
-                let again = self.tabs[index].view.read(|document, _, _| {
-                    resolve(document, reference)
-                        .ok()
-                        .filter(|element| describe(document, *element) == described)
-                });
-                let Some(element) = again else {
-                    return Err(format!(
-                        "the page changed when it was loaded with its scripts, and {reference} is no longer {described}: take a new snapshot (level 1) and click again"
-                    ));
-                };
+                let element = self
+                    .element_with_scripts(
+                        index,
+                        element,
+                        reference,
+                        "a click needed scripts",
+                        "clicking",
+                        ": it is not a link, a submit button, a checkbox or a summary",
+                    )
+                    .await?;
                 self.click_live(index, element, reference).await
             }
         }
     }
 
+    /// Reads the static page at `index` again with its scripts, for an
+    /// action (`doing`) that does nothing without them, and returns the
+    /// element `reference` names there.
+    async fn element_with_scripts(
+        &mut self,
+        index: usize,
+        element: NodeId,
+        reference: &str,
+        why: &str,
+        doing: &str,
+        because: &str,
+    ) -> Result<NodeId, String> {
+        let described = self.tabs[index].view.read(|document, _, _| describe(document, element));
+        self.need_scripts(index, why, &format!("{doing} {reference} ({described})"), because)
+            .await?;
+        // The page was loaded and parsed again; the reference must
+        // still name the same element (same tag, same text) to be acted on.
+        self.tabs[index]
+            .view
+            .read(|document, _, _| {
+                resolve(document, reference)
+                    .ok()
+                    .filter(|element| describe(document, *element) == described)
+            })
+            .ok_or_else(|| {
+                format!(
+                    "the page changed when it was loaded with its scripts, and {reference} is no longer {described}: take a new snapshot (level 1) and try again"
+                )
+            })
+    }
+
+    /// Makes the page at `index` one that runs its scripts, for an `action`
+    /// that does nothing without them, or says why it cannot be.
+    async fn need_scripts(&mut self, index: usize, why: &str, action: &str, because: &str) -> Result<(), String> {
+        if matches!(self.tabs[index].view, View::Live(_)) {
+            return Ok(());
+        }
+        if !self.retry_with_scripts(index, why).await {
+            return Err(format!(
+                "{action} does nothing without scripts{because}{}",
+                why_no_scripts(&self.tabs[index])
+            ));
+        }
+        if !matches!(self.tabs[index].view, View::Live(_)) {
+            return Err(format!(
+                "{action} does nothing without scripts, and the page's scripts could not be used: {}",
+                self.tabs[index].reading
+            ));
+        }
+        Ok(())
+    }
+
     /// Clicks an element of a page that runs its scripts.
     async fn click_live(&mut self, index: usize, element: NodeId, reference: &str) -> Result<String, String> {
-        let client = Arc::clone(&self.client);
-        let View::Live(live) = &mut self.tabs[index].view else {
-            unreachable!("only called for live pages")
-        };
-        let (activation, base) = {
-            let document = live.scripts.document();
-            let base = document_base(&document, &live.url);
-            (actions::activation(&document, element, &base), base)
-        };
-        let activation = activation.map_err(|err| format!("cannot click {reference}: {err}"))?;
+        let live = live_page(&mut self.tabs[index]);
         let before = live.scripts.report().mutations;
-        let mut navigation = None;
-        if let Activation::Toggle(control) = activation {
-            // As a browser does: the box changes first, and changes back if
-            // a listener cancels the click.
-            let changed = live.scripts.edit_document(|document| {
-                let changed = actions::toggle(document, control);
-                changed
-                    .iter()
-                    .map(|id| (*id, document.attribute(*id, "checked").is_none()))
-                    .collect::<Vec<_>>()
-            });
-            if live.scripts.dispatch(element, "click", true, true) {
-                live.scripts.dispatch(control, "input", true, false);
-                live.scripts.dispatch(control, "change", true, false);
-            } else {
-                live.scripts.edit_document(|document| {
-                    for (id, was_checked) in changed {
-                        if was_checked {
-                            let _ = document.set_attribute(id, "checked", "");
-                        } else {
-                            let _ = document.remove_attribute(id, "checked");
-                        }
-                    }
-                });
-            }
-        } else if live.scripts.dispatch(element, "click", true, true) {
-            match activation {
-                Activation::Follow(target) => navigation = Some(Navigation::get(target)),
-                Activation::Submit { form, submitter } => {
-                    if live.scripts.dispatch(form, "submit", true, true) {
-                        let submission = {
-                            let document = live.scripts.document();
-                            actions::submission(&document, form, Some(submitter), &base, &live.url)
-                        };
-                        navigation = Some(submission.map_err(|err| format!("cannot submit the form: {err}"))?);
-                    }
-                }
-                Activation::Disclose(details) => {
-                    live.scripts
-                        .edit_document(|document| actions::disclose(document, details));
-                }
-                Activation::Toggle(_) | Activation::Nothing => {}
-            }
-        }
+        let navigation = click_events(live, element, reference)?;
+        self.finish_action(index, before, navigation, &format!("clicked {reference}"))
+            .await
+    }
+
+    /// Lets a live page react to the events of an action (`done`), follows
+    /// it if it leads to another page, and says what changed.
+    async fn finish_action(
+        &mut self,
+        index: usize,
+        before: u64,
+        mut navigation: Option<Navigation>,
+        done: &str,
+    ) -> Result<String, String> {
+        let client = Arc::clone(&self.client);
+        let live = live_page(&mut self.tabs[index]);
         let settled = live.scripts.settle().await;
         if navigation.is_none() {
-            if let Some(target) = live.scripts.take_navigation_request() {
-                navigation = perceo_runtime::page_address(&target).ok().map(Navigation::get);
-            }
+            navigation = requested_navigation(live);
         }
         if let Some(navigation) = navigation {
             return self
-                .navigate_tab(
-                    index,
-                    navigation,
-                    &format!("clicked {reference}, which led to a new page"),
-                )
+                .navigate_tab(index, navigation, &format!("{done}, which led to a new page"))
                 .await;
         }
         live.restyle(&client).await;
@@ -703,7 +753,7 @@ impl Browser {
         };
         let tab = &self.tabs[index];
         let map = render(&tab.view, Level::Landmarks, None, Some(DEFAULT_BUDGET), false)?;
-        Ok(format!("{}clicked {reference}: {what}{unsettled}\n{map}", tab.header()))
+        Ok(format!("{}{done}: {what}{unsettled}\n{map}", tab.header()))
     }
 
     /// Loads `navigation` in the tab at `index`, in place of its page.
@@ -762,11 +812,303 @@ impl Browser {
         Ok(format!("{}{what}{reaction}\n", self.tabs[index].header()))
     }
 
+    /// Presses a key on an element, or on the page itself. On a static page
+    /// Enter and Space do what they do by themselves; any other key needs a
+    /// script that listens.
+    async fn press_key(&mut self, page: Option<&str>, name: &str, reference: Option<&str>) -> Result<String, String> {
+        let key = keys::parse(name).map_err(|err| err.to_string())?;
+        let index = self.use_tab(page)?;
+        let mut target = reference
+            .map(|reference| element_of(&self.tabs[index].view, reference))
+            .transpose()?;
+        let label = reference.unwrap_or("the page");
+        let refused = |err: actions::ActionError| format!("cannot press {name:?} on {label}: {err}");
+        if matches!(self.tabs[index].view, View::Static(_)) {
+            let (action, base, url) = self.tabs[index].view.read(|document, _, url| {
+                let base = document_base(document, url);
+                let action = target.map_or(Ok(KeyAction::Nothing), |element| {
+                    keys::action(document, element, &key, &base)
+                });
+                (action, base, url.clone())
+            });
+            match action.map_err(refused)? {
+                KeyAction::Click(element) => return self.click_element(index, element, label).await,
+                KeyAction::Submit(form) => {
+                    let navigation = self.tabs[index]
+                        .view
+                        .read(|document, _, _| actions::submission(document, form, None, &base, &url))
+                        .map_err(|err| format!("cannot submit the form: {err}"))?;
+                    return self
+                        .navigate_tab(index, navigation, &format!("submitted the form of {label}"))
+                        .await;
+                }
+                KeyAction::Nothing => {
+                    let why = format!("a key needed scripts{LOADED_AGAIN}");
+                    let pressing = format!("pressing {name:?} on");
+                    target = match target {
+                        Some(element) => Some(
+                            self.element_with_scripts(index, element, label, &why, &pressing, "")
+                                .await?,
+                        ),
+                        None => {
+                            self.need_scripts(index, &why, &format!("{pressing} {label}"), "")
+                                .await?;
+                            None
+                        }
+                    };
+                }
+            }
+        }
+        let live = live_page(&mut self.tabs[index]);
+        let before = live.scripts.report().mutations;
+        let (element, action, base) = {
+            let document = live.scripts.document();
+            let base = document_base(&document, &live.url);
+            let action = target.map_or(Ok(KeyAction::Nothing), |element| {
+                keys::action(&document, element, &key, &base)
+            });
+            // Without an element the key goes to the body, as in a page
+            // where nothing has the focus.
+            let body = || {
+                document
+                    .descendants(document.root())
+                    .find(|id| document.tag(*id) == Some("body"))
+            };
+            (target.or_else(body).unwrap_or_else(|| document.root()), action, base)
+        };
+        let action = action.map_err(refused)?;
+        let types = keys::is_character(&key) || key.key == "Enter";
+        let goes_on = live.scripts.dispatch_key(element, "keydown", &key)
+            && (!types || live.scripts.dispatch_key(element, "keypress", &key));
+        let navigation = match action {
+            KeyAction::Click(clicked) if goes_on => click_events(live, clicked, label)?,
+            KeyAction::Submit(form) if goes_on => submit_events(live, form, None, &base)?,
+            _ => None,
+        };
+        live.scripts.dispatch_key(element, "keyup", &key);
+        self.finish_action(index, before, navigation, &format!("pressed {name:?} on {label}"))
+            .await
+    }
+
+    /// Scrolls the page, or one element in it, one screen down. There is no
+    /// layout: what happens is what the page's scripts do on scrolling.
+    async fn scroll(&mut self, page: Option<&str>, reference: Option<&str>) -> Result<String, String> {
+        let index = self.use_tab(page)?;
+        let label = reference.unwrap_or("the page");
+        let mut target = reference
+            .map(|reference| element_of(&self.tabs[index].view, reference))
+            .transpose()?;
+        if matches!(self.tabs[index].view, View::Static(_)) {
+            let why = format!("scrolling needed scripts{LOADED_AGAIN}");
+            let because = " (all of its text can be read without scrolling: use find, or snapshot level 2)";
+            match target {
+                Some(element) => {
+                    target = Some(
+                        self.element_with_scripts(index, element, label, &why, "scrolling", because)
+                            .await?,
+                    );
+                }
+                None => self.need_scripts(index, &why, "scrolling the page", because).await?,
+            }
+        }
+        let live = live_page(&mut self.tabs[index]);
+        let before = live.scripts.report().mutations;
+        // The document's scroll events bubble to the window; a box's do not.
+        // Which box around an element scrolls only layout could say, so all
+        // of them do.
+        let root = live.scripts.document().root();
+        let boxes = match target {
+            Some(element) => boxes_around(&live.scripts.document(), element),
+            None => vec![root],
+        };
+        for kind in ["scroll", "scrollend"] {
+            for scrolled in &boxes {
+                live.scripts.dispatch(*scrolled, kind, *scrolled == root, false);
+            }
+        }
+        self.finish_action(index, before, None, &format!("scrolled {label} down"))
+            .await
+    }
+
+    /// Waits until `text` can be read on the page: at once if it is there,
+    /// else while the page runs its scripts, in real time.
+    async fn wait_for_text(&mut self, page: Option<&str>, text: &str, timeout: Option<f64>) -> Result<String, String> {
+        let wanted = squeeze(text);
+        if wanted.is_empty() {
+            return Err(String::from("the text is empty: say what to wait for"));
+        }
+        let timeout = timeout.unwrap_or(DEFAULT_WAIT);
+        if !(0.0..=MAX_WAIT).contains(&timeout) {
+            return Err(format!(
+                "timeout must be between 0 and {MAX_WAIT} seconds, not {timeout}; call again to wait longer"
+            ));
+        }
+        let index = self.use_tab(page)?;
+        let client = Arc::clone(&self.client);
+        // Set once the page runs: loading it has its own limit.
+        let mut started = None;
+        loop {
+            if let Some(line) = line_with(&self.tabs[index].view, &wanted) {
+                let waited = started.map_or(0.0, |started: Instant| started.elapsed().as_secs_f64());
+                return Ok(format!(
+                    "{}{text:?} is on the page (waited {waited:.1} s): {line}\n",
+                    self.tabs[index].header()
+                ));
+            }
+            if matches!(self.tabs[index].view, View::Static(_)) {
+                self.need_scripts(
+                    index,
+                    &format!("the text was not there statically{LOADED_AGAIN}"),
+                    &format!("{text:?} is not on the page, and waiting for it"),
+                    " (open the page again to read it anew)",
+                )
+                .await?;
+                continue;
+            }
+            let started = *started.get_or_insert_with(Instant::now);
+            // The page runs until it changed, went somewhere or the time is up.
+            let live = live_page(&mut self.tabs[index]);
+            let before = live.scripts.report().mutations;
+            let navigation = loop {
+                let left = Duration::from_secs_f64(timeout).saturating_sub(started.elapsed());
+                if left.is_zero() {
+                    return Err(format!(
+                        "{text:?} did not appear within {timeout} s; what the page shows now can be read with find or snapshot"
+                    ));
+                }
+                live.scripts.run_for(left.min(WAIT_STEP)).await;
+                let navigation = requested_navigation(live);
+                if navigation.is_some() || live.scripts.report().mutations != before {
+                    break navigation;
+                }
+            };
+            live.restyle(&client).await;
+            if let Some(navigation) = navigation {
+                self.navigate_tab(index, navigation, "").await?;
+            }
+        }
+    }
+
     fn close(&mut self, page: Option<&str>) -> Result<String, String> {
         let index = self.use_tab(page)?;
         let tab = self.tabs.remove(index);
         Ok(format!("closed {}; open pages: {}\n", tab.name(), self.open_pages()))
     }
+}
+
+/// The live page of a tab; only called once the page is known to be one.
+fn live_page(tab: &mut Tab) -> &mut LiveLoad {
+    match &mut tab.view {
+        View::Live(live) => live,
+        View::Static(_) => unreachable!("only called for live pages"),
+    }
+}
+
+/// Where a script of the page asked to go since the last look, if anywhere.
+fn requested_navigation(live: &mut LiveLoad) -> Option<Navigation> {
+    let target = live.scripts.take_navigation_request()?;
+    perceo_runtime::page_address(&target).ok().map(Navigation::get)
+}
+
+/// Sends the `submit` event and, unless a listener cancels it, returns the
+/// request that sends the form.
+fn submit_events(
+    live: &mut LiveLoad,
+    form: NodeId,
+    submitter: Option<NodeId>,
+    base: &Url,
+) -> Result<Option<Navigation>, String> {
+    if !live.scripts.dispatch(form, "submit", true, true) {
+        return Ok(None);
+    }
+    actions::submission(&live.scripts.document(), form, submitter, base, &live.url)
+        .map(Some)
+        .map_err(|err| format!("cannot submit the form: {err}"))
+}
+
+/// Fires the events of a click on an element of a live page and does what
+/// the click does by itself. Returns the page it leads to, if any.
+fn click_events(live: &mut LiveLoad, element: NodeId, reference: &str) -> Result<Option<Navigation>, String> {
+    let (activation, base) = {
+        let document = live.scripts.document();
+        let base = document_base(&document, &live.url);
+        (actions::activation(&document, element, &base), base)
+    };
+    let activation = activation.map_err(|err| format!("cannot click {reference}: {err}"))?;
+    let mut navigation = None;
+    if let Activation::Toggle(control) = activation {
+        // As a browser does: the box changes first, and changes back if
+        // a listener cancels the click.
+        let changed = live.scripts.edit_document(|document| {
+            let changed = actions::toggle(document, control);
+            changed
+                .iter()
+                .map(|id| (*id, document.attribute(*id, "checked").is_none()))
+                .collect::<Vec<_>>()
+        });
+        if live.scripts.dispatch(element, "click", true, true) {
+            live.scripts.dispatch(control, "input", true, false);
+            live.scripts.dispatch(control, "change", true, false);
+        } else {
+            live.scripts.edit_document(|document| {
+                for (id, was_checked) in changed {
+                    if was_checked {
+                        let _ = document.set_attribute(id, "checked", "");
+                    } else {
+                        let _ = document.remove_attribute(id, "checked");
+                    }
+                }
+            });
+        }
+    } else if live.scripts.dispatch(element, "click", true, true) {
+        match activation {
+            Activation::Follow(target) => navigation = Some(Navigation::get(target)),
+            Activation::Submit { form, submitter } => {
+                navigation = submit_events(live, form, Some(submitter), &base)?;
+            }
+            Activation::Disclose(details) => {
+                live.scripts
+                    .edit_document(|document| actions::disclose(document, details));
+            }
+            Activation::Toggle(_) | Activation::Nothing => {}
+        }
+    }
+    Ok(navigation)
+}
+
+/// An element and the elements around it, up to the body.
+fn boxes_around(document: &Document, element: NodeId) -> Vec<NodeId> {
+    std::iter::successors(Some(element), |current| document.parent(*current))
+        .take_while(|id| document.is_element(*id) && !matches!(document.tag(*id), Some("body" | "html")))
+        .collect()
+}
+
+/// Text as it is compared: lower case, one space between words.
+fn squeeze(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+/// The first line of the page's visible text that contains `wanted` (which
+/// is [`squeeze`]d), cut to a readable length. Hidden text is not looked at.
+fn line_with(view: &View, wanted: &str) -> Option<String> {
+    let text = view.read(reading_text);
+    text.lines()
+        // A line that starts with a reference (`r12 region`) is the map's, not the page's.
+        .filter(|line| {
+            let first = line.split_whitespace().next().unwrap_or("");
+            let digits = first.strip_prefix(|c: char| c.is_ascii_lowercase()).unwrap_or("");
+            digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit())
+        })
+        .find(|line| squeeze(line).contains(wanted))
+        .map(|line| {
+            let line = line.trim();
+            let cut: String = line.chars().take(LINE_SHOWN).collect();
+            if cut.len() < line.len() {
+                format!("{cut}…")
+            } else {
+                cut
+            }
+        })
 }
 
 fn level_of(level: u8) -> Result<Level, String> {

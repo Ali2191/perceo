@@ -12,6 +12,7 @@
 //! the clock between agent actions, replay and hibernation.
 
 pub mod actions;
+pub mod keys;
 pub mod scripts;
 
 use std::collections::HashMap;

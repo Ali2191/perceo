@@ -46,6 +46,17 @@ pub enum EventTarget {
     Node(NodeId),
 }
 
+/// A key of the keyboard, as `KeyboardEvent` describes it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Key {
+    /// `key`: `Enter`, `ArrowDown`, `a`.
+    pub key: String,
+    /// `code`: the physical key, `KeyA`; empty when it is not known.
+    pub code: String,
+    /// `keyCode`: the old number many pages still read; 0 when it is not known.
+    pub key_code: u32,
+}
+
 /// The next timer of a page.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NextTimer {
@@ -406,6 +417,23 @@ impl Page {
             };
             let dispatched = crate::bindings::fire(&mut cx, target_object, kind, bubbles, cancelable);
             dispatched.unwrap_or(true)
+        };
+        scope.perform_microtask_checkpoint();
+        not_cancelled
+    }
+
+    /// Dispatches a keyboard event (`keydown`, `keypress` or `keyup`) at a
+    /// node, then runs microtasks. Returns false if a listener cancelled it.
+    pub fn fire_key_event(&mut self, target: NodeId, kind: &str, key: &Key) -> bool {
+        enter!(self, locker, scope);
+        let not_cancelled = {
+            let Some(mut cx) = Cx::enter(scope) else {
+                return true;
+            };
+            let Some(target_object) = cx.realm.wrap(cx.scope, target) else {
+                return true;
+            };
+            crate::bindings::fire_key(&mut cx, target_object, kind, key).unwrap_or(true)
         };
         scope.perform_microtask_checkpoint();
         not_cancelled

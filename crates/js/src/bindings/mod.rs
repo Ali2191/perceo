@@ -173,3 +173,46 @@ pub(crate) fn fire<'s>(
     let event = impls::event::create(cx, kind, bubbles, cancelable)?;
     impls::event_target::dispatch(cx, target, event)
 }
+
+/// As [`fire`], for a keyboard event (`keydown`, `keypress`, `keyup`): it
+/// bubbles, can be cancelled, and says which key it is.
+pub(crate) fn fire_key<'s>(
+    cx: &mut support::Cx<'_, 's, '_>,
+    target: v8::Local<'s, v8::Object>,
+    kind: &str,
+    key: &crate::Key,
+) -> Result<bool, support::Throw> {
+    let event = impls::event::create(cx, kind, true, true)?;
+    let global = cx.scope.get_current_context().global(cx.scope);
+    // `event instanceof KeyboardEvent`, unless the page replaced the class.
+    let prototype = cx
+        .get(global, "KeyboardEvent")
+        .and_then(|class| v8::Local::<v8::Object>::try_from(class).ok())
+        .and_then(|class| cx.get(class, "prototype"))
+        .filter(|prototype| prototype.is_object());
+    if let Some(prototype) = prototype {
+        let _ = event.set_prototype(cx.scope, prototype);
+    }
+    // A keypress carries the character, the other two the key.
+    let character = match key.key.as_str() {
+        "Enter" => 13,
+        text => text.chars().next().map_or(0, u32::from),
+    };
+    let (code, char_code) = match kind {
+        "keypress" => (character, character),
+        _ => (key.key_code, 0),
+    };
+    for (name, text) in [("key", &key.key), ("code", &key.code)] {
+        let text = cx.string(text);
+        cx.set(event, name, text.into());
+    }
+    for (name, number) in [("keyCode", code), ("which", code), ("charCode", char_code)] {
+        let number = v8::Integer::new_from_unsigned(cx.scope, number);
+        cx.set(event, name, number.into());
+    }
+    for name in ["repeat", "ctrlKey", "shiftKey", "altKey", "metaKey"] {
+        let no = v8::Boolean::new(cx.scope, false);
+        cx.set(event, name, no.into());
+    }
+    impls::event_target::dispatch(cx, target, event)
+}

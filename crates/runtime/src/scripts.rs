@@ -37,7 +37,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use perceo_dom::{Document, Namespace, NodeId, NodeKind};
-use perceo_js::{EventTarget, HostRequest, HostResponse, ImportRequest, Page, PageOptions, ReadyState, TimerKind};
+use perceo_js::{EventTarget, HostRequest, HostResponse, ImportRequest, Key, Page, PageOptions, ReadyState, TimerKind};
 use perceo_net::{Client, PageRequest, ResourceKind, Url};
 use tokio::task::JoinSet;
 
@@ -565,6 +565,11 @@ impl LivePage {
             .fire_event(EventTarget::Node(target), kind, bubbles, cancelable)
     }
 
+    /// Dispatches a keyboard event at `target`, as [`LivePage::dispatch`] does other events.
+    pub fn dispatch_key(&mut self, target: NodeId, kind: &str, key: &Key) -> bool {
+        self.driver.page.fire_key_event(target, kind, key)
+    }
+
     /// Changes the document from the host (see [`Page::edit_document`]).
     pub fn edit_document<R>(&mut self, edit: impl FnOnce(&mut Document) -> R) -> R {
         self.driver.page.edit_document(edit)
@@ -587,6 +592,26 @@ impl LivePage {
         self.settled = watched(settled, watchdog.finish(), budget);
         self.active += started.elapsed();
         self.settled.clone()
+    }
+
+    /// Runs the page for `time` in real time, ready or not: its timers run
+    /// when they are due and answers are delivered as they arrive. Unlike
+    /// [`LivePage::settle`] it skips no idle time, because what is waited
+    /// for may depend on a server.
+    pub async fn run_for(&mut self, time: Duration) {
+        let started = Instant::now();
+        let clock = self.driver.page.clock_ms();
+        let timers = self.driver.report.timers_run;
+        let budget = self.driver.options.budget;
+        self.driver.deadline = started + budget;
+        let watchdog = Watchdog::start(self.driver.page.interrupter(), budget);
+        self.driver.run_until(started + time).await;
+        watchdog.finish();
+        // The time waited is on top of what the page may use by itself, or
+        // a page waited for would have no timers left for the next action.
+        self.driver.options.virtual_limit_ms += self.driver.page.clock_ms() - clock;
+        self.driver.options.max_timer_runs += self.driver.report.timers_run - timers;
+        self.active += started.elapsed();
     }
 
     /// Ends the page and returns its document and what its scripts did.
@@ -1219,6 +1244,49 @@ impl Driver {
             // Nothing in flight: jump the clock to the timer.
             self.page.advance_clock_to(timer.due_ms);
             self.run_timer()?;
+        }
+    }
+
+    /// Runs the page until `until`, the clock following real time (see
+    /// [`LivePage::run_for`]).
+    async fn run_until(&mut self, until: Instant) {
+        loop {
+            self.run_inserted_scripts().await;
+            self.finish_inserted_links();
+            self.run_imports().await;
+            self.start_requests();
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return;
+            }
+            if self.page.has_host_work() {
+                continue;
+            }
+            let now = self.page.clock_ms();
+            let wait = self.page.next_timer().map_or(left, |timer| {
+                left.min(Duration::from_secs_f64((timer.due_ms - now).max(0.0) / 1000.0))
+            });
+            let waited_from = Instant::now();
+            let arrived = if self.in_flight.is_empty() && self.script_loads.is_empty() {
+                tokio::time::sleep(wait).await;
+                Arrival::Nothing
+            } else {
+                tokio::time::timeout(wait, next_arrival(&mut self.in_flight, &mut self.script_loads))
+                    .await
+                    .unwrap_or(Arrival::Nothing)
+            };
+            self.page
+                .advance_clock_to(now + waited_from.elapsed().as_secs_f64() * 1000.0);
+            match arrived {
+                Arrival::Answer(answer) => self.deliver(answer),
+                Arrival::Script(loaded) => self.script_arrived(loaded),
+                Arrival::Nothing => {
+                    // No cap on the callbacks: real time is the limit here.
+                    if self.page.run_due_timer() {
+                        self.report.timers_run += 1;
+                    }
+                }
+            }
         }
     }
 

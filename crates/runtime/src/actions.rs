@@ -12,6 +12,7 @@
 use perceo_dom::{Document, Namespace, NodeId};
 use perceo_net::Url;
 
+use crate::keys::KeyAction;
 use crate::Navigation;
 
 /// What activating (clicking) an element does by default.
@@ -71,6 +72,62 @@ fn is_submit_button(document: &Document, id: NodeId) -> bool {
         return !matches!(kind.as_deref(), Some("button" | "reset"));
     }
     is_html(document, id, "input") && matches!(input_type(document, id).as_str(), "submit" | "image")
+}
+
+/// The types of `<input>` that are buttons.
+const BUTTON_TYPES: [&str; 4] = ["submit", "image", "button", "reset"];
+
+/// The types of `<input>` without text to edit, buttons aside.
+const TEXTLESS_TYPES: [&str; 6] = ["checkbox", "radio", "hidden", "file", "color", "range"];
+
+/// True for a `<button>` and for an `<input>` that is one.
+pub(crate) fn is_button(document: &Document, id: NodeId) -> bool {
+    is_html(document, id, "button")
+        || (is_html(document, id, "input") && BUTTON_TYPES.contains(&input_type(document, id).as_str()))
+}
+
+/// True for an `<input>`, a `<textarea>` or a `<select>`.
+pub(crate) fn is_field(document: &Document, id: NodeId) -> bool {
+    ["input", "textarea", "select"]
+        .iter()
+        .any(|tag| is_html(document, id, tag))
+}
+
+/// True for a field that holds typed text.
+pub(crate) fn is_text_field(document: &Document, id: NodeId) -> bool {
+    if is_html(document, id, "input") {
+        let kind = input_type(document, id);
+        return !BUTTON_TYPES.contains(&kind.as_str()) && !TEXTLESS_TYPES.contains(&kind.as_str());
+    }
+    is_html(document, id, "textarea")
+}
+
+/// What Enter in a field does: the HTML Standard's implicit submission. The
+/// form is sent through its first submit button; one without a submit button
+/// is sent if it has a single text field.
+pub(crate) fn implicit_submission(document: &Document, field: NodeId) -> KeyAction {
+    if !is_html(document, field, "input") || is_disabled(document, field) {
+        return KeyAction::Nothing;
+    }
+    let Some(form) = form_owner(document, field) else {
+        return KeyAction::Nothing;
+    };
+    let controls = form_controls(document, form);
+    match controls.iter().find(|control| is_submit_button(document, **control)) {
+        Some(button) if is_disabled(document, *button) => KeyAction::Nothing,
+        Some(button) => KeyAction::Click(*button),
+        None => {
+            let text_fields = controls
+                .iter()
+                .filter(|control| is_html(document, **control, "input") && is_text_field(document, **control))
+                .count();
+            if text_fields > 1 {
+                KeyAction::Nothing
+            } else {
+                KeyAction::Submit(form)
+            }
+        }
+    }
 }
 
 /// True if `id` or a `<fieldset disabled>` around it disables it.
