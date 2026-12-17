@@ -574,6 +574,14 @@ class TokensTrackTest(unittest.TestCase):
         self.assertRegex(tokens.holdout_hash("holdout2"), r"^[0-9a-f]{64}$")
         self.assertNotEqual(tokens.holdout_hash(), tokens.holdout_hash("holdout2"))
 
+    def test_the_third_holdout_matches_its_hash_and_repeats_no_page(self) -> None:
+        third, _ = tokens.load_corpus("holdout3")  # raises when the file does not match its hash
+        urls = {page["url"].rstrip("/").lower() for page in third}
+        self.assertEqual(len(urls), len(third))
+        for earlier in ("in-sample", "holdout", "holdout2"):
+            for page in tokens.load_corpus(earlier)[0]:
+                self.assertNotIn(page["url"].rstrip("/").lower(), urls)
+
     def test_engines_are_chosen_by_name(self) -> None:
         self.assertEqual(tokens.engine_list("all"), tokens.ENGINES)
         self.assertEqual(tokens.engine_list("moli,ours,obscura"), ("obscura", "ours", "moli"))

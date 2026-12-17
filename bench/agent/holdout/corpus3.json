@@ -1,0 +1,1084 @@
+{
+  "description": "Third hold-out set for the tokens track: pages and questions written before any tuning in S7. Same format and scoring as corpus.json.",
+  "written": "2026-12-17",
+  "pages": [
+    {
+      "id": "wikipedia-c",
+      "category": "reference",
+      "url": "https://en.wikipedia.org/wiki/C_(programming_language)",
+      "questions": [
+        {
+          "q": "Who created the C language?",
+          "a": [
+            "Ritchie"
+          ]
+        },
+        {
+          "q": "At which laboratories was it developed?",
+          "a": [
+            "Bell Labs",
+            "Bell Laboratories"
+          ]
+        },
+        {
+          "q": "Which book served for many years as an informal specification of the language?",
+          "a": [
+            "The C Programming Language"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wikipedia-bitcoin",
+      "category": "reference",
+      "url": "https://en.wikipedia.org/wiki/Bitcoin",
+      "questions": [
+        {
+          "q": "Under what name was the bitcoin white paper published?",
+          "a": [
+            "Satoshi Nakamoto"
+          ]
+        },
+        {
+          "q": "What is the maximum number of bitcoins that can exist?",
+          "a": [
+            "21 million"
+          ]
+        },
+        {
+          "q": "What is the public ledger that records transactions called?",
+          "a": [
+            "blockchain"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wikipedia-turing",
+      "category": "reference",
+      "url": "https://en.wikipedia.org/wiki/Alan_Turing",
+      "questions": [
+        {
+          "q": "Where did he work on breaking German ciphers during the war?",
+          "a": [
+            "Bletchley Park"
+          ]
+        },
+        {
+          "q": "What did Turing originally call his test of machine intelligence?",
+          "a": [
+            "imitation game"
+          ]
+        },
+        {
+          "q": "Which poison caused his death?",
+          "a": [
+            "cyanide"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wikipedia-http",
+      "category": "reference",
+      "url": "https://en.wikipedia.org/wiki/HTTP",
+      "questions": [
+        {
+          "q": "Who initiated the development of HTTP at CERN?",
+          "a": [
+            "Berners-Lee"
+          ]
+        },
+        {
+          "q": "Which transport protocol does HTTP/3 use instead of TCP?",
+          "a": [
+            "QUIC"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wikipedia-great-barrier-reef",
+      "category": "reference",
+      "url": "https://en.wikipedia.org/wiki/Great_Barrier_Reef",
+      "questions": [
+        {
+          "q": "Off the coast of which Australian state is the reef?",
+          "a": [
+            "Queensland"
+          ]
+        },
+        {
+          "q": "In which sea is it located?",
+          "a": [
+            "Coral Sea"
+          ]
+        },
+        {
+          "q": "How many individual reefs is it composed of?",
+          "a": [
+            "2,900",
+            "2900"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wikipedia-curie",
+      "category": "reference",
+      "url": "https://en.wikipedia.org/wiki/Marie_Curie",
+      "questions": [
+        {
+          "q": "In which city was she born?",
+          "a": [
+            "Warsaw"
+          ]
+        },
+        {
+          "q": "Which element did she name after her native country?",
+          "a": [
+            "polonium"
+          ]
+        },
+        {
+          "q": "What illness did she die of?",
+          "a": [
+            "aplastic anaemia",
+            "aplastic anemia"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wikipedia-nile",
+      "category": "reference",
+      "url": "https://en.wikipedia.org/wiki/Nile",
+      "questions": [
+        {
+          "q": "Into which sea does the river flow?",
+          "a": [
+            "Mediterranean"
+          ]
+        },
+        {
+          "q": "At which city do the White Nile and the Blue Nile meet?",
+          "a": [
+            "Khartoum"
+          ]
+        },
+        {
+          "q": "In which lake does the Blue Nile begin?",
+          "a": [
+            "Lake Tana"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wikipedia-java",
+      "category": "reference",
+      "url": "https://en.wikipedia.org/wiki/Java_(programming_language)",
+      "questions": [
+        {
+          "q": "Who originally designed Java?",
+          "a": [
+            "Gosling"
+          ]
+        },
+        {
+          "q": "What was the language first called, after a tree outside the designer's office?",
+          "a": [
+            "oak tree"
+          ]
+        },
+        {
+          "q": "What slogan describes running compiled code on every platform?",
+          "a": [
+            "write once, run anywhere",
+            "write once, run everywhere"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wikipedia-penicillin",
+      "category": "reference",
+      "url": "https://en.wikipedia.org/wiki/Penicillin",
+      "questions": [
+        {
+          "q": "Who discovered penicillin?",
+          "a": [
+            "Fleming"
+          ]
+        },
+        {
+          "q": "In what year was it discovered?",
+          "a": [
+            "1928"
+          ]
+        },
+        {
+          "q": "Which chemical ring structure is at the core of penicillins?",
+          "a": [
+            "β-lactam",
+            "beta-lactam"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "wikipedia-vim",
+      "category": "reference",
+      "url": "https://en.wikipedia.org/wiki/Vim_(text_editor)",
+      "questions": [
+        {
+          "q": "Who is the original author of Vim?",
+          "a": [
+            "Moolenaar"
+          ]
+        },
+        {
+          "q": "For which home computer was Vim first released?",
+          "a": [
+            "Amiga"
+          ]
+        },
+        {
+          "q": "Which country's children does Vim's charityware licence ask users to help?",
+          "a": [
+            "Uganda"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simplewiki-volcano",
+      "category": "reference",
+      "url": "https://simple.wikipedia.org/wiki/Volcano",
+      "questions": [
+        {
+          "q": "What is molten rock called while it is below the surface?",
+          "a": [
+            "magma"
+          ]
+        },
+        {
+          "q": "What is a volcano that will not erupt again called?",
+          "a": [
+            "extinct"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "simplewiki-einstein",
+      "category": "reference",
+      "url": "https://simple.wikipedia.org/wiki/Albert_Einstein",
+      "questions": [
+        {
+          "q": "In which German city was he born?",
+          "a": [
+            "Ulm"
+          ]
+        },
+        {
+          "q": "For explaining what did he get the Nobel Prize?",
+          "a": [
+            "photoelectric effect"
+          ]
+        },
+        {
+          "q": "Which country offered him the post of president?",
+          "a": [
+            "Israel"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "python-csv",
+      "category": "docs",
+      "url": "https://docs.python.org/3/library/csv.html",
+      "questions": [
+        {
+          "q": "Which class maps the information in each row to a dict?",
+          "a": [
+            "DictReader"
+          ]
+        },
+        {
+          "q": "Which PEP proposed this module?",
+          "a": [
+            "PEP 305"
+          ]
+        },
+        {
+          "q": "Which class deduces the format of a CSV file?",
+          "a": [
+            "Sniffer"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "python-functools",
+      "category": "docs",
+      "url": "https://docs.python.org/3/library/functools.html",
+      "questions": [
+        {
+          "q": "Which decorator saves up to the maxsize most recent calls?",
+          "a": [
+            "lru_cache"
+          ]
+        },
+        {
+          "q": "Which function applies a function of two arguments cumulatively to the items of an iterable?",
+          "a": [
+            "reduce"
+          ]
+        },
+        {
+          "q": "Which decorator transforms a function into a single-dispatch generic function?",
+          "a": [
+            "singledispatch"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mdn-array-map",
+      "category": "docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array/map",
+      "questions": [
+        {
+          "q": "What does the method create and return?",
+          "a": [
+            "new array"
+          ]
+        },
+        {
+          "q": "Which method should be used instead when the returned array is not used?",
+          "a": [
+            "forEach"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mdn-429",
+      "category": "docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/429",
+      "questions": [
+        {
+          "q": "What is the reason phrase of this status?",
+          "a": [
+            "Too Many Requests"
+          ]
+        },
+        {
+          "q": "Which header can tell the client how long to wait before a new request?",
+          "a": [
+            "Retry-After"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mdn-flex",
+      "category": "docs",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/flex",
+      "questions": [
+        {
+          "q": "Which property sets how much an item grows?",
+          "a": [
+            "flex-grow"
+          ]
+        },
+        {
+          "q": "Which property gives the initial main size of a flex item?",
+          "a": [
+            "flex-basis"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rust-hashmap",
+      "category": "docs",
+      "url": "https://doc.rust-lang.org/std/collections/struct.HashMap.html",
+      "questions": [
+        {
+          "q": "Which hashing algorithm is used by default?",
+          "a": [
+            "SipHash"
+          ]
+        },
+        {
+          "q": "What kind of attack is the default hasher meant to resist?",
+          "a": [
+            "HashDoS"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "go-managing-deps",
+      "category": "docs",
+      "url": "https://go.dev/doc/modules/managing-dependencies",
+      "questions": [
+        {
+          "q": "Which command keeps the managed set of dependencies tidy, removing unused modules?",
+          "a": [
+            "go mod tidy"
+          ]
+        },
+        {
+          "q": "Which file tracks the modules that provide imported packages?",
+          "a": [
+            "go.mod"
+          ]
+        },
+        {
+          "q": "Which environment variable sets the module proxy server?",
+          "a": [
+            "GOPROXY"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "postgres-index-types",
+      "category": "docs",
+      "url": "https://www.postgresql.org/docs/current/indexes-types.html",
+      "questions": [
+        {
+          "q": "Which index type does CREATE INDEX make by default?",
+          "a": [
+            "B-tree"
+          ]
+        },
+        {
+          "q": "Which kind of comparison can hash indexes handle?",
+          "a": [
+            "equality"
+          ]
+        },
+        {
+          "q": "Which index type is an inverted index, suited to values with several components such as arrays?",
+          "a": [
+            "GIN index",
+            "GIN stands"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nginx-https",
+      "category": "docs",
+      "url": "https://nginx.org/en/docs/http/configuring_https_servers.html",
+      "questions": [
+        {
+          "q": "Which directive gives the location of the private key file?",
+          "a": [
+            "ssl_certificate_key"
+          ]
+        },
+        {
+          "q": "Which TLS extension lets a browser pass the requested server name during the handshake?",
+          "a": [
+            "Server Name Indication",
+            "SNI"
+          ]
+        },
+        {
+          "q": "How many sessions can one megabyte of shared cache hold?",
+          "a": [
+            "4000"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "git-stash-docs",
+      "category": "docs",
+      "url": "https://git-scm.com/docs/git-stash",
+      "questions": [
+        {
+          "q": "Which option also stashes untracked files?",
+          "a": [
+            "--include-untracked"
+          ]
+        },
+        {
+          "q": "Which subcommand removes a stashed state from the list and applies it?",
+          "a": [
+            "pop [--index]",
+            "git stash pop"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kubernetes-deployments",
+      "category": "docs",
+      "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+      "questions": [
+        {
+          "q": "Which update strategy is the default?",
+          "a": [
+            "RollingUpdate"
+          ]
+        },
+        {
+          "q": "Which object does a Deployment create to bring up Pods?",
+          "a": [
+            "ReplicaSet"
+          ]
+        },
+        {
+          "q": "Which command goes back to the previous revision?",
+          "a": [
+            "rollout undo"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "docker-compose",
+      "category": "docs",
+      "url": "https://docs.docker.com/compose/",
+      "questions": [
+        {
+          "q": "What kind of applications is Compose a tool for defining and running?",
+          "a": [
+            "multi-container"
+          ]
+        },
+        {
+          "q": "In which file format are the services configured?",
+          "a": [
+            "YAML"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typescript-enums",
+      "category": "docs",
+      "url": "https://www.typescriptlang.org/docs/handbook/enums.html",
+      "questions": [
+        {
+          "q": "What do numeric enum members get from enum values back to enum names?",
+          "a": [
+            "reverse mapping"
+          ]
+        },
+        {
+          "q": "What are enums that mix string and numeric members called?",
+          "a": [
+            "heterogeneous"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sqlite-wal",
+      "category": "docs",
+      "url": "https://www.sqlite.org/wal.html",
+      "questions": [
+        {
+          "q": "What does WAL stand for?",
+          "a": [
+            "Write-Ahead Log",
+            "write ahead log"
+          ]
+        },
+        {
+          "q": "Since which SQLite version is it available?",
+          "a": [
+            "3.7.0"
+          ]
+        },
+        {
+          "q": "What is moving the WAL file transactions back into the database called?",
+          "a": [
+            "checkpoint"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rfc-1918",
+      "category": "docs",
+      "url": "https://www.rfc-editor.org/rfc/rfc1918.html",
+      "questions": [
+        {
+          "q": "Which address begins the 24-bit block of private addresses?",
+          "a": [
+            "10.0.0.0"
+          ]
+        },
+        {
+          "q": "Which authority reserved the three blocks?",
+          "a": [
+            "Internet Assigned Numbers Authority",
+            "IANA"
+          ]
+        },
+        {
+          "q": "Who is the first listed author?",
+          "a": [
+            "Rekhter"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rfc-2324",
+      "category": "docs",
+      "url": "https://www.rfc-editor.org/rfc/rfc2324.html",
+      "questions": [
+        {
+          "q": "Which error code results from trying to brew with a teapot?",
+          "a": [
+            "418"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "osi-apache2",
+      "category": "legal",
+      "url": "https://opensource.org/license/apache-2-0",
+      "questions": [
+        {
+          "q": "What text file with attribution notices must be passed on with derivative works?",
+          "a": [
+            "NOTICE text file",
+            "NOTICE file"
+          ]
+        },
+        {
+          "q": "Besides copyright, which kind of licence does each contributor grant?",
+          "a": [
+            "patent"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "osi-gpl3",
+      "category": "legal",
+      "url": "https://opensource.org/license/gpl-3-0",
+      "questions": [
+        {
+          "q": "Which organisation holds the copyright on the licence text?",
+          "a": [
+            "Free Software Foundation"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "unlicense",
+      "category": "legal",
+      "url": "https://unlicense.org/",
+      "questions": [
+        {
+          "q": "Into what does the Unlicense dedicate software?",
+          "a": [
+            "public domain"
+          ]
+        },
+        {
+          "q": "Who is the author of the Unlicense text?",
+          "a": [
+            "Bendiken"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pep-257",
+      "category": "simple",
+      "url": "https://peps.python.org/pep-0257/",
+      "questions": [
+        {
+          "q": "Which special attribute does a docstring become?",
+          "a": [
+            "__doc__"
+          ]
+        },
+        {
+          "q": "Which quotes should always be used around docstrings?",
+          "a": [
+            "triple double quotes"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pep-484",
+      "category": "simple",
+      "url": "https://peps.python.org/pep-0484/",
+      "questions": [
+        {
+          "q": "Which existing type checker inspired the proposal?",
+          "a": [
+            "mypy"
+          ]
+        },
+        {
+          "q": "Which version of Python was it created for?",
+          "a": [
+            "3.5"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lua-about",
+      "category": "simple",
+      "url": "https://www.lua.org/about.html",
+      "questions": [
+        {
+          "q": "What does the name mean in Portuguese?",
+          "a": [
+            "moon"
+          ]
+        },
+        {
+          "q": "At which university is Lua designed and maintained?",
+          "a": [
+            "PUC-Rio"
+          ]
+        },
+        {
+          "q": "Under which licence is it distributed?",
+          "a": [
+            "MIT license",
+            "MIT licence"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ruby-about",
+      "category": "simple",
+      "url": "https://www.ruby-lang.org/en/about/",
+      "questions": [
+        {
+          "q": "Who created Ruby?",
+          "a": [
+            "Matsumoto"
+          ]
+        },
+        {
+          "q": "Name a language whose parts were blended to form Ruby.",
+          "a": [
+            "Smalltalk",
+            "Eiffel"
+          ]
+        },
+        {
+          "q": "Which feature does Ruby offer instead of multiple inheritance?",
+          "a": [
+            "module",
+            "mixin"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "freebsd-about",
+      "category": "simple",
+      "url": "https://www.freebsd.org/about/",
+      "questions": [
+        {
+          "q": "What kind of platforms besides desktops and servers is it used to power?",
+          "a": [
+            "embedded"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nasa-mars",
+      "category": "simple",
+      "url": "https://science.nasa.gov/mars/facts/",
+      "questions": [
+        {
+          "q": "Name one of the planet's moons.",
+          "a": [
+            "Phobos",
+            "Deimos"
+          ]
+        },
+        {
+          "q": "What is the largest volcano in the solar system?",
+          "a": [
+            "Olympus Mons"
+          ]
+        },
+        {
+          "q": "What makes the planet look red?",
+          "a": [
+            "iron minerals",
+            "iron oxide"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "nobel-medicine-1945",
+      "category": "simple",
+      "url": "https://www.nobelprize.org/prizes/medicine/1945/summary/",
+      "questions": [
+        {
+          "q": "Who shared the prize with Alexander Fleming and Howard Florey?",
+          "a": [
+            "Chain"
+          ]
+        },
+        {
+          "q": "For which discovery was the prize awarded?",
+          "a": [
+            "penicillin"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gutenberg-1342",
+      "category": "simple",
+      "url": "https://www.gutenberg.org/ebooks/1342",
+      "questions": [
+        {
+          "q": "Who wrote the book?",
+          "a": [
+            "Austen"
+          ]
+        },
+        {
+          "q": "What is the copyright status of the book?",
+          "a": [
+            "Public domain in the USA"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pypi-pandas",
+      "category": "packages",
+      "url": "https://pypi.org/project/pandas/",
+      "questions": [
+        {
+          "q": "What kind of data structures does the package provide for data analysis?",
+          "a": [
+            "fast, flexible, and expressive"
+          ]
+        },
+        {
+          "q": "Under which licence is pandas released?",
+          "a": [
+            "BSD 3",
+            "BSD License"
+          ]
+        },
+        {
+          "q": "At which company did work on pandas start in 2008?",
+          "a": [
+            "AQR"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crates-io-regex",
+      "category": "packages",
+      "url": "https://crates.io/crates/regex",
+      "questions": [
+        {
+          "q": "Which time guarantee do searches have?",
+          "a": [
+            "linear time"
+          ]
+        },
+        {
+          "q": "Which GitHub organisation hosts the repository?",
+          "a": [
+            "rust-lang"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "github-go",
+      "category": "packages",
+      "url": "https://github.com/golang/go",
+      "questions": [
+        {
+          "q": "Where is the canonical Git repository located?",
+          "a": [
+            "go.googlesource.com"
+          ]
+        },
+        {
+          "q": "Who designed the gopher image?",
+          "a": [
+            "French"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "github-sqlite",
+      "category": "packages",
+      "url": "https://github.com/sqlite/sqlite",
+      "questions": [
+        {
+          "q": "Which version control system do the SQLite sources use?",
+          "a": [
+            "Fossil"
+          ]
+        },
+        {
+          "q": "Which hash algorithm names the check-ins?",
+          "a": [
+            "SHA3-256",
+            "SHA3"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "pkg-go-context",
+      "category": "packages",
+      "url": "https://pkg.go.dev/context",
+      "questions": [
+        {
+          "q": "Which function returns a copy of the parent context that ends after a given duration?",
+          "a": [
+            "WithTimeout"
+          ]
+        },
+        {
+          "q": "Inside what should a Context not be stored?",
+          "a": [
+            "struct"
+          ]
+        },
+        {
+          "q": "Which function should be used when it is unclear which Context to use?",
+          "a": [
+            "context.TODO"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hn-showhn",
+      "category": "community",
+      "url": "https://news.ycombinator.com/showhn.html",
+      "questions": [
+        {
+          "q": "Name something that cannot be a Show HN because people cannot try it out.",
+          "a": [
+            "blog posts",
+            "sign-up pages",
+            "newsletters"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "elixir-lang",
+      "category": "framework-home",
+      "url": "https://elixir-lang.org/",
+      "questions": [
+        {
+          "q": "On which virtual machine does Elixir run?",
+          "a": [
+            "Erlang"
+          ]
+        },
+        {
+          "q": "What is the interactive shell called?",
+          "a": [
+            "IEx"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "htmx-org",
+      "category": "framework-home",
+      "url": "https://htmx.org/",
+      "questions": [
+        {
+          "q": "Which older library is htmx the successor to?",
+          "a": [
+            "intercooler"
+          ]
+        },
+        {
+          "q": "What does the motivation section say htmx completes HTML as?",
+          "a": [
+            "hypertext"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "expressjs-com",
+      "category": "framework-home",
+      "url": "https://expressjs.com/",
+      "questions": [
+        {
+          "q": "For which runtime is Express a web framework?",
+          "a": [
+            "Node.js"
+          ]
+        },
+        {
+          "q": "How does Express describe its attitude to how applications are built?",
+          "a": [
+            "unopinionated"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alpinejs-dev",
+      "category": "framework-home",
+      "url": "https://alpinejs.dev/",
+      "questions": [
+        {
+          "q": "Which older library does the site compare Alpine to, for the modern web?",
+          "a": [
+            "jQuery"
+          ]
+        },
+        {
+          "q": "Which attribute declares a new component and its data?",
+          "a": [
+            "x-data"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mdn-textarea",
+      "category": "form",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/textarea",
+      "questions": [
+        {
+          "q": "Which attribute limits the longest text a user can enter?",
+          "a": [
+            "maxlength"
+          ]
+        }
+      ]
+    }
+  ]
+}

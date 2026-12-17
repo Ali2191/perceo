@@ -150,6 +150,7 @@ BASELINE_READINGS: dict[str, tuple[str, ...]] = {
 ENGINES = ("obscura", "ours", *BASELINE_READINGS)
 HOLDOUT_FILE = HERE.parent / "holdout" / "corpus.json"  # committed after its first run (15 Dec 2026)
 HOLDOUT2_FILE = HERE.parent / "holdout" / "corpus2.json"  # committed after its one run (16 Dec 2026)
+HOLDOUT3_FILE = HERE.parent / "holdout" / "corpus3.json"  # committed before any tuning (17 Dec 2026)
 HOLDOUT_README = HERE.parent / "holdout" / "README.md"
 REFERENCE_TIMEOUT_S = 60
 
@@ -533,7 +534,9 @@ def engine_list(text: str) -> tuple[str, ...]:
 def load_corpus(name: str) -> tuple[list[dict[str, Any]], str]:
     """The pages of the in-sample or hold-out corpus and the file's sha256. The hold-out file
     must match the hash committed before its first run."""
-    path = {"holdout": HOLDOUT_FILE, "holdout2": HOLDOUT2_FILE}.get(name, HERE / "corpus.json")
+    path = {"holdout": HOLDOUT_FILE, "holdout2": HOLDOUT2_FILE, "holdout3": HOLDOUT3_FILE}.get(
+        name, HERE / "corpus.json"
+    )
     if not path.is_file():
         raise SetupError(f"{path} not found (the hold-out file is kept outside the repository)")
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -551,7 +554,7 @@ def main() -> int:
     )
     parser.add_argument("--out", type=Path, help="results file (default: results/agent-tokens[-holdout]-<date>.json)")
     parser.add_argument(
-        "--corpus", choices=("in-sample", "holdout", "holdout2"), default="in-sample", help="which question set to read"
+        "--corpus", choices=("in-sample", "holdout", "holdout2", "holdout3"), default="in-sample", help="which question set to read"
     )
     parser.add_argument("--ours-javascript", action="store_true", help="run our engine with --javascript")
     args = parser.parse_args()

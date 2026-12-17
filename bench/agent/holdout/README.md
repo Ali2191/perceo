@@ -43,3 +43,27 @@ is the name it had then, and the name the harness looks up):
 ```
 ffe0fceb68a94238c9fa4946683a7e2fe32d035875a1d4441eff55029ca3ead3  holdout2/corpus.json
 ```
+
+## The third set (17 Dec 2026)
+
+50 pages and 118 questions, none of them on a page of the in-sample corpus, the
+two earlier hold-outs, the scripted tasks or the 98 real-world pages. Written
+in session 7 before the misses of the earlier sets were looked at and before
+any engine change. 145 questions on 55 pages were drafted. Before any check, 14
+were removed and others given a stricter answer, because the answer string was
+too easy to meet by accident ("any" is inside "many"). Then 10 were dropped
+(answer not in the pinned Chrome's rendering, the page did not render, or the
+page belongs to the scripted tasks), and 3 whose wording repeats an earlier
+question. Nothing was replaced, and the checking script printed only present
+or absent.
+
+Unlike the first two, the file is in the repository from the start. No `find`
+rule may be tuned on it: the engine does not read these pages until the final
+measurement of session 7. The person who tunes `find` in that session also
+wrote these questions, so it is a set the rules were not fitted to, not a blind
+one. Its sha256, committed with the file and before any tuning (`holdout3/corpus.json` is
+the name the harness looks up, the file is `corpus3.json`):
+
+```
+14fb6ce3514ba07d467fb71edb08d8b6a8ca31da473a3b76fb9b005dd658c00c  holdout3/corpus.json
+```
