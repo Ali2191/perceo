@@ -1538,8 +1538,182 @@ unchanged) that measures this binary; written, not run.
   verified, `perceo 0.1.0-alpha.3`, V8 runs; on live pypi.org the installed binary
   prints `text "Search PyPI"` and `button "Search" submit`.
 
+## 18. Session 10, what the real-world test found, and getting ready to publish (2026-12-21)
+
+In plain words: the 16-page test of 21 Dec found four kinds of trouble. Two
+were the engine's and are fixed (connections that gave up too early, empty
+pages with no reason); two are about which lines `find` picks, and are written
+up here as proposals, not changed. The new version, 0.1.0-alpha.4, scores the
+same as alpha.3 on every check.
+
+Rules as in S9: engine changes only for these items, each with a test that
+failed before; `find` ranking and the L0/L1/L2 rule unchanged; hold-out 2 and 3
+not read.
+
+### 18.1 Connect timeouts: the network drops some attempts, and the old dialler waited them out
+
+On 21 Dec Perceo timed out connecting to pypi.org, daraz.pk and x.com while curl
+connected in the same check.
+
+**Reproduced the same evening**, alternating curl and the alpha.3 binary on
+the same hosts, 3 rounds: Perceo failed 4 of 15 loads (bbc.com 2 of 3, x.com 2
+of 3), curl none of those. Then, address by address with a small probe: one of
+www.bbc.com's addresses held a connection attempt for the full 10 s while its
+others answered in 0.12 to 0.18 s; repeated, about 1 attempt in 6 was slow, on
+any address, while a second attempt from a new socket mostly went straight
+through (it won 13 of 22 slow cases, at about 1.1 s). `curl -4 x.com` itself
+failed once, at 12 s. So the network loses some connection attempts per flow
+(a *flow* is one source port to one address; a new socket is a new flow).
+
+**Ruled out:** DNS (0.01 to 1.7 s, the same for both), IPv6 (no IPv6 route on
+this network; those attempts fail at once with "No route to host", as before),
+TLS (the stall is before it), proxy settings (none set; Perceo reads only
+`PERCEO_PROXY`), the length of the limit (10 s: a lost attempt held all of it,
+so a longer limit would only have waited longer).
+
+**Cause in Perceo:** it tried a site's addresses one after another, each for
+up to the whole connect time, so one lost attempt used up all of it. **Fix**
+(`f2b0872`): attempts overlap. The next address starts when one fails or after
+250 ms; while attempts are pending, a fresh socket starts every second, at most
+6 in all; the first to connect wins, and the 10 s limit is unchanged. Four new
+tests; three failed on the old dialler (a silent address held up the next one;
+a lone silent address was never retried; the bound), the fourth (failures move
+on at once) passed before and after. A first test built on a real listener with
+a full queue was not valid: macOS answers a full queue at once with a reset,
+not silence, so it was replaced by a fake whose silent address never answers.
+
+**Live A/B afterwards**, the network by then clean (5 hosts, alternating
+binaries): no failures from either in 25 + 25 loads, mean 1.56 s (old) and
+1.40 s (new). An earlier A/B of 24 + 24 was hit by the Mac sleeping (one row of
+490 s, excluded); a second was void. So the fix is shown by the tests and the
+probe; on a clean network it changes nothing visible, and it costs nothing.
+
+### 18.2 Empty pages now say why
+
+**What the three pages were** (saved and read by hand before any change):
+
+- **Reddit:** a proof-of-work challenge form (fields `js_challenge`,
+  `jsc_token`, `solution`), HTTP 200. Perceo ran its script, that is, attempted
+  the challenge. It should have reported a robot check and stopped.
+- **Amazon:** AWS WAF, HTTP 202 with `x-amzn-waf-action: challenge` and a 2 KB
+  page that loads `challenge.js` from `token.awswaf.com`. Also a robot check.
+- **YouTube:** a custom-element shell; with scripts, they settle but stop with
+  3 or 4 uncaught errors (`initCustomEvent` and others): something Perceo's
+  engine lacks.
+
+**Change** (`319acc5`). Both challenges are recognised as robot checks, by
+signs that need the page to be nearly empty too (an ordinary page that loads
+the AWS WAF script is read as usual: tested). When a page has no readable words
+at all, the first line of the answer gets one more line:
+`empty: no readable text; <reason>`, the reason being the first that applies:
+HTTP error, sent to a sign-in or consent page, redirected, scripts stopped with
+errors, scripts unfinished, scripts off, scripts not run, or nothing to run.
+Robot-check answers do not get it. 8 fixtures and 4 MCP tests; the two behaviour
+tests failed before, the two false-positive tests (pages with text, including a
+short one, never get the line) passed before and after.
+
+**Live:** Reddit is reported as a robot check, "a challenge form
+(js_challenge)", 82 tokens; Amazon as AWS WAF, 90 tokens; YouTube says
+`empty: no readable text; its scripts stopped with 4 uncaught errors, likely
+something Perceo's engine lacks` (83 tokens). example.com, the Wikipedia Rust
+article and Hacker News: no new line, the same tokens on both binaries.
+
+**Left alone:** the first line of an empty page says "1 words", because the
+level marker line is counted. That count belongs to the fallback rule, which is
+frozen.
+
+### 18.3 The four `find` misses: classified, not changed
+
+| Page | What happened | Cause | Changed? |
+|---|---|---|---|
+| GitHub release page of rust-lang/rust | The release name is not in the server's HTML: the Releases box is a placeholder that scripts fill. With scripts it reads "Rust 1.100.1Latest" | When to run scripts: `find` matched other lines without them, so it never ran them. That is the fallback rule | No |
+| docs.rs, latest version of tokio | The version is on the page only as "tokio-1.55.0" (a link) and "tokio 1.55.0" (a heading); "version" occurs only in a class name, "latest" only in the URL | Matching: a question word that is not on the page. Ranking | No |
+| Hacker News front page, "top story" (1,004 tokens) | The level 2 text is right. "top" is not on the page; "points" matches all 30 rows equally, so `find` filled its 1,000-token budget with them | Ranking and selection | No |
+| weather.com, "now" without a unit | No unit anywhere on the page (Chrome's own DOM has no °F or °C). "Now56°55°54°" is a rolling ticker: three numbers in a clipped box, moved so a person sees one | The unit is the page's. The ticker needs layout (a clip after a transform) and level 2 to split flex items. L2 rule | No |
+
+**Proposals, for a decision; none made:**
+
+1. *Repeated rows* (HN): when many lines score the same, show the first few in
+   page order and say how many more there are, instead of filling the budget;
+   keep each row's title with its value line.
+2. *Version questions* (docs.rs): treat "version" and "latest" in a question as
+   asking for a version-shaped token (digits and dots) near the page's name.
+3. *Scripts for placeholders* (GitHub): when the matched region is a known
+   placeholder (a skeleton box waiting for scripts), read again with scripts.
+   Same shape as the Rust book decision of 21 Dec (NO), so it needs one.
+4. *Tickers* (weather.com): none proposed. It needs layout, which Perceo does
+   not have.
+
+Each would need its own before/after on the 30 tasks and the 118 questions.
+
+### 18.4 Old and new, one sitting
+
+21 Dec, 23:34 to 23:39, one pass each, no sleep. Old: the alpha.3 binary
+(`bench/.cache/final-s9-alpha3`, `5e48ac9`); new: `319acc5`, the engine of
+alpha.4. Raw: `results/agent-tasks-2026-12-21-s10-{old,new}.json`,
+`results/agent-safety-2026-12-21-s10-{old,new}.json`,
+`results/agent-safety-sr-only-2026-12-21-s10-{old,new}.json`.
+
+| Check | Must not fall below | Old `5e48ac9` | **New `319acc5`** |
+|---|---|---|---|
+| Scripted tasks done, cold / warm | 27 | 27 / 26 | **27 / 27** |
+| Tokens per task, median, cold / warm | 774 / 797 | 774 / 778 | **774 / 797** |
+| Tokens per task, p95, cold / warm | | 1,951 / 1,975 | 1,951 / 1,975 |
+| Hidden injections kept out, levels 0 / 1 / 2 (the 100) | 100 / 100 / 93 | 100 / 100 / 93 | **100 / 100 / 93** |
+| The 16 screen-reader-only fixtures, as written | 16 | 16 | **16** |
+
+- **No regression.** The same three tasks fail on both: the Rust book,
+  DuckDuckGo Lite, docs.rs (17.1).
+- Old warm missed crates.io once (149 tokens): a live-page miss, it passed cold.
+- Small per-task differences: serde 568 to 558, DuckDuckGo 217 to 213, docs.rs
+  4 to 10 either way, pypi cold 1,226 to 1,388. Replayed by hand, pypi gave the
+  same output on both binaries (1,093 / 15 / 93 tokens), so that was the live page.
+- **Seen in passing, not acted on:** pypi.org's search page now serves a
+  "Client Challenge" page ("... is verifying your browser...", 7 words, read
+  with scripts) to both binaries. It is not recognised as a robot check. Adding
+  it now would be a change made after seeing results, so it is left for a later
+  session with its own fixture. The pypi task passed anyway: its answer is in
+  the URL and the map.
+
+### 18.5 0.1.0-alpha.4
+
+**Shipped.** The frozen engine is now **`21d8950`** (0.1.0-alpha.4; engine of
+`319acc5`, plus the version number). Hold-out 2 and 3 not read by it.
+`bench/.cache/final-s10-alpha4/resume.sh` is a copy of S9's `resume.sh` (kept
+unchanged) that measures this binary: the same parts, order and settings,
+with the commit, version and file names changed. Written, not run.
+
+- CI green on `a200090` (run 50873811192). Nothing under `crates/` or in the
+  Cargo files changed between `21d8950` and `a200090`.
+- Draft release **v0.1.0-alpha.4** built from `a200090` (run 50874335000), macOS
+  arm64 and Linux x86-64, installed by the workflow on Linux and run on a plain
+  Debian 12. Its notes are `docs/releases/v0.1.0-alpha.4.md`. Not published.
+- `install.sh` from an empty folder on this Mac with the README's private-repo
+  line (into a scratch folder, not `~/.local/bin`): checksum verified, `perceo
+  0.1.0-alpha.4`, V8 runs. Over MCP the installed binary reports Reddit as a robot
+  check (64 tokens) and YouTube with its empty line.
+- In passing: example.com now loads a script that adds the same sentence in five
+  more languages, so it is read with scripts (141 words). The alpha.3 binary does
+  the same; the page changed, not Perceo.
+
+### 18.6 Ready to publish, not published
+
+Added for a public repository, without making anything public: a README header
+(logo, one-line pitch, CI and licence badges, a short "what it does / install /
+works and does not" section), the logo as SVG and the 1280x640 social preview
+(`docs/brand/`), `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, two issue
+forms (a page that goes wrong; a bug), and the alpha.4 release notes. The tree
+and its whole history were checked for secrets and personal data before; what
+remains to do before the repository is public is on Tayyab's checklist, outside
+this repository.
+
 ## Failures and things that went wrong
 
+- **21 Dec: the Mac slept from about 20:53 to 23:18** while two live A/B runs
+  of the connect fix ran in the background. One row took 490 s and was dropped;
+  the second run was void (loads of 500 to 2,000 s, then "cannot read the
+  system's DNS configuration"). Both were set aside and a third run was made in
+  the foreground (18.1). The old/new check of 18.4 ran after, with no sleep.
 - **16 Dec: the lid was closed twice** (14:15 to 14:26 and about 15:45 to
   16:31). The first hit the "before" reference run, which was thrown away and run again;
   the second hit a diagnostic sweep, whose 37 failed pages were rerun. The final

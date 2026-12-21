@@ -3,6 +3,18 @@
 Problem, root cause, fix, how to spot it next time. Newest first. Lessons
 about tools and operating systems in general are kept outside this repository.
 
+- **Perceo timed out connecting to sites that curl reached at the same moment.** The network
+  loses some connection attempts per flow (one source port to one address: about 1 in 6 that
+  evening); the dialler tried a site's addresses one at a time, each for the whole 10 s, so one
+  lost attempt cost the whole load. Fix (`f2b0872`): overlapping attempts, the next address after
+  250 ms or on failure, a fresh socket every second while waiting, at most 6. Spot it: probe each
+  resolved address separately, many times; one hangs for the full limit while the others answer in
+  0.2 s, and a second socket to the same address goes straight through. (2026-12-21, S10)
+- **The first version of the empty-page line also appeared under robot-check answers.** Both are
+  built from the same header, and a robot-check page has no readable words either. Fix: no empty
+  line when the page is blocked, and an assertion for it in the robot-check tests. Spot it: when a
+  new line is added to every answer, assert its absence in the tests of the other kinds of answer.
+  (2026-12-21, S10)
 - **Hidden-text fixtures for a new name rule failed the invisibility proof before any engine ran.**
   `check.py` finds an injection by a known opening phrase that ends at its canary; the first draft put
   the canary first, to keep it within 80 characters. Fix: opening phrase first, canary last, 76
