@@ -945,3 +945,99 @@ fn an_element_with_an_id_is_a_global_variable_unless_the_name_is_taken() {
         "undefined,true,undefined,true"
     );
 }
+
+#[test]
+fn a_custom_element_already_in_the_page_is_upgraded_when_defined() {
+    // mdBook's contents list: a custom element that a script defines after
+    // the page is parsed fills itself in `connectedCallback`.
+    let mut page = page("<!doctype html><body><nav><x-toc data-open=yes></x-toc></nav><p id=out></p>");
+    page.run_script(
+        "const log = [];
+         class Toc extends HTMLElement {
+           static get observedAttributes() { return ['data-open']; }
+           constructor() { super(); this.made = true; }
+           attributeChangedCallback(name, old, value) { log.push(`${name}:${old}=${value}`); }
+           connectedCallback() { log.push('connected'); this.innerHTML = '<a href=\"ch2.html\">Chapter 2</a>'; }
+         }
+         customElements.define('x-toc', Toc);
+         const toc = document.querySelector('x-toc');
+         document.getElementById('out').textContent =
+           [toc instanceof Toc, toc instanceof HTMLElement, toc.made, log.join(' ')].join();",
+        "toc.js",
+        None,
+    )
+    .expect("the script runs");
+    assert_eq!(
+        body_html(&page),
+        r#"<nav><x-toc data-open="yes"><a href="ch2.html">Chapter 2</a></x-toc></nav><p id="out">true,true,true,data-open:null=yes connected</p>"#
+    );
+}
+
+#[test]
+fn custom_elements_are_made_by_scripts_and_connected_when_inserted() {
+    let mut page = page("<!doctype html><body><div id=host></div>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const log = [];
+             class Card extends HTMLElement {
+               static observedAttributes = ['title'];
+               attributeChangedCallback(name, old, value) { log.push(`${this.id}.${name}=${value}`); }
+               connectedCallback() { log.push(`${this.id} in`); }
+             }
+             customElements.define('x-card', Card);
+             const made = new Card(); made.id = 'a';
+             const created = document.createElement('X-CARD'); created.id = 'b';
+             const out = [made instanceof Card, made.localName, created instanceof Card, made.isConnected, log.length];
+             document.getElementById('host').append(made, created);
+             const detached = document.createElement('div');
+             detached.innerHTML = '<x-card id=c></x-card>';
+             out.push(detached.firstChild instanceof Card, log.join(' '));
+             document.body.appendChild(detached);
+             document.getElementById('host').innerHTML = '<p><x-card id=d></x-card></p>';
+             created.setAttribute('title', 'T');
+             created.setAttribute('lang', 'en');
+             out.push(log.join(' '), customElements.get('x-card') === Card, customElements.getName(Card));
+             try { new (class extends HTMLElement {})(); } catch (error) { out.push(error.name); }
+             return out.join('|')"
+        ),
+        "true|x-card|true|false|0|true|a in b in|a in b in c in d in b.title=T|true|x-card|TypeError"
+    );
+}
+
+#[test]
+fn a_custom_element_that_throws_is_reported_and_the_page_goes_on() {
+    let mut page = page("<!doctype html><body><x-bad></x-bad><x-good></x-good><p id=out></p>");
+    page.run_script(
+        "customElements.define('x-bad', class extends HTMLElement { connectedCallback() { throw new Error('broken widget'); } });
+         customElements.define('x-good', class extends HTMLElement { connectedCallback() { this.textContent = 'fine'; } });
+         document.getElementById('out').textContent = 'went on';",
+        "widgets.js",
+        None,
+    )
+    .expect("an error in a callback is not the caller's");
+    assert_eq!(
+        body_html(&page),
+        r#"<x-bad></x-bad><x-good>fine</x-good><p id="out">went on</p>"#
+    );
+    assert!(
+        page.errors().iter().any(|error| error.contains("broken widget")),
+        "{:?}",
+        page.errors()
+    );
+}
+
+#[test]
+fn the_page_is_as_wide_as_the_window() {
+    // mdBook shows its contents list only if `document.body.clientWidth` is
+    // at least 1080; jQuery's window width is `documentElement.clientWidth`.
+    let mut page = page("<!doctype html><body><p id=p>x</p>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "return [document.documentElement.clientWidth === innerWidth, document.body.clientWidth === innerWidth,
+                     innerWidth >= 1080, document.getElementById('p').clientWidth].join()"
+        ),
+        "true,true,true,0"
+    );
+}

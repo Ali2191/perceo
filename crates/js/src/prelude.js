@@ -1100,6 +1100,13 @@
     devicePixelRatio: 1, scrollX: 0, scrollY: 0, pageXOffset: 0, pageYOffset: 0, screenX: 0, screenY: 0,
   })) define(global, name, value);
   define(global, "screen", { width: viewport.width, height: viewport.height, availWidth: viewport.width, availHeight: viewport.height, colorDepth: 24, pixelDepth: 24, orientation: { type: "landscape-primary", angle: 0 } });
+  // The root element's client box is the viewport (CSSOM View), and the body
+  // spans it, so scripts that pick a layout by `document.body.clientWidth` or
+  // `documentElement.clientWidth` (jQuery's window width) pick the desktop
+  // one, as `innerWidth` says. Every other box stays 0 wide: there is no layout.
+  getter(Element.prototype, "clientWidth", function () {
+    return this === document.documentElement || this === document.body ? viewport.width : 0;
+  });
   for (const name of ["scrollTo", "scroll", "scrollBy", "focus", "blur", "print", "stop", "moveTo", "resizeTo"]) define(global, name, () => {});
   define(global, "alert", () => {});
   define(global, "confirm", () => false);
@@ -2029,21 +2036,220 @@
   define(PerformanceObserver, "supportedEntryTypes", Object.freeze([]));
   for (const cls of [MutationObserver, IntersectionObserver, ResizeObserver, PerformanceObserver]) define(global, cls.name, cls);
 
-  // ---- Custom elements: a registry without upgrades.
-  const registry = new Map();
+  // ---- Custom elements (autonomous ones, `<x-y>`).
+  // An element is upgraded (its class's constructor runs on it) when its name
+  // is defined, when a script makes it (`new`, createElement, importNode,
+  // cloneNode) and when markup is parsed into the page (innerHTML, outerHTML,
+  // insertAdjacentHTML). connectedCallback runs when an upgraded element is in
+  // the document, at upgrade or when appendChild, insertBefore, replaceChild,
+  // append, prepend, before, after, replaceWith, replaceChildren or
+  // insertAdjacentElement puts it there. attributeChangedCallback runs for the
+  // observed attributes present at upgrade and for setAttribute,
+  // removeAttribute and toggleAttribute. An error in a constructor or callback
+  // is reported as uncaught and does not reach the caller.
+  // Not done: customized built-ins (`{ extends }`: defined, never upgraded),
+  // disconnectedCallback and adoptedCallback, elements in shadow roots, and
+  // attributes changed through properties (`el.id = ...`) or `attributes`.
+  const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+  const definitions = new Map(); // name -> definition
+  const byConstructor = new Map(); // constructor -> definition
   const waiting = new Map();
+  const upgraded = new WeakMap(); // element -> its definition, or null if its constructor failed
+  const connected = new WeakSet(); // upgraded elements whose connectedCallback ran
+  const ALREADY_CONSTRUCTED = Symbol("already constructed");
+  const nativeCreateElement = Document.prototype.createElement;
+  const reportLater = (error) => queueMicrotask(() => { throw error; });
+  const VALID_NAME = /^[a-z][^A-Z\s/>]*-[^A-Z\s/>]*$/;
+  const RESERVED_NAMES = new Set(["annotation-xml", "color-profile", "font-face", "font-face-src", "font-face-uri", "font-face-format", "font-face-name", "missing-glyph"]);
+  let candidates = ""; // a selector for every defined name
+  const cssName = (name) => name.replace(/[^a-z0-9_-]/g, (c) => `\\${c.codePointAt(0).toString(16)} `);
+
+  const NativeHTMLElement = global.HTMLElement;
+  // The constructor a custom element class extends: during an upgrade it
+  // hands back the element being upgraded, otherwise it makes a new one.
+  // A function expression, not a declaration: a declaration would be hoisted
+  // over the whole prelude, and code above would see it instead of the native one.
+  const PageHTMLElement = function HTMLElement() {
+    const definition = new.target && byConstructor.get(new.target);
+    if (!definition || definition.builtIn) throw new TypeError("Illegal constructor");
+    const stack = definition.constructing;
+    let element;
+    if (stack.length) {
+      element = stack[stack.length - 1];
+      if (element === ALREADY_CONSTRUCTED) throw new TypeError("This instance is already constructed");
+      stack[stack.length - 1] = ALREADY_CONSTRUCTED;
+    } else {
+      element = nativeCreateElement.call(document, definition.name);
+      upgraded.set(element, definition);
+    }
+    Object.setPrototypeOf(element, new.target.prototype);
+    return element;
+  };
+  PageHTMLElement.prototype = NativeHTMLElement.prototype;
+  Object.setPrototypeOf(PageHTMLElement, Object.getPrototypeOf(NativeHTMLElement));
+  define(NativeHTMLElement.prototype, "constructor", PageHTMLElement);
+  define(global, "HTMLElement", PageHTMLElement);
+
+  const callBack = (element, callback, args) => {
+    if (typeof callback !== "function") return;
+    try {
+      callback.apply(element, args);
+    } catch (error) {
+      reportLater(error);
+    }
+  };
+  const connect = (element, definition) => {
+    connected.add(element);
+    callBack(element, definition.connectedCallback, []);
+  };
+  const upgrade = (element, definition) => {
+    upgraded.set(element, definition);
+    definition.constructing.push(element);
+    try {
+      if (new definition.constructor() !== element) throw new TypeError("A custom element's constructor must not return another object");
+    } catch (error) {
+      upgraded.set(element, null);
+      reportLater(error);
+      return;
+    } finally {
+      definition.constructing.pop();
+    }
+    for (const name of definition.observed) {
+      if (element.hasAttribute(name)) callBack(element, definition.attributeChangedCallback, [name, null, element.getAttribute(name), null]);
+    }
+    if (element.isConnected) connect(element, definition);
+  };
+  // Upgrades the defined elements at and under `node`, and connects the
+  // upgraded ones that are now in the document.
+  const settle = (node) => {
+    if (!candidates || !node || typeof node.nodeType !== "number") return;
+    const found = node.nodeType === 1 && node.matches(candidates) ? [node] : [];
+    if (typeof node.querySelectorAll === "function") found.push(...node.querySelectorAll(candidates));
+    for (const element of found) {
+      const definition = definitions.get(element.localName);
+      if (!definition || element.namespaceURI !== HTML_NAMESPACE) continue;
+      if (!upgraded.has(element)) upgrade(element, definition);
+      else if (upgraded.get(element) === definition && element.isConnected && !connected.has(element)) connect(element, definition);
+    }
+  };
+  // The nodes an insertion moves: a fragment's children rather than the fragment.
+  const inserted = (nodes) =>
+    nodes.flatMap((node) => (node && node.nodeType === 11 ? Array.from(node.childNodes) : node && typeof node.nodeType === "number" ? [node] : []));
+  const after = (prototype, name, collect) => {
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
+    if (!descriptor || typeof descriptor.value !== "function") return;
+    const native = descriptor.value;
+    const wrapped = {
+      [name](...args) {
+        if (!candidates) return native.apply(this, args);
+        const nodes = collect.call(this, args);
+        const result = native.apply(this, args);
+        for (const node of nodes) settle(node === RESULT ? result : node);
+        return result;
+      },
+    }[name];
+    Object.defineProperty(prototype, name, { ...descriptor, value: wrapped });
+  };
+  const RESULT = Symbol("the call's result");
+  const parentOrSelf = function () { return [this.parentNode || this]; };
+  after(Node.prototype, "appendChild", (args) => inserted(args.slice(0, 1)));
+  after(Node.prototype, "insertBefore", (args) => inserted(args.slice(0, 1)));
+  after(Node.prototype, "replaceChild", (args) => inserted(args.slice(0, 1)));
+  after(Node.prototype, "cloneNode", () => [RESULT]);
+  after(Document.prototype, "importNode", () => [RESULT]);
+  after(Element.prototype, "insertAdjacentElement", (args) => inserted(args.slice(1, 2)));
+  after(Element.prototype, "insertAdjacentHTML", parentOrSelf);
+  for (const prototype of [Element.prototype, Document.prototype, DocumentFragment.prototype]) {
+    for (const name of ["append", "prepend", "replaceChildren"]) after(prototype, name, inserted);
+  }
+  for (const prototype of [Element.prototype, CharacterData.prototype]) {
+    for (const name of ["before", "after", "replaceWith"]) after(prototype, name, inserted);
+  }
+  for (const name of ["innerHTML", "outerHTML"]) {
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, name);
+    if (!descriptor || !descriptor.set) continue;
+    const set = descriptor.set;
+    Object.defineProperty(Element.prototype, name, {
+      ...descriptor,
+      set(markup) {
+        const root = name === "outerHTML" ? this.parentNode : this;
+        set.call(this, markup);
+        settle(root);
+      },
+    });
+  }
+  // Observed attributes of upgraded elements.
+  for (const name of ["setAttribute", "removeAttribute", "toggleAttribute"]) {
+    const descriptor = Object.getOwnPropertyDescriptor(Element.prototype, name);
+    if (!descriptor || typeof descriptor.value !== "function") continue;
+    const native = descriptor.value;
+    const wrapped = {
+      [name](...args) {
+        const definition = upgraded.get(this);
+        const attribute = String(args[0]).toLowerCase();
+        if (!definition || !definition.observed.has(attribute)) return native.apply(this, args);
+        const old = this.getAttribute(attribute);
+        const result = native.apply(this, args);
+        const value = this.getAttribute(attribute);
+        if (old !== null || value !== null) callBack(this, definition.attributeChangedCallback, [attribute, old, value, null]);
+        return result;
+      },
+    }[name];
+    Object.defineProperty(Element.prototype, name, { ...descriptor, value: wrapped });
+  }
+  {
+    const descriptor = Object.getOwnPropertyDescriptor(Document.prototype, "createElement");
+    Object.defineProperty(Document.prototype, "createElement", {
+      ...descriptor,
+      value: function createElement(name, options) {
+        const definition = definitions.get(String(name).toLowerCase());
+        if (definition && !definition.builtIn && this === document) return new definition.constructor();
+        return nativeCreateElement.call(this, name, options);
+      },
+    });
+  }
+
   define(global, "customElements", {
-    define(name, constructor) {
-      if (registry.has(name)) throw new DOMException(`'${name}' has already been defined`, "NotSupportedError");
-      registry.set(name, constructor);
+    define(name, constructor, options = {}) {
+      name = String(name);
+      if (typeof constructor !== "function") throw new TypeError("The constructor of a custom element must be a function");
+      if (!VALID_NAME.test(name) || RESERVED_NAMES.has(name)) throw new DOMException(`'${name}' is not a valid custom element name`, "SyntaxError");
+      if (definitions.has(name)) throw new DOMException(`'${name}' has already been defined`, "NotSupportedError");
+      if (byConstructor.has(constructor)) throw new DOMException("This constructor has already been used with this registry", "NotSupportedError");
+      const prototype = constructor.prototype;
+      const definition = {
+        name,
+        constructor,
+        builtIn: options && options.extends !== undefined,
+        observed: new Set(typeof prototype.attributeChangedCallback === "function" ? [].concat(constructor.observedAttributes || []).map(String) : []),
+        connectedCallback: prototype.connectedCallback,
+        attributeChangedCallback: prototype.attributeChangedCallback,
+        constructing: [],
+      };
+      definitions.set(name, definition);
+      byConstructor.set(constructor, definition);
+      if (!definition.builtIn) {
+        candidates = [candidates, cssName(name)].filter(Boolean).join(",");
+        settle(document);
+      }
       (waiting.get(name) || []).forEach((resolve) => resolve(constructor));
       waiting.delete(name);
     },
-    get: (name) => registry.get(name),
-    getName: (constructor) => [...registry].find(([, c]) => c === constructor)?.[0] ?? null,
+    get: (name) => definitions.get(String(name))?.constructor,
+    getName: (constructor) => byConstructor.get(constructor)?.name ?? null,
     whenDefined: (name) =>
-      registry.has(name) ? Promise.resolve(registry.get(name)) : new Promise((resolve) => waiting.set(name, [...(waiting.get(name) || []), resolve])),
-    upgrade() {},
+      definitions.has(String(name))
+        ? Promise.resolve(definitions.get(String(name)).constructor)
+        : new Promise((resolve) => waiting.set(String(name), [...(waiting.get(String(name)) || []), resolve])),
+    upgrade(root) {
+      if (!candidates || !root || typeof root.nodeType !== "number") return;
+      const found = root.nodeType === 1 && root.matches(candidates) ? [root] : [];
+      if (typeof root.querySelectorAll === "function") found.push(...root.querySelectorAll(candidates));
+      for (const element of found) {
+        const definition = definitions.get(element.localName);
+        if (definition && !upgraded.has(element) && element.namespaceURI === HTML_NAMESPACE) upgrade(element, definition);
+      }
+    },
   });
 
   // ---- Scheduling.
