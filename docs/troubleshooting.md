@@ -19,20 +19,24 @@ To check a release by hand, download its files into an empty folder and
 compare:
 
 ```sh
-gh release download v0.1.0-alpha.4 --repo Ali2191/perceo
+curl -fLO https://github.com/Ali2191/perceo/releases/download/v0.1.0-alpha.4/SHA256SUMS
+curl -fLO https://github.com/Ali2191/perceo/releases/download/v0.1.0-alpha.4/perceo-v0.1.0-alpha.4-aarch64-apple-darwin.tar.gz
 shasum -a 256 -c SHA256SUMS --ignore-missing
 ```
 
-On Linux, use `sha256sum -c SHA256SUMS --ignore-missing`. Each archive should
+On Linux, download `perceo-v0.1.0-alpha.4-x86_64-unknown-linux-gnu.tar.gz`
+instead of the macOS archive.
+
+On Linux, use `sha256sum -c SHA256SUMS --ignore-missing`. The archive should
 print `OK`. The checksum shows that the download is intact. The binaries are
 not signed, so it does not show who built them.
 
-### `cannot download ... If the repository is still private ...`
+### `cannot download ... of v0.1.0-alpha.4 ...`
 
-While the repository is private, downloads need the GitHub CLI logged in with
-an account that has been invited: run `gh auth status`, then `gh auth login`
-if needed, and use the `gh api` install line from the
-[README](../README.md#install).
+The script could not fetch the release's files from GitHub. Check your network
+(`curl -I https://github.com`) and run the install line again. The message
+also mentions a private repository and the GitHub CLI: that part is left over
+from before the repository was public, and needs neither.
 
 ### `there is no binary for ... yet`
 

@@ -13,19 +13,11 @@ From nothing to an agent that reads pages with Perceo.
 
 ## 1. Install
 
-While this repository is private, you need to be invited to it and to have the
-[GitHub CLI](https://cli.github.com) logged in (`gh auth login`). Then:
-
-```sh
-gh api -H 'Accept: application/vnd.github.raw' repos/Ali2191/perceo/contents/install.sh | sh
-```
-
-After the repository is public, this line will do the same without a login. It
-does not work yet:
-
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Ali2191/perceo/main/install.sh | sh
 ```
+
+No account or login is needed.
 
 What the script does, in order:
 
@@ -60,7 +52,7 @@ Settings, as environment variables before `sh`:
 For example, to install into another folder:
 
 ```sh
-gh api -H 'Accept: application/vnd.github.raw' repos/Ali2191/perceo/contents/install.sh | PERCEO_INSTALL_DIR="$HOME/bin" sh
+curl -fsSL https://raw.githubusercontent.com/Ali2191/perceo/main/install.sh | PERCEO_INSTALL_DIR="$HOME/bin" sh
 ```
 
 ## 2. Check it works

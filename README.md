@@ -65,16 +65,6 @@ JavaScript engine) only when an answer is missing.
 
 ## Install
 
-While this repository is private, you need to be invited to it and to have the
-[GitHub CLI](https://cli.github.com) logged in (`gh auth login`). Then run:
-
-```sh
-gh api -H 'Accept: application/vnd.github.raw' repos/Ali2191/perceo/contents/install.sh | sh
-```
-
-After the repository is public, this line will do the same without a login.
-It does not work yet:
-
 ```sh
 curl -fsSL https://raw.githubusercontent.com/Ali2191/perceo/main/install.sh | sh
 ```
