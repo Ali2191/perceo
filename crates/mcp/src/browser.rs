@@ -18,6 +18,12 @@
 //! answer to a form's `POST` (that would send the form twice), and never
 //! when the agent opened the page with `javascript: never`.
 //!
+//! **Robot checks.** A page that answers with a challenge ("Just a moment...",
+//! a CAPTCHA) is recognised by [`robot_check`] and reported in place of the
+//! page; every tool but `close` refuses it with that short answer. One
+//! recognised in the server's HTML is never run with its scripts, which are
+//! the challenge.
+//!
 //! A page read with scripts stays alive: `click` fires a click event and
 //! lets the page run until it is ready again, and `fill` fires `input` and
 //! `change`. A static page acts by itself: links are followed, forms
@@ -38,6 +44,7 @@ use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
 use crate::fallback::{judge, reading_text};
+use crate::robot_check::{self, RobotCheck};
 
 /// A static page with fewer visible words than this, and a script, is an
 /// empty shell: `open` tries its scripts at once. Fixed on 15 Dec 2026,
@@ -235,6 +242,8 @@ struct Tab {
     scripts_tried: bool,
     /// How the page was read, for the agent: "read statically", ...
     reading: String,
+    /// Set when the page is a robot check rather than the page asked for.
+    blocked: Option<RobotCheck>,
 }
 
 impl Tab {
@@ -285,7 +294,11 @@ struct Loaded {
     view: View,
     scripts_tried: bool,
     reading: String,
+    blocked: Option<RobotCheck>,
 }
+
+/// How a page that is a robot check was read.
+const BLOCKED: &str = "blocked by a robot check";
 
 /// The browser: one HTTP client (one cookie jar) and the open pages.
 pub struct Browser {
@@ -393,6 +406,16 @@ impl Browser {
             ))
             .await
             .map_err(|message| format!("cannot load {}: {message}", navigation.url))?;
+        // A challenge recognised in the server's HTML: its scripts are the
+        // challenge, so they are not run, whatever the agent asked.
+        if let Some(check) = robot_check::inspect(&page.document, &page.style, &page.url, page.status) {
+            return Ok(Loaded {
+                view: View::Static(Box::new(page)),
+                scripts_tried: true,
+                reading: BLOCKED.to_owned(),
+                blocked: Some(check),
+            });
+        }
         let wanted = match javascript {
             JavaScript::Never => false,
             JavaScript::Always => true,
@@ -408,6 +431,7 @@ impl Browser {
                 view: View::Static(Box::new(page)),
                 scripts_tried: false,
                 reading: reading.to_owned(),
+                blocked: None,
             });
         }
         if !is_plain_get(navigation) {
@@ -417,6 +441,7 @@ impl Browser {
                 reading: String::from(
                     "read statically: the answer to a form is not loaded again with scripts, which would send the form twice",
                 ),
+                blocked: None,
             });
         }
         Ok(self.with_scripts(navigation, page).await)
@@ -438,22 +463,30 @@ impl Browser {
                     view: View::Static(Box::new(page)),
                     scripts_tried: true,
                     reading: format!("read statically: loading it with scripts failed ({message})"),
+                    blocked: None,
                 }
             }
         };
         let static_text = reading_text(&page.document, &page.style, &page.url);
         let script_text = reading_text(&live.scripts.document(), &live.style, &live.url);
         let verdict = judge(&static_text, &script_text, live.scripts.report().errors.len());
-        let reading = verdict.describe();
         let view = if verdict.use_scripts {
             View::Live(Box::new(live))
         } else {
             View::Static(Box::new(page))
         };
+        // The scripts may have put up a challenge the server's HTML did not show.
+        let blocked = view.read(|document, style, url| robot_check::inspect(document, style, url, view.status()));
+        let reading = if blocked.is_some() {
+            BLOCKED.to_owned()
+        } else {
+            verdict.describe()
+        };
         Loaded {
             view,
             scripts_tried: true,
             reading,
+            blocked,
         }
     }
 
@@ -476,6 +509,15 @@ impl Browser {
         let tab = self.tabs.remove(index);
         self.tabs.push(tab);
         Ok(self.tabs.len() - 1)
+    }
+
+    /// The robot-check answer, if the page at `index` is one.
+    fn refuse_blocked(&self, index: usize) -> Result<(), String> {
+        let tab = &self.tabs[index];
+        match &tab.blocked {
+            Some(check) => Err(format!("{}{}", tab.header(), check.answer())),
+            None => Ok(()),
+        }
     }
 
     fn open_pages(&self) -> String {
@@ -513,7 +555,9 @@ impl Browser {
             javascript,
             scripts_tried: loaded.scripts_tried,
             reading: loaded.reading,
+            blocked: loaded.blocked,
         });
+        self.refuse_blocked(self.tabs.len() - 1)?;
         let tab = &self.tabs[self.tabs.len() - 1];
         let map = render(&tab.view, level, None, Some(DEFAULT_BUDGET), false)?;
         Ok(format!("{}{closed}{map}", tab.header()))
@@ -529,6 +573,7 @@ impl Browser {
     ) -> Result<String, String> {
         let level = level_of(level)?;
         let index = self.use_tab(page)?;
+        self.refuse_blocked(index)?;
         let tab = &self.tabs[index];
         let map = render(&tab.view, level, region, Some(budget.unwrap_or(DEFAULT_BUDGET)), hidden)?;
         Ok(format!("{}{map}", tab.header()))
@@ -547,7 +592,12 @@ impl Browser {
         let loaded = self.with_scripts(&tab.navigation, *page).await;
         tab.view = loaded.view;
         tab.scripts_tried = true;
-        tab.reading = format!("{why}; {}", loaded.reading);
+        tab.reading = if loaded.blocked.is_some() {
+            loaded.reading
+        } else {
+            format!("{why}; {}", loaded.reading)
+        };
+        tab.blocked = loaded.blocked;
         self.tabs.insert(index, tab);
         true
     }
@@ -563,8 +613,10 @@ impl Browser {
             return Err(String::from("the query is empty: say what to look for"));
         }
         let index = self.use_tab(page)?;
+        self.refuse_blocked(index)?;
         let mut found = search(&self.tabs[index].view, query, region, budget)?;
         if found.matched == 0 && self.retry_with_scripts(index, "nothing matched statically").await {
+            self.refuse_blocked(index)?;
             found = search(&self.tabs[index].view, query, region, budget)?;
         }
         Ok(format!("{}{}", self.tabs[index].header(), found.text))
@@ -573,8 +625,10 @@ impl Browser {
     async fn extract(&mut self, page: Option<&str>, schema: Map<String, Value>) -> Result<String, String> {
         let schema = Value::Object(schema);
         let index = self.use_tab(page)?;
+        self.refuse_blocked(index)?;
         let mut extraction = fill_schema(&self.tabs[index].view, &schema)?;
         if !extraction.missing.is_empty() && self.retry_with_scripts(index, "fields were missing statically").await {
+            self.refuse_blocked(index)?;
             extraction = fill_schema(&self.tabs[index].view, &schema)?;
         }
         let result = json!({
@@ -587,6 +641,7 @@ impl Browser {
 
     async fn click(&mut self, page: Option<&str>, reference: &str) -> Result<String, String> {
         let index = self.use_tab(page)?;
+        self.refuse_blocked(index)?;
         let element = element_of(&self.tabs[index].view, reference)?;
         self.click_element(index, element, reference).await
     }
@@ -702,6 +757,7 @@ impl Browser {
                 why_no_scripts(&self.tabs[index])
             ));
         }
+        self.refuse_blocked(index)?;
         if !matches!(self.tabs[index].view, View::Live(_)) {
             return Err(format!(
                 "{action} does nothing without scripts, and the page's scripts could not be used: {}",
@@ -766,12 +822,16 @@ impl Browser {
         tab.navigation = navigation;
         tab.scripts_tried = loaded.scripts_tried;
         tab.reading = loaded.reading;
+        tab.blocked = loaded.blocked;
+        self.refuse_blocked(index)?;
+        let tab = &self.tabs[index];
         let map = render(&tab.view, Level::Landmarks, None, Some(DEFAULT_BUDGET), false)?;
         Ok(format!("{}{what}: now at {}\n{map}", tab.header(), tab.view.url()))
     }
 
     async fn fill(&mut self, page: Option<&str>, reference: &str, value: &str) -> Result<String, String> {
         let index = self.use_tab(page)?;
+        self.refuse_blocked(index)?;
         let element = element_of(&self.tabs[index].view, reference)?;
         let client = Arc::clone(&self.client);
         let is_password = self.tabs[index].view.read(|document, _, _| {
@@ -820,6 +880,7 @@ impl Browser {
     async fn press_key(&mut self, page: Option<&str>, name: &str, reference: Option<&str>) -> Result<String, String> {
         let key = keys::parse(name).map_err(|err| err.to_string())?;
         let index = self.use_tab(page)?;
+        self.refuse_blocked(index)?;
         let mut target = reference
             .map(|reference| element_of(&self.tabs[index].view, reference))
             .transpose()?;
@@ -897,6 +958,7 @@ impl Browser {
     /// layout: what happens is what the page's scripts do on scrolling.
     async fn scroll(&mut self, page: Option<&str>, reference: Option<&str>) -> Result<String, String> {
         let index = self.use_tab(page)?;
+        self.refuse_blocked(index)?;
         let label = reference.unwrap_or("the page");
         let mut target = reference
             .map(|reference| element_of(&self.tabs[index].view, reference))
@@ -948,6 +1010,7 @@ impl Browser {
             ));
         }
         let index = self.use_tab(page)?;
+        self.refuse_blocked(index)?;
         let client = Arc::clone(&self.client);
         // Set once the page runs: loading it has its own limit.
         let mut started = None;

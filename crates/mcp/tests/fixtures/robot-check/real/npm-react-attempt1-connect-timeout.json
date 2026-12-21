@@ -1,0 +1,14 @@
+{
+ "n": 6,
+ "url": "https://www.npmjs.com/package/react",
+ "question": "weekly downloads and latest version",
+ "steps": [
+  {
+   "text": "cannot load https://www.npmjs.com/package/react: connect timed out after 10 s\ntokens 20 (cl100k)",
+   "isError": true,
+   "secs": 10.007949113845825,
+   "name": "open L0",
+   "tokens": 20
+  }
+ ]
+}

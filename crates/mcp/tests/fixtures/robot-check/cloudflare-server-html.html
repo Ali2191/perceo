@@ -1,0 +1,12 @@
+<!doctype html>
+<!-- Imitates the HTML Cloudflare's challenge sends before any script runs (the
+     real pages above read as one word statically): a title, a noscript notice,
+     an empty body for the challenge script to fill. HTTP 403. The inline script
+     stands for the challenge: if it ever ran, the page would say so. -->
+<html lang="en-US"><head><meta charset="UTF-8"><title>Just a moment...</title>
+<meta http-equiv="refresh" content="360"></head>
+<body><noscript><div>Enable JavaScript and cookies to continue</div></noscript>
+<div id="challenge-body"></div>
+<script>document.getElementById('challenge-body').textContent = 'The challenge script ran and was passed.';</script>
+<script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1?ray=a6d718b72c71e89f"></script>
+</body></html>

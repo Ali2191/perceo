@@ -1,0 +1,20 @@
+# Robot-check fixtures
+
+Pages that imitate robot checks (challenge pages a site sends instead of the
+page asked for), and ordinary pages that must not be taken for one. Served by
+`crates/mcp/tests/tools.rs` on loopback; the rule is in `src/robot_check.rs`.
+
+| File | Imitates | Status |
+|---|---|---|
+| `cloudflare-npm-react.html` | www.npmjs.com/package/react, as read after the challenge's scripts ran (alpha, 21 Dec 2026) | 403 |
+| `cloudflare-stackoverflow.html` | stackoverflow.com/questions, the same (alpha, 21 Dec 2026) | 403 |
+| `cloudflare-server-html.html` | Cloudflare's challenge HTML before any script runs; its inline script must never run | 403 |
+| `duckduckgo-search-form.html`, `duckduckgo-anomaly.html` | lite.duckduckgo.com: a search answered with a challenge (task `form-duckduckgo-lite`) | 200 |
+| `press-and-hold.html` | a HUMAN (PerimeterX) "Press & Hold" page, as on wayfair.com | 403 |
+| `article-about-captcha.html` | an ordinary article that quotes challenge wordings: **not** a robot check | 200 |
+| `signup-with-recaptcha.html` | an ordinary form "protected by reCAPTCHA": **not** a robot check | 200 |
+
+`real/` holds Perceo's own answers on the two real pages during the alpha
+(21 Dec 2026), copied unchanged, as the evidence the first two imitate.
+`npm-react-attempt1-connect-timeout.json` is a first try that failed on the
+network, kept because it came with them.

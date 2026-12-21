@@ -8,6 +8,7 @@
 
 pub mod browser;
 pub mod fallback;
+pub mod robot_check;
 pub mod server;
 mod tokens;
 

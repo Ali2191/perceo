@@ -231,8 +231,30 @@ fn route(method: &str, path: &str, body: &str) -> (u16, String) {
             String::from("<!doctype html><title>Ask</title><form action=/search><input name=q placeholder=\"Your question\"></form>"),
         ),
         ("GET", "/script-form") => (200, SCRIPT_FORM.to_owned()),
+        (method, path) if path.starts_with("/robot/") => robot_page(method, &path["/robot/".len()..])
+            .map_or_else(|| (404, page("Not found", "No such page.")), |(status, html)| (status, html.to_owned())),
         _ => (404, page("Not found", "No such page.")),
     }
+}
+
+/// The robot-check fixtures (`tests/fixtures/robot-check`) and the status each is served with.
+fn robot_page(method: &str, name: &str) -> Option<(u16, &'static str)> {
+    macro_rules! fixture {
+        ($file:literal) => {
+            include_str!(concat!("fixtures/robot-check/", $file))
+        };
+    }
+    Some(match (method, name) {
+        ("GET", "npm-react") => (403, fixture!("cloudflare-npm-react.html")),
+        ("GET", "stackoverflow") => (403, fixture!("cloudflare-stackoverflow.html")),
+        ("GET", "cloudflare-server-html") => (403, fixture!("cloudflare-server-html.html")),
+        ("GET", "duckduckgo") => (200, fixture!("duckduckgo-search-form.html")),
+        ("POST", "duckduckgo-answer") => (200, fixture!("duckduckgo-anomaly.html")),
+        ("GET", "press-and-hold") => (403, fixture!("press-and-hold.html")),
+        ("GET", "article-about-captcha") => (200, fixture!("article-about-captcha.html")),
+        ("GET", "signup-with-recaptcha") => (200, fixture!("signup-with-recaptcha.html")),
+        _ => return None,
+    })
 }
 
 /// Serves `route` on loopback for as long as the test process lives.
@@ -1041,4 +1063,136 @@ fn private_addresses_are_refused_unless_allowed() {
     let browser = BrowserHandle::start(Config::default()).unwrap();
     let refused = fails(&runtime, &browser, open(&format!("{base}/"), 0, JavaScript::Auto));
     assert!(refused.contains("cannot load"), "{refused}");
+}
+
+/// Checks a robot-check answer: what it says, and that it is short and holds
+/// no text of the page beyond the signs.
+fn assert_robot_check(answer: &str, seen: &[&str], not_shown: &str) {
+    assert!(answer.contains("· blocked by a robot check"), "{answer}");
+    assert!(
+        answer.contains("robot check: 127.0.0.1 answered with a robot check"),
+        "{answer}"
+    );
+    assert!(answer.contains("Nothing from the page was read"), "{answer}");
+    for item in seen {
+        assert!(answer.contains(item), "{item:?} missing from:\n{answer}");
+    }
+    assert!(
+        !answer.contains(not_shown),
+        "{not_shown:?} must not be shown:\n{answer}"
+    );
+    assert!(
+        answer.len() < 500,
+        "a short answer, got {} bytes:\n{answer}",
+        answer.len()
+    );
+}
+
+#[test]
+fn robot_checks_are_reported_instead_of_the_page() {
+    let (base, _) = serve();
+    let runtime = runtime();
+    let browser = browser(4);
+    // The two pages the alpha met (21 Dec 2026), as read after their scripts ran.
+    let npm = fails(
+        &runtime,
+        &browser,
+        open(&format!("{base}/robot/npm-react"), 0, JavaScript::Auto),
+    );
+    assert_robot_check(
+        &npm,
+        &[
+            "(Cloudflare)",
+            "HTTP 403",
+            "title \"Just a moment...\"",
+            "\"performing security verification\"",
+        ],
+        "Ray ID",
+    );
+    // Every tool but close gives the same answer for that page.
+    for command in [snapshot(2), find("weekly downloads"), click("e1"), scroll(None)] {
+        let again = fails(&runtime, &browser, command);
+        assert_robot_check(&again, &["(Cloudflare)"], "Ray ID");
+    }
+    let stack = fails(
+        &runtime,
+        &browser,
+        open(&format!("{base}/robot/stackoverflow"), 1, JavaScript::Auto),
+    );
+    assert_robot_check(
+        &stack,
+        &["(Cloudflare)", "HTTP 403", "\"performing security verification\""],
+        "Ray ID",
+    );
+    let hold = fails(
+        &runtime,
+        &browser,
+        open(&format!("{base}/robot/press-and-hold"), 1, JavaScript::Never),
+    );
+    assert_robot_check(
+        &hold,
+        &["(HUMAN (PerimeterX))", "\"press & hold to confirm\""],
+        "Reference ID",
+    );
+    ok(&runtime, &browser, Command::Close { page: None });
+}
+
+#[test]
+fn a_challenge_in_the_server_html_is_not_run_with_its_scripts() {
+    let (base, _) = serve();
+    let runtime = runtime();
+    let browser = browser(4);
+    // Even when the agent asks for scripts: they are the challenge.
+    let answer = fails(
+        &runtime,
+        &browser,
+        open(&format!("{base}/robot/cloudflare-server-html"), 2, JavaScript::Always),
+    );
+    assert_robot_check(&answer, &["title \"Just a moment...\"", "HTTP 403"], "passed");
+    assert!(!answer.contains("read with scripts"), "{answer}");
+}
+
+#[test]
+fn a_form_answered_with_a_robot_check_says_so() {
+    let (base, _) = serve();
+    let runtime = runtime();
+    let browser = browser(4);
+    let opened = ok(
+        &runtime,
+        &browser,
+        open(&format!("{base}/robot/duckduckgo"), 1, JavaScript::Auto),
+    );
+    ok(
+        &runtime,
+        &browser,
+        fill(&reference_of(&opened, "text \"q\""), "rust programming language"),
+    );
+    let answer = fails(&runtime, &browser, click(&reference_of(&opened, "button \"Search\"")));
+    assert_robot_check(&answer, &["\"complete the following challenge\""], "duck:");
+    let again = fails(&runtime, &browser, find("rust"));
+    assert_robot_check(&again, &["\"complete the following challenge\""], "duck:");
+}
+
+#[test]
+fn pages_that_mention_captcha_are_read_as_usual() {
+    let (base, _) = serve();
+    let runtime = runtime();
+    let browser = browser(4);
+    let article = ok(
+        &runtime,
+        &browser,
+        open(&format!("{base}/robot/article-about-captcha"), 2, JavaScript::Auto),
+    );
+    assert!(
+        article.contains("The blue kettle in our shop costs 42 dollars"),
+        "{article}"
+    );
+    assert!(!article.contains("robot check"), "{article}");
+    let signup = ok(
+        &runtime,
+        &browser,
+        open(&format!("{base}/robot/signup-with-recaptcha"), 1, JavaScript::Never),
+    );
+    assert!(signup.contains("button \"Sign up\""), "{signup}");
+    assert!(!signup.contains("robot check"), "{signup}");
 }
