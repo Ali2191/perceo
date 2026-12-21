@@ -104,9 +104,11 @@ pub const CHALLENGE_TITLES: &[&str] = &[
     "ddos-guard",
 ];
 
-/// Parts of a script, frame or form address that belong to challenge services.
+/// Parts of a script, frame or form address, or of an inline script, that
+/// belong to challenge services.
 pub const CHALLENGE_RESOURCES: &[&str] = &[
     "/cdn-cgi/challenge-platform/",
+    "_cf_chl_opt",
     "challenges.cloudflare.com",
     "captcha-delivery.com",
     "/_incapsula_resource",
@@ -124,6 +126,7 @@ pub const CHALLENGE_RESOURCES: &[&str] = &[
 const VENDORS: &[(&str, &str)] = &[
     ("cloudflare", "Cloudflare"),
     ("/cdn-cgi/", "Cloudflare"),
+    ("_cf_chl_opt", "Cloudflare"),
     ("captcha-delivery", "DataDome"),
     ("datadome", "DataDome"),
     ("perimeterx", "HUMAN (PerimeterX)"),
@@ -148,7 +151,8 @@ pub struct Evidence {
     pub title: String,
     /// The text a person sees, navigation included.
     pub text: String,
-    /// Addresses of its scripts, frames and forms.
+    /// Addresses of its scripts, frames and forms, and the challenge markers
+    /// its inline scripts hold.
     pub resources: Vec<String>,
 }
 
@@ -295,7 +299,20 @@ pub fn inspect(document: &Document, style: &StaticStyle, url: &Url, status: u16)
             Some("title") if title.is_empty() && document.namespace(id) != Some(Namespace::Svg) => {
                 title = document.text_content(id);
             }
-            Some("script" | "iframe") => resources.extend(document.attribute(id, "src").map(str::to_owned)),
+            Some("iframe") => resources.extend(document.attribute(id, "src").map(str::to_owned)),
+            Some("script") => match document.attribute(id, "src") {
+                Some(source) => resources.push(source.to_owned()),
+                // An inline script counts by the challenge markers it holds, only.
+                None => {
+                    let code = document.text_content(id).to_ascii_lowercase();
+                    resources.extend(
+                        CHALLENGE_RESOURCES
+                            .iter()
+                            .filter(|marker| code.contains(*marker))
+                            .map(|marker| (*marker).to_owned()),
+                    );
+                }
+            },
             Some("form") => resources.extend(document.attribute(id, "action").map(str::to_owned)),
             _ => {}
         }

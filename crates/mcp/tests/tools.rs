@@ -1148,7 +1148,11 @@ fn a_challenge_in_the_server_html_is_not_run_with_its_scripts() {
         &browser,
         open(&format!("{base}/robot/cloudflare-server-html"), 2, JavaScript::Always),
     );
-    assert_robot_check(&answer, &["title \"Just a moment...\"", "HTTP 403"], "passed");
+    assert_robot_check(
+        &answer,
+        &["(Cloudflare)", "title \"Just a moment...\"", "HTTP 403"],
+        "passed",
+    );
     assert!(!answer.contains("read with scripts"), "{answer}");
 }
 

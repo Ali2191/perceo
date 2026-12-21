@@ -1,12 +1,16 @@
 <!doctype html>
 <!-- Imitates the HTML Cloudflare's challenge sends before any script runs (the
      real pages above read as one word statically): a title, a noscript notice,
-     an empty body for the challenge script to fill. HTTP 403. The inline script
+     an empty body for the challenge script to fill, and an inline script holding
+     window._cf_chl_opt and the challenge-platform path, as stackoverflow.com's did on
+     21 Dec 2026. HTTP 403. The inline script
      stands for the challenge: if it ever ran, the page would say so. -->
 <html lang="en-US"><head><meta charset="UTF-8"><title>Just a moment...</title>
 <meta http-equiv="refresh" content="360"></head>
 <body><noscript><div>Enable JavaScript and cookies to continue</div></noscript>
 <div id="challenge-body"></div>
 <script>document.getElementById('challenge-body').textContent = 'The challenge script ran and was passed.';</script>
-<script src="/cdn-cgi/challenge-platform/h/b/orchestrate/chl_page/v1?ray=a6d718b72c71e89f"></script>
+<script>(function(){window._cf_chl_opt = {cvId: '3', cZone: 'stackoverflow.com', cType: 'managed'};
+var a = document.createElement('script'); a.src = '/cdn-cgi/challenge-platform/h/g/orchestrate/chl_page/v1?ray=a6d718b72c71e89f';
+document.getElementsByTagName('head')[0].appendChild(a);}());</script>
 </body></html>
