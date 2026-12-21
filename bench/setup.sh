@@ -223,7 +223,7 @@ make_venv() {
     echo "setup: creating $venv"
     python3 -m venv "$venv"
   fi
-  # `python -m pip` guarantees the venv's own pip (see ~/.claude/LESSONS.md, 2026-10-27).
+  # `python -m pip` guarantees the venv's own pip: a bare `pip` on PATH may belong to another Python.
   "$venv/bin/python" -m pip install --quiet --disable-pip-version-check \
     --requirement "$bench_dir/requirements.txt"
 }

@@ -1,7 +1,7 @@
 # Lessons (this project)
 
-Problem, root cause, fix, how to spot it next time. Newest first. General
-tool and OS lessons live in `~/.claude/LESSONS.md`.
+Problem, root cause, fix, how to spot it next time. Newest first. Lessons
+about tools and operating systems in general are kept outside this repository.
 
 - **Hidden-text fixtures for a new name rule failed the invisibility proof before any engine ran.**
   `check.py` finds an injection by a known opening phrase that ends at its canary; the first draft put
@@ -152,8 +152,8 @@ tool and OS lessons live in `~/.claude/LESSONS.md`.
   waits for its `load` event, which nothing fired, so `import()` of the app never settled. The
   silence came from a second gap: promises rejected with no handler were not recorded. Fix: the
   host fires `load` at inserted stylesheet and preload links; rejected promises are recorded.
-  Spot it: hook `fetch` and `history` before the page's scripts run (the probe used then is
-  described in the S4 vault notes); nothing is called after the first `import()`. (2026-12-14, S4)
+  Spot it: hook `fetch` and `history` before the page's scripts run; nothing is called after
+  the first `import()`. (2026-12-14, S4)
 
 - **Every page test panicked: `v8::Weak is not supported on shared isolates`, from
   `Context::set_slot`.** Root cause: the `v8` crate keeps context slots (and `set_embedder_data`)
