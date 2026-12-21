@@ -31,12 +31,12 @@ On Linux, use `sha256sum -c SHA256SUMS --ignore-missing`. The archive should
 print `OK`. The checksum shows that the download is intact. The binaries are
 not signed, so it does not show who built them.
 
-### `cannot download ... of v0.1.0-alpha.4 ...`
+### `cannot download ... of v0.1.0-alpha.4 from GitHub`
 
-The script could not fetch the release's files from GitHub. Check your network
-(`curl -I https://github.com`) and run the install line again. The message
-also mentions a private repository and the GitHub CLI: that part is left over
-from before the repository was public, and needs neither.
+The script could not fetch the release's files from GitHub; curl's own error
+is printed just above. Check your network (`curl -I https://github.com`). If
+you set `PERCEO_VERSION`, check that this release exists. Then run the install
+line again.
 
 ### `there is no binary for ... yet`
 

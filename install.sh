@@ -4,10 +4,6 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/Ali2191/perceo/main/install.sh | sh
 #
-# While the repository is private, use a GitHub login that may read it:
-#
-#   gh api -H 'Accept: application/vnd.github.raw' repos/Ali2191/perceo/contents/install.sh | sh
-#
 # Settings (environment variables):
 #   PERCEO_VERSION       the release to install (default: the one below)
 #   PERCEO_INSTALL_DIR   where the binary goes (default: ~/.local/bin)
@@ -40,23 +36,17 @@ target() {
   esac
 }
 
-# download <file> <destination>: from GitHub as anyone, or with the GitHub
-# CLI's login when the repository is private.
+# download <file> <destination>: from the GitHub release, or from
+# PERCEO_DOWNLOAD_URL when it is set.
 download() {
   if [ -n "${PERCEO_DOWNLOAD_URL:-}" ]; then
     curl -fsSL --connect-timeout 20 --max-time 900 -o "$2" "$PERCEO_DOWNLOAD_URL/$1" ||
       fail "cannot download $PERCEO_DOWNLOAD_URL/$1"
     return
   fi
-  if curl -fsSL --proto '=https' --connect-timeout 20 --max-time 900 -o "$2" \
-    "https://github.com/$REPO/releases/download/$version/$1" 2>/dev/null; then
-    return
-  fi
-  if command -v gh >/dev/null 2>&1 &&
-    gh release download "$version" --repo "$REPO" --pattern "$1" --output "$2" --clobber </dev/null; then
-    return
-  fi
-  fail "cannot download $1 of $version. If the repository is still private you need access to it and the GitHub CLI, logged in (https://cli.github.com, then: gh auth login)"
+  curl -fsSL --proto '=https' --connect-timeout 20 --max-time 900 -o "$2" \
+    "https://github.com/$REPO/releases/download/$version/$1" ||
+    fail "cannot download $1 of $version from GitHub; check the network, and that this release exists, then run the install line again"
 }
 
 sha256() {
