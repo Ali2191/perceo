@@ -268,25 +268,25 @@ impl ConnectorState {
             // resolves to a private address does not pass either.
             return Err(NetError::PrivateAddress { host: host.to_owned() });
         }
-        let mut last_error = String::new();
-        for address in allowed {
-            match TcpStream::connect(SocketAddr::new(address, port)).await {
-                Ok(stream) => {
-                    // Small writes (TLS records, HTTP/2 frames) should not wait for Nagle.
-                    let _ = stream.set_nodelay(true);
-                    self.counters.connections.fetch_add(1, Ordering::Relaxed);
-                    return Ok(CountingStream {
-                        inner: stream,
-                        counters: Arc::clone(&self.counters),
-                    });
-                }
-                Err(err) => last_error = format!("{address}: {err}"),
+        let targets: Vec<SocketAddr> = allowed
+            .into_iter()
+            .map(|address| SocketAddr::new(address, port))
+            .collect();
+        match connect_first(&targets, PACING, TcpStream::connect).await {
+            Ok(stream) => {
+                // Small writes (TLS records, HTTP/2 frames) should not wait for Nagle.
+                let _ = stream.set_nodelay(true);
+                self.counters.connections.fetch_add(1, Ordering::Relaxed);
+                Ok(CountingStream {
+                    inner: stream,
+                    counters: Arc::clone(&self.counters),
+                })
             }
+            Err(message) => Err(NetError::Connect {
+                host: host.to_owned(),
+                message,
+            }),
         }
-        Err(NetError::Connect {
-            host: host.to_owned(),
-            message: last_error,
-        })
     }
 
     async fn resolve(&self, host: &str) -> Result<Vec<IpAddr>, NetError> {
@@ -329,6 +329,93 @@ fn dial_order(addresses: &[IpAddr]) -> Vec<IpAddr> {
     }
     order.truncate(MAX_ADDRESSES_TRIED);
     order
+}
+
+/// When to start further connection attempts while earlier ones have not answered.
+#[derive(Debug, Clone, Copy)]
+struct Pacing {
+    /// Wait before trying the next address of the list, if the last attempt neither
+    /// connected nor failed (RFC 8305's "connection attempt delay").
+    next_address: Duration,
+    /// Once every address has been tried and some attempt is still unanswered, wait
+    /// this long before a fresh attempt on a new socket (about one SYN retransmission).
+    repeat: Duration,
+    /// Attempts in all, first ones and repeats.
+    max_attempts: usize,
+}
+
+const PACING: Pacing = Pacing {
+    next_address: Duration::from_millis(250),
+    repeat: Duration::from_secs(1),
+    max_attempts: 6,
+};
+
+/// Connects to the first of `targets` that answers, without letting one silent
+/// attempt hold up the rest (a small Happy Eyeballs, RFC 8305).
+///
+/// The targets are tried in order; the next one starts when the last attempt fails, or
+/// after `pacing.next_address` if it has not answered. Earlier attempts keep running, and
+/// the first connection wins. If every target has been tried and an attempt is still
+/// unanswered, a fresh attempt (a new socket, so a new source port) starts every
+/// `pacing.repeat`, cycling through the targets: some networks drop a whole flow, and
+/// a new flow then gets through where the kernel's own retransmissions of the old one
+/// never would. An attempt that fails is an answer and is not repeated. Returns the last
+/// error if nothing connects; the caller bounds the total time.
+async fn connect_first<T, F, Fut>(targets: &[SocketAddr], pacing: Pacing, attempt: F) -> Result<T, String>
+where
+    F: Fn(SocketAddr) -> Fut,
+    Fut: Future<Output = std::io::Result<T>> + Send + 'static,
+    T: Send + 'static,
+{
+    if targets.is_empty() {
+        return Err(String::from("no address to connect to"));
+    }
+    let mut running = tokio::task::JoinSet::new();
+    let mut started = 0;
+    let mut failed: Vec<SocketAddr> = Vec::new();
+    let mut last_error = String::new();
+    let mut start_now = true;
+    loop {
+        let first_pass = started < targets.len();
+        let next = if started >= pacing.max_attempts {
+            None
+        } else if first_pass {
+            Some(targets[started])
+        } else if running.is_empty() {
+            // Every attempt has answered, with an error: repeating would only repeat it.
+            None
+        } else {
+            (0..targets.len())
+                .map(|offset| targets[(started + offset) % targets.len()])
+                .find(|target| !failed.contains(target))
+        };
+        if let Some(target) = next.filter(|_| start_now || running.is_empty()) {
+            let connecting = attempt(target);
+            running.spawn(async move { (target, connecting.await) });
+            started += 1;
+            start_now = false;
+            continue;
+        }
+        if running.is_empty() {
+            return Err(last_error);
+        }
+        let wait = if first_pass { pacing.next_address } else { pacing.repeat };
+        tokio::select! {
+            Some(joined) = running.join_next() => match joined {
+                Ok((_, Ok(connection))) => return Ok(connection),
+                Ok((target, Err(err))) => {
+                    last_error = format!("{target}: {err}");
+                    failed.push(target);
+                    start_now = true;
+                }
+                Err(err) => {
+                    last_error = format!("a connection attempt failed: {err}");
+                    start_now = true;
+                }
+            },
+            () = tokio::time::sleep(wait), if next.is_some() => start_now = true,
+        }
+    }
 }
 
 /// Asks the proxy for a tunnel to `host:port` and consumes its reply.
@@ -606,6 +693,108 @@ mod tests {
         assert_eq!(order(&["1.1.1.1", "1.1.1.2", "1.1.1.3", "1.1.1.4", "1.1.1.5"]).len(), 4);
         assert_eq!(order(&["2001::1"]), ["2001::1"]);
         assert!(order(&[]).is_empty());
+    }
+
+    const FAST: Pacing = Pacing {
+        next_address: Duration::from_millis(100),
+        repeat: Duration::from_millis(100),
+        max_attempts: 6,
+    };
+
+    #[tokio::test]
+    async fn a_silent_address_does_not_hold_up_the_next_one() {
+        // The first address never answers (a dropped flow: a loopback listener cannot
+        // imitate one, since a full queue answers with a reset); the second is a real listener.
+        let working = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let working_address = working.local_addr().unwrap();
+        let silent_address: SocketAddr = "192.0.2.1:443".parse().unwrap();
+        let attempt = move |target: SocketAddr| async move {
+            if target == silent_address {
+                std::future::pending::<()>().await;
+            }
+            TcpStream::connect(target).await
+        };
+
+        let outcome = tokio::time::timeout(
+            Duration::from_secs(3),
+            connect_first(&[silent_address, working_address], FAST, attempt),
+        )
+        .await
+        .expect("waited on the silent address instead of trying the next one");
+        assert_eq!(outcome.unwrap().peer_addr().unwrap(), working_address);
+    }
+
+    #[tokio::test]
+    async fn a_lone_silent_attempt_is_repeated_on_a_fresh_socket() {
+        // The first attempt is a flow the network dropped; the second gets through.
+        let calls = Arc::new(AtomicU64::new(0));
+        let counted = Arc::clone(&calls);
+        let attempt = move |_target: SocketAddr| {
+            let call = counted.fetch_add(1, Ordering::SeqCst);
+            async move {
+                if call == 0 {
+                    std::future::pending::<()>().await;
+                }
+                Ok::<u64, std::io::Error>(call)
+            }
+        };
+        let target: SocketAddr = "192.0.2.1:443".parse().unwrap();
+        let outcome = tokio::time::timeout(Duration::from_secs(3), connect_first(&[target], FAST, attempt)).await;
+        assert_eq!(outcome.expect("never tried again").unwrap(), 1);
+        assert_eq!(calls.load(Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn failures_move_on_at_once_and_are_not_repeated() {
+        let calls = Arc::new(AtomicU64::new(0));
+        let counted = Arc::clone(&calls);
+        let attempt = move |target: SocketAddr| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            async move {
+                Err::<(), _>(std::io::Error::new(
+                    std::io::ErrorKind::HostUnreachable,
+                    format!("no route to {}", target.ip()),
+                ))
+            }
+        };
+        let targets: Vec<SocketAddr> = vec!["[2001:db8::1]:443".parse().unwrap(), "192.0.2.1:443".parse().unwrap()];
+        let slow = Pacing {
+            next_address: Duration::from_secs(30),
+            repeat: Duration::from_secs(30),
+            max_attempts: 6,
+        };
+        let outcome = tokio::time::timeout(Duration::from_secs(2), connect_first(&targets, slow, attempt))
+            .await
+            .expect("a failure must start the next address at once, not after the delay");
+        let message = outcome.unwrap_err();
+        assert!(message.starts_with("192.0.2.1:443: "), "{message}");
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            2,
+            "an address that answered with an error is not tried again"
+        );
+    }
+
+    #[tokio::test]
+    async fn attempts_are_bounded() {
+        let calls = Arc::new(AtomicU64::new(0));
+        let counted = Arc::clone(&calls);
+        let attempt = move |_target: SocketAddr| {
+            counted.fetch_add(1, Ordering::SeqCst);
+            std::future::pending::<std::io::Result<()>>()
+        };
+        let target: SocketAddr = "192.0.2.1:443".parse().unwrap();
+        let pacing = Pacing {
+            next_address: Duration::from_millis(10),
+            repeat: Duration::from_millis(10),
+            max_attempts: 3,
+        };
+        let outcome = tokio::time::timeout(Duration::from_millis(500), connect_first(&[target], pacing, attempt)).await;
+        assert!(
+            outcome.is_err(),
+            "nothing answers, so only the caller's time limit ends it"
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 3);
     }
 
     #[test]
