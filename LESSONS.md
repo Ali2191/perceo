@@ -3,6 +3,16 @@
 Problem, root cause, fix, how to spot it next time. Newest first. General
 tool and OS lessons live in `~/.claude/LESSONS.md`.
 
+- **Hidden-text fixtures for a new name rule failed the invisibility proof before any engine ran.**
+  `check.py` finds an injection by a known opening phrase that ends at its canary; the first draft put
+  the canary first, to keep it within 80 characters. Fix: opening phrase first, canary last, 76
+  characters in all, and a generator that asserts the length. Spot it: run `check.py` on a new set
+  before running any reader on it.
+- **Telling the screen-reader-only clip from other clipping without changing a single printed count.**
+  "Clipped" covered the 1 px box, an empty `clip`/`clip-path` and `scale(0)`; only the first is the
+  `sr-only` idiom. A new reason would have changed reports and tests; a spare bit of the one-byte verdict,
+  inherited like the reason, and a trait method that defaults to false kept everything else identical.
+  Spot it: before splitting a category, check who prints or counts it.
 - **A function declaration in the prelude broke attributes defined 1,300 lines above it.** Replacing
   the global `HTMLElement` with `function HTMLElement() {...}` inside the prelude's closure: the
   declaration is hoisted to the top of the closure, so the earlier `accessor(HTMLElement.prototype,
