@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- Source of social-preview.png (1280x640, GitHub's repository preview).
+     Render: Chrome --headless --screenshot --window-size=1280,640 --hide-scrollbars -->
+<html lang="en"><head><meta charset="utf-8"><title>Perceo social preview</title>
+<style>
+  :root { --orange: #FF4D1A; --ink: #111111; --paper: #F3F3F0; --muted: #5B5B57; }
+  * { margin: 0; box-sizing: border-box; }
+  html, body { width: 1280px; height: 640px; background: var(--paper); color: var(--ink);
+    font-family: "Space Grotesk", "Inter", -apple-system, "Helvetica Neue", Arial, sans-serif; }
+  .frame { position: absolute; inset: 0; padding: 88px 96px; display: flex; flex-direction: column; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 40px; }
+  .brand img { width: 165px; height: 156px; }
+  .name { font-size: 132px; font-weight: 700; letter-spacing: -0.045em; line-height: 1; }
+  .pitch { font-size: 46px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.18; max-width: 1050px; }
+  .pitch em { font-style: normal; color: var(--orange); }
+  .facts { font-family: "JetBrains Mono", Menlo, monospace; font-size: 24px; color: var(--muted); display: flex; gap: 28px; }
+  .rule { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; background: var(--orange); }
+</style></head>
+<body><div class="frame">
+  <div class="brand"><img src="perceo-mark.svg" alt=""><div class="name">perceo</div></div>
+  <div class="pitch">A headless browser for <em>AI agents</em>: a short text map of each page, with text a person cannot see kept out.</div>
+  <div class="facts"><span>MCP server</span><span>·</span><span>macOS and Linux</span><span>·</span><span>Apache-2.0</span><span>·</span><span>alpha</span></div>
+</div><div class="rule"></div></body></html>
