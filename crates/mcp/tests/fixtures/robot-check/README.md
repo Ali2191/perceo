@@ -13,6 +13,9 @@ page asked for), and ordinary pages that must not be taken for one. Served by
 | `press-and-hold.html` | a HUMAN (PerimeterX) "Press & Hold" page, as on wayfair.com | 403 |
 | `article-about-captcha.html` | an ordinary article that quotes challenge wordings: **not** a robot check | 200 |
 | `signup-with-recaptcha.html` | an ordinary form "protected by reCAPTCHA": **not** a robot check | 200 |
+| `reddit-js-challenge.html` | www.reddit.com/r/programming/ (alpha, 21 Dec 2026): a proof-of-work form sent by a script; the token is a placeholder and the script a stand-in | 200 |
+| `aws-waf-amazon.html` | www.amazon.com (alpha, 21 Dec 2026): AWS WAF's challenge, keys replaced by placeholders | 202 |
+| `aws-waf-sdk-ordinary.html` | an ordinary page that loads AWS WAF's script for its form: **not** a robot check | 200 |
 
 `real/` holds Perceo's own answers on the two real pages during the alpha
 (21 Dec 2026), copied unchanged, as the evidence the first two imitate.

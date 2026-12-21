@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<!-- Imitates www.amazon.com as served to Perceo on 21 Dec 2026: HTTP 202 (with the
+     header x-amzn-waf-action: challenge), an empty title, AWS WAF's challenge script
+     and an empty container. Keys and identifiers are placeholders. -->
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title></title>
+    <script type="text/javascript">
+    window.awsWafCookieDomainList = [];
+    window.gokuProps = {"key": "PLACEHOLDER", "iv": "PLACEHOLDER", "context": "PLACEHOLDER"};
+    </script>
+    <script src="https://0000.0000.ap-south-1.token.awswaf.com/0000/0000/0000/challenge.js"></script>
+</head>
+<body>
+    <div id="challenge-container"></div>
+    <script type="text/javascript">
+        AwsWafIntegration.saveReferrer();
+        AwsWafIntegration.getToken().then(() => { window.location.reload(true); });
+    </script>
+    <noscript>
+        <h1>JavaScript is disabled</h1>
+        In order to continue, we need to verify that you're not a robot.
+        This requires JavaScript. Enable JavaScript and then reload the page.
+    </noscript>
+</body>
+</html>

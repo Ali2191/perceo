@@ -18,7 +18,12 @@
 //! * it shows a softer phrase ([`SOFT_PHRASES`]) or the word "captcha" and
 //!   the server refused the request (HTTP 403, 429 or 503), or
 //! * the server refused it, the page is nearly empty and it loads a known
-//!   challenge service ([`CHALLENGE_RESOURCES`]).
+//!   challenge service ([`CHALLENGE_RESOURCES`]), or
+//! * (added 21 Dec 2026, S10, from the two challenges met in the alpha that the
+//!   first rule missed) the page is nearly empty and holds a challenge form's
+//!   field ([`CHALLENGE_FIELDS`], Reddit's proof-of-work, HTTP 200); or it is
+//!   nearly empty, answered HTTP 202 and loads a challenge service (AWS WAF
+//!   answers its challenges with 202 Accepted, which no ordinary page is).
 //!
 //! "Captcha" alone on an ordinary page (a sign-up form "protected by
 //! reCAPTCHA") is not enough.
@@ -120,7 +125,15 @@ pub const CHALLENGE_RESOURCES: &[&str] = &[
     "arkoselabs.com",
     "funcaptcha.com",
     "/anomaly.js",
+    "token.awswaf.com",
+    "awswafintegration",
 ];
+
+/// Names of hidden form fields that carry a challenge's answer back to the site.
+pub const CHALLENGE_FIELDS: &[&str] = &["js_challenge", "jsc_token"];
+
+/// The status AWS WAF answers a challenge with.
+const CHALLENGE_ACCEPTED: u16 = 202;
 
 /// Who runs the check, when the page says so: a marker, and the name told to the agent.
 const VENDORS: &[(&str, &str)] = &[
@@ -138,6 +151,7 @@ const VENDORS: &[(&str, &str)] = &[
     ("akamai", "Akamai"),
     ("arkoselabs", "Arkose Labs"),
     ("funcaptcha", "Arkose Labs"),
+    ("awswaf", "AWS WAF"),
     ("hcaptcha", "hCaptcha"),
     ("recaptcha", "reCAPTCHA"),
 ];
@@ -154,6 +168,8 @@ pub struct Evidence {
     /// Addresses of its scripts, frames and forms, and the challenge markers
     /// its inline scripts hold.
     pub resources: Vec<String>,
+    /// The names of its form fields that are [`CHALLENGE_FIELDS`].
+    pub fields: Vec<String>,
 }
 
 /// A recognised robot check.
@@ -239,6 +255,9 @@ pub fn detect(site: &str, evidence: &Evidence) -> Option<RobotCheck> {
         .iter()
         .find(|address| CHALLENGE_RESOURCES.iter().any(|marker| address.contains(marker)));
     let refused = REFUSING_STATUSES.contains(&evidence.status);
+    let refused_or_accepted = refused || evidence.status == CHALLENGE_ACCEPTED;
+    let nearly_empty = word_count(&evidence.text) < NEARLY_EMPTY_WORDS;
+    let field = evidence.fields.first();
     let strong = first_phrase(&text, CHALLENGE_PHRASES);
     let soft = first_phrase(&text, SOFT_PHRASES).or_else(|| first_phrase(&title, SOFT_PHRASES));
     let captcha = text.contains("captcha") || title.contains("captcha");
@@ -247,7 +266,8 @@ pub fn detect(site: &str, evidence: &Evidence) -> Option<RobotCheck> {
     let blocked = strong.is_some()
         || (challenge_title && (refused || soft.is_some() || captcha || resource.is_some()))
         || ((soft.is_some() || captcha) && refused)
-        || (refused && resource.is_some() && word_count(&evidence.text) < NEARLY_EMPTY_WORDS);
+        || (refused_or_accepted && resource.is_some() && nearly_empty)
+        || (field.is_some() && nearly_empty);
     if !blocked {
         return None;
     }
@@ -261,7 +281,10 @@ pub fn detect(site: &str, evidence: &Evidence) -> Option<RobotCheck> {
     } else if captcha {
         seen.push(String::from("a CAPTCHA"));
     }
-    if refused {
+    if let Some(name) = field {
+        seen.push(format!("a challenge form ({name})"));
+    }
+    if refused_or_accepted {
         seen.push(format!("HTTP {}", evidence.status));
     }
     if let Some(address) = resource {
@@ -293,6 +316,7 @@ pub fn detect(site: &str, evidence: &Evidence) -> Option<RobotCheck> {
 pub fn inspect(document: &Document, style: &StaticStyle, url: &Url, status: u16) -> Option<RobotCheck> {
     let mut title = String::new();
     let mut resources = Vec::new();
+    let mut fields = Vec::new();
     for id in document.descendants(document.root()) {
         match document.tag(id) {
             // The document's title, not an SVG icon's.
@@ -314,6 +338,12 @@ pub fn inspect(document: &Document, style: &StaticStyle, url: &Url, status: u16)
                 }
             },
             Some("form") => resources.extend(document.attribute(id, "action").map(str::to_owned)),
+            Some("input") => fields.extend(
+                document
+                    .attribute(id, "name")
+                    .map(str::to_ascii_lowercase)
+                    .filter(|name| CHALLENGE_FIELDS.contains(&name.as_str())),
+            ),
             _ => {}
         }
     }
@@ -322,6 +352,7 @@ pub fn inspect(document: &Document, style: &StaticStyle, url: &Url, status: u16)
         title,
         text: reading_text(document, style, url),
         resources,
+        fields,
     };
     detect(url.host_str().unwrap_or(url.as_str()), &evidence)
 }
@@ -336,7 +367,56 @@ mod tests {
             title: title.to_owned(),
             text: text.to_owned(),
             resources: resources.iter().map(|address| (*address).to_owned()).collect(),
+            fields: Vec::new(),
         }
+    }
+
+    #[test]
+    fn the_challenges_of_reddit_and_amazon() {
+        // www.reddit.com (alpha, 21 Dec 2026): HTTP 200, no text, a proof-of-work form.
+        let reddit = Evidence {
+            fields: vec![String::from("js_challenge"), String::from("jsc_token")],
+            ..evidence(200, "Reddit", "", &["/r/programming/"])
+        };
+        let found = detect("www.reddit.com", &reddit).expect("Reddit's challenge");
+        assert_eq!(found.seen, ["title \"Reddit\"", "a challenge form (js_challenge)"]);
+        assert_eq!(found.vendor, None);
+        // www.amazon.com (alpha, 21 Dec 2026): HTTP 202, no text, AWS WAF's script.
+        let amazon = evidence(
+            202,
+            "",
+            "",
+            &[
+                "https://0000.ap-south-1.token.awswaf.com/0000/challenge.js",
+                "awswafintegration",
+            ],
+        );
+        let found = detect("www.amazon.com", &amazon).expect("AWS WAF's challenge");
+        assert_eq!(found.vendor, Some("AWS WAF"));
+        assert_eq!(found.seen, ["HTTP 202", "a challenge script (token.awswaf.com)"]);
+    }
+
+    #[test]
+    fn challenge_signs_on_pages_with_text_are_not_robot_checks() {
+        let words = "Our bakery on Mill Street opens at seven and bakes rye, spelt and white loaves. ".repeat(4);
+        // A page that protects its form with AWS WAF's script.
+        let sdk = evidence(200, "Contact", &words, &["https://x.token.awswaf.com/0/challenge.js"]);
+        assert_eq!(detect("bakery.example", &sdk), None);
+        // The same with 202, and a page with a field of that name.
+        assert_eq!(
+            detect(
+                "bakery.example",
+                &evidence(202, "Contact", &words, &["https://x.token.awswaf.com/c.js"])
+            ),
+            None
+        );
+        let with_field = Evidence {
+            fields: vec![String::from("js_challenge")],
+            ..evidence(200, "Contact", &words, &[])
+        };
+        assert_eq!(detect("bakery.example", &with_field), None);
+        // An empty 202 with no challenge service: nothing says robot.
+        assert_eq!(detect("api.example", &evidence(202, "", "", &["/app.js"])), None);
     }
 
     #[test]

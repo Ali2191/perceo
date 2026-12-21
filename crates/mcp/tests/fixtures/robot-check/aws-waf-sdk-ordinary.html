@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<!-- An ordinary page that loads AWS WAF's script to protect its form, and an
+     ordinary page's text: must NOT be taken for a robot check. -->
+<html lang="en">
+<head>
+  <title>Contact the bakery</title>
+  <script src="https://0000.0000.eu-west-1.token.awswaf.com/0000/0000/0000/challenge.js" defer></script>
+</head>
+<body>
+  <main>
+    <h1>Contact the bakery</h1>
+    <p>Our bakery on Mill Street opens at seven every morning and bakes rye, spelt and white loaves.</p>
+    <form action="/robot/aws-waf-sdk-ordinary" method="get">
+      <label>Your message <input name="message"></label>
+      <button>Send</button>
+    </form>
+  </main>
+</body>
+</html>

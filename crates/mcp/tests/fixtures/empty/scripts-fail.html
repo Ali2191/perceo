@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<!-- Imitates youtube.com as Perceo read it on 21 Dec 2026: the server's page is a
+     shell of custom elements with no visible text, and the script that should
+     build it stops with an uncaught error. -->
+<html><head><title>Tube</title></head>
+<body><tube-app><tube-masthead></tube-masthead></tube-app>
+<script>
+  window.customEvents.initCustomEvent("ready");
+  document.querySelector("tube-app").textContent = "First video: How bread rises";
+</script>
+</body></html>

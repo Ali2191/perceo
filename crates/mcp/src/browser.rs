@@ -43,6 +43,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 
+use crate::empty::{self, Scripts};
 use crate::fallback::{judge, reading_text};
 use crate::robot_check::{self, RobotCheck};
 
@@ -244,6 +245,9 @@ struct Tab {
     reading: String,
     /// Set when the page is a robot check rather than the page asked for.
     blocked: Option<RobotCheck>,
+    /// How a script run ended whose reading the agent did not get (the
+    /// static page was kept, or loading with scripts failed).
+    scripts_outcome: Option<Scripts>,
 }
 
 impl Tab {
@@ -259,7 +263,47 @@ impl Tab {
         } else {
             format!(" · HTTP {status}")
         };
-        format!("page {} · {}{status}\n", self.name(), self.reading)
+        let empty = self.why_empty().map(|line| format!("{line}\n")).unwrap_or_default();
+        format!("page {} · {}{status}\n{empty}", self.name(), self.reading)
+    }
+
+    /// One line on why the page shows nothing, if it shows nothing. A robot
+    /// check is its own reason and gets none.
+    fn why_empty(&self) -> Option<String> {
+        if self.blocked.is_some() {
+            return None;
+        }
+        let words = self.view.read(visible_words);
+        if words > 0 {
+            return None;
+        }
+        empty::why_empty(&empty::Facts {
+            words,
+            status: self.view.status(),
+            requested: &self.navigation.url,
+            url: self.view.url(),
+            scripts: self.scripts(),
+        })
+    }
+
+    /// What became of the page's scripts, for [`Tab::why_empty`].
+    fn scripts(&self) -> Scripts {
+        match &self.view {
+            View::Live(live) => outcome(&live.scripts.report()),
+            View::Static(page) => {
+                if !has_scripts(&page.document) {
+                    Scripts::None
+                } else if self.javascript == JavaScript::Never {
+                    Scripts::Off
+                } else if let Some(outcome) = self.scripts_outcome {
+                    outcome
+                } else if !is_plain_get(&self.navigation) {
+                    Scripts::NotForForm
+                } else {
+                    Scripts::NotRun
+                }
+            }
+        }
     }
 
     /// True if the page may still be read again with its scripts: it has
@@ -269,6 +313,17 @@ impl Tab {
             && self.javascript != JavaScript::Never
             && is_plain_get(&self.navigation)
             && matches!(&self.view, View::Static(page) if has_scripts(&page.document))
+    }
+}
+
+/// How a script run ended: its errors first, then whether a limit ended it.
+fn outcome(report: &perceo_runtime::ScriptReport) -> Scripts {
+    if !report.errors.is_empty() {
+        Scripts::Failed(report.errors.len())
+    } else if !report.settled {
+        Scripts::Unfinished
+    } else {
+        Scripts::Finished
     }
 }
 
@@ -295,6 +350,7 @@ struct Loaded {
     scripts_tried: bool,
     reading: String,
     blocked: Option<RobotCheck>,
+    scripts_outcome: Option<Scripts>,
 }
 
 /// How a page that is a robot check was read.
@@ -414,6 +470,7 @@ impl Browser {
                 scripts_tried: true,
                 reading: BLOCKED.to_owned(),
                 blocked: Some(check),
+                scripts_outcome: None,
             });
         }
         let wanted = match javascript {
@@ -432,6 +489,7 @@ impl Browser {
                 scripts_tried: false,
                 reading: reading.to_owned(),
                 blocked: None,
+                scripts_outcome: None,
             });
         }
         if !is_plain_get(navigation) {
@@ -442,6 +500,7 @@ impl Browser {
                     "read statically: the answer to a form is not loaded again with scripts, which would send the form twice",
                 ),
                 blocked: None,
+                scripts_outcome: Some(Scripts::NotForForm),
             });
         }
         Ok(self.with_scripts(navigation, page).await)
@@ -464,12 +523,15 @@ impl Browser {
                     scripts_tried: true,
                     reading: format!("read statically: loading it with scripts failed ({message})"),
                     blocked: None,
+                    scripts_outcome: Some(Scripts::NotLoaded),
                 }
             }
         };
         let static_text = reading_text(&page.document, &page.style, &page.url);
         let script_text = reading_text(&live.scripts.document(), &live.style, &live.url);
-        let verdict = judge(&static_text, &script_text, live.scripts.report().errors.len());
+        let report = live.scripts.report();
+        let verdict = judge(&static_text, &script_text, report.errors.len());
+        let scripts_outcome = (!verdict.use_scripts).then(|| outcome(&report));
         let view = if verdict.use_scripts {
             View::Live(Box::new(live))
         } else {
@@ -487,6 +549,7 @@ impl Browser {
             scripts_tried: true,
             reading,
             blocked,
+            scripts_outcome,
         }
     }
 
@@ -556,6 +619,7 @@ impl Browser {
             scripts_tried: loaded.scripts_tried,
             reading: loaded.reading,
             blocked: loaded.blocked,
+            scripts_outcome: loaded.scripts_outcome,
         });
         self.refuse_blocked(self.tabs.len() - 1)?;
         let tab = &self.tabs[self.tabs.len() - 1];
@@ -598,6 +662,7 @@ impl Browser {
             format!("{why}; {}", loaded.reading)
         };
         tab.blocked = loaded.blocked;
+        tab.scripts_outcome = loaded.scripts_outcome;
         self.tabs.insert(index, tab);
         true
     }
@@ -823,6 +888,7 @@ impl Browser {
         tab.scripts_tried = loaded.scripts_tried;
         tab.reading = loaded.reading;
         tab.blocked = loaded.blocked;
+        tab.scripts_outcome = loaded.scripts_outcome;
         self.refuse_blocked(index)?;
         let tab = &self.tabs[index];
         let map = render(&tab.view, Level::Landmarks, None, Some(DEFAULT_BUDGET), false)?;
@@ -1184,19 +1250,22 @@ fn level_of(level: u8) -> Result<Level, String> {
 
 /// True if a static page is an empty shell (see [`SHELL_WORDS`]).
 fn is_shell(page: &Page) -> bool {
-    if !has_scripts(&page.document) {
-        return false;
-    }
-    let counted = perceo_snapshot::snapshot(
-        &page.document,
-        &page.style,
-        page.url.as_str(),
+    has_scripts(&page.document) && visible_words(&page.document, &page.style, &page.url) < SHELL_WORDS
+}
+
+/// The words a person sees on the page, as the level 0 map counts them.
+fn visible_words(document: &Document, style: &StaticStyle, url: &Url) -> usize {
+    perceo_snapshot::snapshot(
+        document,
+        style,
+        url.as_str(),
         &Options {
             level: Level::Landmarks,
             ..Options::default()
         },
-    );
-    counted.stats.words < SHELL_WORDS
+    )
+    .stats
+    .words
 }
 
 /// The node a reference names, if it is an element still in the page.

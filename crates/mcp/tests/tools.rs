@@ -231,6 +231,9 @@ fn route(method: &str, path: &str, body: &str) -> (u16, String) {
             String::from("<!doctype html><title>Ask</title><form action=/search><input name=q placeholder=\"Your question\"></form>"),
         ),
         ("GET", "/script-form") => (200, SCRIPT_FORM.to_owned()),
+        ("GET", path) if path.starts_with("/empty/") => empty_page(&path["/empty/".len()..])
+            .map_or_else(|| (404, page("Not found", "No such page.")), |(status, html)| (status, html.to_owned())),
+        ("GET", "/accounts/signin") => (200, include_str!("fixtures/empty/sign-in.html").to_owned()),
         (method, path) if path.starts_with("/robot/") => robot_page(method, &path["/robot/".len()..])
             .map_or_else(|| (404, page("Not found", "No such page.")), |(status, html)| (status, html.to_owned())),
         _ => (404, page("Not found", "No such page.")),
@@ -253,6 +256,29 @@ fn robot_page(method: &str, name: &str) -> Option<(u16, &'static str)> {
         ("GET", "press-and-hold") => (403, fixture!("press-and-hold.html")),
         ("GET", "article-about-captcha") => (200, fixture!("article-about-captcha.html")),
         ("GET", "signup-with-recaptcha") => (200, fixture!("signup-with-recaptcha.html")),
+        ("GET", "reddit-js-challenge") => (200, fixture!("reddit-js-challenge.html")),
+        ("GET", "aws-waf-amazon") => (202, fixture!("aws-waf-amazon.html")),
+        ("GET", "aws-waf-sdk-ordinary") => (200, fixture!("aws-waf-sdk-ordinary.html")),
+        _ => return None,
+    })
+}
+
+/// The empty-page fixtures (`tests/fixtures/empty`) and the status each is served
+/// with. A 3xx status carries its `Location` in place of the page.
+fn empty_page(name: &str) -> Option<(u16, &'static str)> {
+    macro_rules! fixture {
+        ($file:literal) => {
+            include_str!(concat!("fixtures/empty/", $file))
+        };
+    }
+    Some(match name {
+        "scripts-fail" => (200, fixture!("scripts-fail.html")),
+        "scripts-unfinished" => (200, fixture!("scripts-unfinished.html")),
+        "blank" => (200, fixture!("blank.html")),
+        "refused" => (403, fixture!("refused.html")),
+        "short" => (200, fixture!("short.html")),
+        "moved" => (302, "/empty/blank"),
+        "account" => (302, "/accounts/signin?next=%2Fempty%2Faccount"),
         _ => return None,
     })
 }
@@ -300,10 +326,14 @@ fn serve() -> (String, Seen) {
                     let body = String::from_utf8_lossy(&body).into_owned();
                     let (status, html) = route(&method, &path, &body);
                     log.lock().unwrap().push((method, path, body));
-                    let response = format!(
-                        "HTTP/1.1 {status} X\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\r\n{html}",
-                        html.len()
-                    );
+                    let response = if (300..400).contains(&status) {
+                        format!("HTTP/1.1 {status} X\r\nLocation: {html}\r\nContent-Length: 0\r\n\r\n")
+                    } else {
+                        format!(
+                            "HTTP/1.1 {status} X\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\n\r\n{html}",
+                            html.len()
+                        )
+                    };
                     if stream.write_all(response.as_bytes()).is_err() {
                         return;
                     }
@@ -1199,4 +1229,108 @@ fn pages_that_mention_captcha_are_read_as_usual() {
     );
     assert!(signup.contains("button \"Sign up\""), "{signup}");
     assert!(!signup.contains("robot check"), "{signup}");
+}
+
+#[test]
+fn the_challenges_of_reddit_and_amazon_are_reported_and_never_run() {
+    let (base, seen) = serve();
+    let runtime = runtime();
+    let browser = browser(4);
+    // A proof-of-work form, HTTP 200 (www.reddit.com, alpha, 21 Dec 2026).
+    let reddit = fails(
+        &runtime,
+        &browser,
+        open(&format!("{base}/robot/reddit-js-challenge"), 0, JavaScript::Auto),
+    );
+    assert_robot_check(&reddit, &["a challenge form (js_challenge)"], "passed");
+    let sent = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|(_, path, _)| path.contains("solution="))
+        .count();
+    assert_eq!(sent, 0, "the challenge's script must not run and send its form");
+    // AWS WAF, HTTP 202 (www.amazon.com, alpha, 21 Dec 2026).
+    let amazon = fails(
+        &runtime,
+        &browser,
+        open(&format!("{base}/robot/aws-waf-amazon"), 2, JavaScript::Always),
+    );
+    assert_robot_check(&amazon, &["(AWS WAF)", "HTTP 202", "a challenge script"], "gokuProps");
+    // The robot check is the reason: no second line about an empty page.
+    for answer in [&reddit, &amazon] {
+        assert!(!answer.contains("empty:"), "{answer}");
+    }
+}
+
+#[test]
+fn an_ordinary_page_that_loads_aws_waf_is_read_as_usual() {
+    let (base, _) = serve();
+    let runtime = runtime();
+    let browser = browser(4);
+    let page = ok(
+        &runtime,
+        &browser,
+        open(&format!("{base}/robot/aws-waf-sdk-ordinary"), 2, JavaScript::Never),
+    );
+    assert!(page.contains("bakes rye, spelt and white loaves"), "{page}");
+    assert!(!page.contains("robot check") && !page.contains("empty:"), "{page}");
+}
+
+/// The line that says why a page shows nothing, if the answer has one.
+fn empty_line(answer: &str) -> Option<&str> {
+    answer.lines().nth(1).filter(|line| line.starts_with("empty: "))
+}
+
+#[test]
+fn an_empty_page_says_why_in_one_line() {
+    let (base, _) = serve();
+    let runtime = runtime();
+    let browser = browser(4);
+    let cases = [
+        (
+            "scripts-fail",
+            JavaScript::Auto,
+            "its scripts stopped with 1 uncaught error",
+        ),
+        ("scripts-unfinished", JavaScript::Auto, "its scripts had not finished"),
+        (
+            "scripts-fail",
+            JavaScript::Never,
+            "it is built by scripts, and scripts are off for this page",
+        ),
+        ("blank", JavaScript::Auto, "the server's page has no text"),
+        ("refused", JavaScript::Auto, "the server answered HTTP 403"),
+        ("moved", JavaScript::Auto, "it was redirected to"),
+        ("account", JavaScript::Auto, "it was sent to a sign-in or consent page"),
+    ];
+    for (name, javascript, why) in cases {
+        let opened = ok(&runtime, &browser, open(&format!("{base}/empty/{name}"), 0, javascript));
+        let line = empty_line(&opened).unwrap_or_else(|| panic!("{name}: no empty line in:\n{opened}"));
+        assert!(line.contains(why), "{name}: {line}");
+        assert!(line.chars().count() <= 160, "{name}: one short line, got {line}");
+        // find and snapshot say it too, on the same line.
+        let found = ok(&runtime, &browser, find("first video"));
+        assert_eq!(empty_line(&found), Some(line), "{name}: {found}");
+    }
+    let moved = ok(
+        &runtime,
+        &browser,
+        open(&format!("{base}/empty/moved"), 0, JavaScript::Auto),
+    );
+    assert!(empty_line(&moved).unwrap().contains("/empty/blank"), "{moved}");
+}
+
+#[test]
+fn pages_with_text_never_get_an_empty_line() {
+    let (base, _) = serve();
+    let runtime = runtime();
+    let browser = browser(4);
+    // One word is short, not empty; and the ordinary pages of these tests.
+    for path in ["/empty/short", "/", "/next", "/shell", "/robot/article-about-captcha"] {
+        let opened = ok(&runtime, &browser, open(&format!("{base}{path}"), 2, JavaScript::Auto));
+        assert!(!opened.contains("empty:"), "{path}:\n{opened}");
+        let found = ok(&runtime, &browser, find("done"));
+        assert!(!found.contains("empty:"), "{path}:\n{found}");
+    }
 }

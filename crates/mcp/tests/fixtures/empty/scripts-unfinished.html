@@ -1,0 +1,9 @@
+<!DOCTYPE html>
+<!-- A shell whose script keeps waiting for content that never comes: the page
+     is never ready when the limits end the wait. -->
+<html><head><title>Feed</title></head>
+<body><div id="feed"></div>
+<script>
+  setInterval(function () { document.getElementById("feed").setAttribute("data-tick", Date.now()); }, 50);
+</script>
+</body></html>

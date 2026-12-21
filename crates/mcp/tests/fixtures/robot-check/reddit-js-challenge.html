@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!-- Imitates www.reddit.com/r/programming/ as served to Perceo on 21 Dec 2026:
+     HTTP 200, title "Reddit", a logo and nothing else visible, and a hidden form
+     that a script fills with the answer to a proof-of-work and sends. The token
+     is a placeholder and the script a stand-in, not Reddit's code. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <title>Reddit</title>
+  </head>
+  <body>
+    <main>
+      <div class='logo'><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 216"><circle cx="108" cy="108" r="100" fill="#FF4500"></circle></svg></div>
+    </main>
+    <form hidden method="GET" action="/robot/reddit-js-challenge">
+      <input type="hidden" name="solution" />
+      <input type="hidden" name="js_challenge" value="1"/>
+      <input type="hidden" name="jsc_token" value="0000000000000000000000000000000000000000000000000000000000000000"/>
+      <input type="hidden" name="jsc_orig_r" value=""/>
+    </form>
+    <script>
+      // Stand-in: the real script computes a proof of work before sending the form.
+      document.forms[0].solution.value = "passed";
+      document.forms[0].submit();
+    </script>
+  </body>
+</html>
