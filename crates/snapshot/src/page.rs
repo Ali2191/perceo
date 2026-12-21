@@ -831,6 +831,51 @@ impl<'a> Analyser<'a> {
         out
     }
 
+    /// The text inside `root` that is hidden only by a clipping box of 1 px or
+    /// less (the screen-reader-only idiom), outside any `aria-hidden` subtree,
+    /// collapsed. Never text hidden in any other way.
+    fn screen_reader_only_text_of(&self, root: NodeId) -> String {
+        let document = self.document;
+        let mut out = String::new();
+        for id in document.descendants(root) {
+            let Ok(NodeKind::Text(text)) = document.kind(id) else {
+                continue;
+            };
+            let Some(parent) = document.parent(id).filter(|parent| document.is_element(*parent)) else {
+                continue;
+            };
+            if self.hidden(parent) == Some(HiddenReason::Clipped)
+                && self.visibility.clipped_by_tiny_box(parent)
+                && !self.aria_hidden_up_to(parent, root)
+            {
+                push_collapsed(&mut out, text);
+                if out.len() > 4 * MAX_NAME_CHARS {
+                    break;
+                }
+            }
+        }
+        out.truncate(out.trim_end().len());
+        out
+    }
+
+    /// True if `node` or an ancestor of it, up to and including `root`, has `aria-hidden="true"`.
+    fn aria_hidden_up_to(&self, node: NodeId, root: NodeId) -> bool {
+        let mut cursor = Some(node);
+        while let Some(current) = cursor {
+            if self
+                .attribute(current, "aria-hidden")
+                .is_some_and(|value| value.trim().eq_ignore_ascii_case("true"))
+            {
+                return true;
+            }
+            if current == root {
+                return false;
+            }
+            cursor = self.document.parent(current);
+        }
+        false
+    }
+
     fn group_label(&self, id: NodeId, tag: &str) -> Option<String> {
         let label = if tag == "fieldset" {
             let legend = self
@@ -953,6 +998,34 @@ impl<'a> Analyser<'a> {
                     return text;
                 }
             }
+            // A label that only screen readers read (pypi.org's search field),
+            // unless the field has a title of its own. Approved 21 Dec 2026.
+            if self
+                .attribute(id, "title")
+                .map(collapsed)
+                .is_none_or(|title| title.is_empty())
+            {
+                let mut labels: Vec<NodeId> = self
+                    .attribute(id, "id")
+                    .and_then(|own_id| self.labels_for.get(own_id))
+                    .copied()
+                    .into_iter()
+                    .collect();
+                let mut cursor = document.parent(id);
+                while let Some(ancestor) = cursor {
+                    if document.tag(ancestor) == Some("label") {
+                        labels.push(ancestor);
+                    }
+                    cursor = document.parent(ancestor);
+                }
+                if let Some(label) = labels
+                    .into_iter()
+                    .map(|label| self.screen_reader_only_text_of(label))
+                    .find(|label| !label.is_empty())
+                {
+                    return label;
+                }
+            }
             for attribute in ["placeholder", "aria-placeholder", "title", "name"] {
                 if let Some(value) = self
                     .attribute(id, attribute)
@@ -991,7 +1064,13 @@ impl<'a> Analyser<'a> {
                 _ => {}
             }
         }
-        self.attribute(id, "title").map(collapsed).unwrap_or_default()
+        let title = self.attribute(id, "title").map(collapsed).unwrap_or_default();
+        if !title.is_empty() {
+            return title;
+        }
+        // Last: text only screen readers read (an icon button's `sr-only`
+        // label, as on pypi.org and crates.io). Approved 21 Dec 2026.
+        self.screen_reader_only_text_of(id)
     }
 
     /// The printed line of an interactive element, without its reference, and

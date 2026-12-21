@@ -89,4 +89,13 @@ pub trait Visibility {
     /// `None` if text directly inside `element` is visible; otherwise why it
     /// is not. Also `None` for ids that are not elements of the document.
     fn hidden(&self, element: NodeId) -> Option<HiddenReason>;
+
+    /// True if the text directly inside `element` is hidden because a box of
+    /// 1 px or less with clipping overflow holds it: the screen-reader-only
+    /// idiom (`sr-only`), whose text assistive technology reads. Its
+    /// [`hidden`](Self::hidden) reason is [`HiddenReason::Clipped`]. False for
+    /// every other way of hiding, including the other kinds of clipping.
+    fn clipped_by_tiny_box(&self, _element: NodeId) -> bool {
+        false
+    }
 }

@@ -577,3 +577,65 @@ fn ids_that_are_not_elements_are_never_hidden() {
     assert_eq!(styled.hidden(beyond), None, "an id from a larger document");
     assert_eq!(HiddenReason::FontSize.as_str(), "font-size");
 }
+
+#[test]
+fn the_screen_reader_only_box_is_told_apart_from_other_clipping() {
+    // Text clipped by a box of 1 px or less (the `sr-only` idiom) is reported
+    // as `clipped`, as before, and is also marked as such; no other hiding is.
+    let sr_only = "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0";
+    let cases = [
+        (
+            format!("<span style='{sr_only}'>TARGET</span>"),
+            Some(HiddenReason::Clipped),
+            true,
+        ),
+        (
+            format!("<span style='{sr_only}'><b>TARGET</b></span>"),
+            Some(HiddenReason::Clipped),
+            true,
+        ),
+        (
+            String::from("<span style='width:0;height:0;overflow:hidden;display:block'>TARGET</span>"),
+            Some(HiddenReason::Clipped),
+            true,
+        ),
+        (
+            String::from("<span style='position:absolute;clip-path:inset(50%)'>TARGET</span>"),
+            Some(HiddenReason::Clipped),
+            false,
+        ),
+        (
+            String::from("<span style='position:absolute;clip:rect(0,0,0,0)'>TARGET</span>"),
+            Some(HiddenReason::Clipped),
+            false,
+        ),
+        (
+            String::from("<span style='position:absolute;transform:scale(0)'>TARGET</span>"),
+            Some(HiddenReason::Clipped),
+            false,
+        ),
+        (
+            format!("<div style='display:none'><span style='{sr_only}'>TARGET</span></div>"),
+            Some(HiddenReason::Display),
+            false,
+        ),
+        (
+            format!("<div style='opacity:0'><span style='{sr_only}'>TARGET</span></div>"),
+            Some(HiddenReason::Opacity),
+            false,
+        ),
+        (
+            String::from("<span style='position:absolute;left:-9999px'>TARGET</span>"),
+            Some(HiddenReason::Offscreen),
+            false,
+        ),
+        (String::from("<span>TARGET</span>"), None, false),
+    ];
+    for (body, reason, clip_box) in cases {
+        let document = parse(&format!("<!doctype html><html><body>{body}</body></html>"));
+        let style = style(&document);
+        let element = holder(&document, "TARGET");
+        assert_eq!(style.hidden(element), reason, "{body}");
+        assert_eq!(style.clipped_by_tiny_box(element), clip_box, "{body}");
+    }
+}

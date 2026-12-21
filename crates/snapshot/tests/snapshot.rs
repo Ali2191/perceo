@@ -712,3 +712,75 @@ fn the_token_estimate_tracks_the_printed_text() {
     assert_eq!(shot.stats.estimated_tokens, estimate_tokens(&shot.text));
     assert!(shot.stats.estimated_tokens > 150, "{}", shot.stats.estimated_tokens);
 }
+
+#[test]
+fn an_unnamed_control_is_named_by_its_screen_reader_only_text() {
+    let css = "<style>.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}</style>";
+    let icon = "<svg width=16 height=16 aria-hidden=true><circle cx=8 cy=8 r=6 /></svg>";
+    let page = |body: &str| format!("<!doctype html><html><head>{css}</head><body>{body}</body></html>");
+    // pypi.org's search form: a screen-reader-only label and button text.
+    let pypi = level1(&page(&format!(
+        "<form action=/search/ role=search><label for=search class=sr-only>Search PyPI</label>\
+         <input id=search name=q placeholder=\"Type '/' to search projects\">\
+         <button type=submit>{icon}<span class=sr-only>Search</span></button></form>"
+    )));
+    assert!(pypi.contains(" text \"Search PyPI\""), "{pypi}");
+    assert!(pypi.contains(" button \"Search\" submit"), "{pypi}");
+    // Cut at 80 characters, as an aria-label is.
+    let long = "word ".repeat(40);
+    let cut = level1(&page(&format!(
+        "<button>{icon}<span class=sr-only>{long}</span></button>"
+    )));
+    let name = cut.lines().find(|line| line.contains(" button ")).unwrap();
+    assert!(name.contains('…') && name.chars().count() < 110, "{name}");
+    // Any other name comes first: visible text, aria-label, title, alt.
+    for (body, expected) in [
+        ("<button>Go<span class=sr-only>SECRET</span></button>", "button \"Go\""),
+        (
+            "<button aria-label=Close>{icon}<span class=sr-only>SECRET</span></button>",
+            "button \"Close\"",
+        ),
+        (
+            "<button title=Menu>{icon}<span class=sr-only>SECRET</span></button>",
+            "button \"Menu\"",
+        ),
+        (
+            "<button><img src=x.png alt=Cart><span class=sr-only>SECRET</span></button>",
+            "button \"Cart\"",
+        ),
+        (
+            "<label for=f class=sr-only>SECRET</label><input id=f aria-label=Email>",
+            "text \"Email\"",
+        ),
+        (
+            "<label for=f class=sr-only>SECRET</label><input id=f title=Email>",
+            "text \"Email\"",
+        ),
+    ] {
+        let out = level1(&page(&body.replace("{icon}", icon)));
+        assert!(out.contains(expected) && !out.contains("SECRET"), "{body}\n{out}");
+    }
+    // Only the 1 px clip: no other hidden text ever names a control, nor aria-hidden text.
+    for hiding in [
+        "style=display:none",
+        "style='visibility:hidden;position:absolute'",
+        "style='opacity:0;position:absolute'",
+        "style='position:absolute;left:-9999px'",
+        "style='position:absolute;transform:scale(0)'",
+        "style='position:absolute;clip-path:inset(50%)'",
+        "class=sr-only aria-hidden=true",
+    ] {
+        let out = level1(&page(&format!("<button>{icon}<span {hiding}>SECRET</span></button>")));
+        assert!(
+            out.contains("button \"\"") && !out.contains("SECRET"),
+            "{hiding}\n{out}"
+        );
+    }
+    // Screen-reader-only text outside a control stays out of every level.
+    let paragraph = page("<p>Shown</p><p class=sr-only>SECRET</p><button>Go</button>");
+    assert!(!level1(&paragraph).contains("SECRET"));
+    let document = parse(&paragraph);
+    assert!(!take(&document, "https://x.example/", &at(Level::Text))
+        .text
+        .contains("SECRET"));
+}

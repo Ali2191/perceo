@@ -16,6 +16,10 @@
 //! | `font-size` | a computed font size under 2 px |
 //! | `contrast` | text colour within a contrast ratio of 1.1 of a known solid background, or nearly transparent |
 //!
+//! Text clipped by a box of 1 px or less (the screen-reader-only idiom) is
+//! `clipped` like the rest, and is also marked, so that level 1 may use it to
+//! name a control that has no other name ([`crate::Visibility::clipped_by_tiny_box`]).
+//!
 //! Known gaps, all of which need real layout (Stylo and Taffy, later): boxes
 //! covered by other boxes, boxes clipped by an ancestor of ordinary size, text
 //! over images, and anything sized by content. Where a background is an image
@@ -105,6 +109,8 @@ struct Inherited {
     /// The solid colour behind the text; `None` when it is not a known solid colour.
     background: Option<Rgba>,
     opacity: f32,
+    /// Set when the subtree is hidden by a box of 1 px or less that clips it.
+    tiny_box: bool,
 }
 
 impl Inherited {
@@ -117,6 +123,7 @@ impl Inherited {
         color: Some(Rgba::BLACK),
         background: Some(Rgba::WHITE),
         opacity: 1.0,
+        tiny_box: false,
     };
 }
 
@@ -414,8 +421,15 @@ impl Cascade<'_> {
                 || tiny(specified.height)
                 || tiny(specified.max_width)
                 || tiny(specified.max_height));
-        if clipped_box
-            || (positioned && specified.clip_empty == Some(true))
+        if clipped_box {
+            let state = Inherited {
+                subtree: Some(HiddenReason::Clipped),
+                tiny_box: true,
+                ..parent
+            };
+            return (state, Some(HiddenReason::Clipped));
+        }
+        if (positioned && specified.clip_empty == Some(true))
             || specified.clip_path_empty == Some(true)
             || specified.transform == Some(Shift::Collapsed)
         {
@@ -469,6 +483,7 @@ impl Cascade<'_> {
             color,
             background,
             opacity,
+            tiny_box: false,
         };
         let verdict = if visibility_hidden {
             Some(HiddenReason::Visibility)
@@ -514,7 +529,8 @@ fn is_collapsed_details_content(document: &Document, id: NodeId, tag: &str) -> b
 /// follow later changes to the tree.
 #[derive(Debug, Clone)]
 pub struct StaticStyle {
-    /// One code per node, indexed by node id: 0 visible, else a [`HiddenReason`].
+    /// One code per node, indexed by node id: 0 visible, else a [`HiddenReason`],
+    /// with [`TINY_BOX`] added when a box of 1 px or less clips it.
     verdicts: Vec<u8>,
 }
 
@@ -575,15 +591,25 @@ impl StaticStyle {
             }
             let inherited = ancestors.last().map_or(Inherited::ROOT, |(_, state)| *state);
             let (state, verdict) = cascade.element(id, inherited);
-            verdicts[id.get() as usize - 1] = verdict.map_or(0, HiddenReason::code);
+            let tiny_box = if state.tiny_box { TINY_BOX } else { 0 };
+            verdicts[id.get() as usize - 1] = verdict.map_or(0, |reason| reason.code() | tiny_box);
             ancestors.push((id, state));
         }
         Self { verdicts }
     }
 }
 
+/// The bit of a verdict that marks text clipped by a box of 1 px or less.
+const TINY_BOX: u8 = 0x80;
+
 impl Visibility for StaticStyle {
     fn hidden(&self, element: NodeId) -> Option<HiddenReason> {
-        HiddenReason::from_code(self.verdicts.get(element.get() as usize - 1).copied()?)
+        HiddenReason::from_code(self.verdicts.get(element.get() as usize - 1).copied()? & !TINY_BOX)
+    }
+
+    fn clipped_by_tiny_box(&self, element: NodeId) -> bool {
+        self.verdicts
+            .get(element.get() as usize - 1)
+            .is_some_and(|verdict| verdict & TINY_BOX != 0)
     }
 }
