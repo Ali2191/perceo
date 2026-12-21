@@ -1248,6 +1248,25 @@ at 15:38:51. Two of its eight parts had finished, and they are valid:
   counted as missed, the result is 110 of 118, **93.2%, under the target**.
 - **There is no "before" on hold-out 3 yet**, so nothing is claimed about how much better the
   new version is on unseen pages.
+
+**Hold-out 3, every reading of the same run** (added 22 Dec 2026 from
+`summary.readings` and `summary.ours_l0_plus_find` of
+`agent-tokens-holdout3-2026-12-17-after.json`; nothing was run again):
+
+| Reading | Answers present (of 118) | Median tokens | Unit |
+|---|---|---|---|
+| Ours, overview + `find` (`ours_l0_plus_find`) | **112 (94.9%)** | **670** | per question |
+| Ours, level 2 (`ours_l2`) | 116 (98.3%) | 3,416 | per page |
+| Obscura, uncut snapshot (`snapshot_full`) | 116 (98.3%) | 8,778 | per page |
+| Obscura, default snapshot (`snapshot_default`) | 39 (33.1%) | 1,459 | per page |
+
+- Obscura has no `find`, so it has no per-question reading.
+- Per-question and per-page medians are not the same unit: 50 pages carry 118
+  questions, and each per-question count includes the overview (level 0).
+- Read whole, both engines' pages hold 4 answers more than overview + `find`.
+- The tokens script names our levels 1 and 2 together (`ours_l1_and_l2`: references plus
+  text, as in Obscura's snapshot) as the like-for-like of Obscura's uncut snapshot: 116
+  (98.3%) at a median of 4,674 tokens per page.
 - **Hold-out 3 is spent for the new version.** It was read once and is not read again
   by it. The engine stays as it is, so the old version can still be read there.
 - The charger came out at 15:55:09, so the hold-out 3 part ran on battery,

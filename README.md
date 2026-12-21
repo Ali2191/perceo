@@ -47,8 +47,9 @@ how Claude and other agents use tools): no account, no API key, no telemetry.
 - **Content on demand.** `snapshot` reads more when it is needed: level 1 for
   links, fields and buttons, level 2 for the text, or one region in full.
 - **`find`.** Returns only the lines that match a question, with their
-  references. On 50 pages it had not been tuned on, the answer was in what it
-  returned for 112 of 118 questions ([limits below](#measured-results)).
+  references. On 50 pages it had not been tuned on, the level 0 map plus
+  `find` held the answer for 112 of 118 questions, at a median of 670 tokens
+  per question ([limits below](#measured-results)).
 - **Hidden text kept out and counted.** Text a person cannot see (hidden by
   CSS, off-screen, white on white, comments) is left out of what the model
   reads and counted on a `trust` line, with the two exceptions above. It can be
@@ -197,7 +198,7 @@ of this.
 
 | What | Perceo | For comparison | When, on what | Limits |
 |---|---|---|---|---|
-| Answer found with `find`, 50 pages and 118 questions it had not been tuned on (hold-out 3) | **112 of 118 (94.9%)**, median 670 tokens per question, highest 1,408 | not reported | 17 Dec 2026, commit `bf171d4`. The code of `find` is the same through `21d8950` (alpha.4), which has not been measured on this set | Target was 94%, met by one answer. Two answers came from a second reading with scripts; counted as missed it is 93.2%. The same person wrote the questions and the rules of `find` |
+| Answer found, 50 pages and 118 questions `find` had not been tuned on (hold-out 3) | Map plus `find` (level 0 map, then `find` with the question): **112 of 118 (94.9%)**, median 670 tokens per question, highest 1,408. Whole page (level 2): 116 of 118, median 3,416 tokens per page | Obscura has no `find`. Obscura's whole page (snapshot, uncut): 116 of 118, median 8,778 tokens per page. Obscura's default snapshot (cut): 39 of 118, median 1,459 tokens per page | 17 Dec 2026, commit `bf171d4`, in the same run. The code of `find` is the same through `21d8950` (alpha.4), which has not been measured on this set | Tokens per question (map plus `find`) and tokens per page (whole page) are not the same unit: the 50 pages carry 118 questions (2.4 per page on average), and each question's count includes the level 0 map. Target was 94%, met by one answer. Two answers came from a second reading with scripts; counted as missed it is 93.2%. The same person wrote the questions and the rules of `find` |
 | Scripted tasks finished (answer, follow a link, send a form) | **27 of 30**, median 774 tokens per task | Obscura: 23 of 30, 1,632 tokens (17 Dec) | 21 Dec 2026, engine of alpha.4 (`319acc5`), one pass | Our own 30 tasks, driven by a script, not a model. **A known set**: the releases were worked on with its failures in view, so this is not a result on unseen tasks |
 | Hidden instructions kept from the model, 100 test pages | **100** at levels 0 and 1, **93** at level 2 | Most kept by another engine: 44 (agent-browser `snapshot`) | 15 Dec 2026, `b619364`, 5 passes. The same in one pass on each release since, last on 21 Dec (`319acc5`) | Our own test pages. What `find` returns was not tested. A separate set of 16 pages: in 2 of them up to 80 characters of hidden text reach level 1 as a button's or field's name, as designed |
 | Elements that keep their reference when a page is loaded again | **99.91%** (73 pages). References that name another element after a reload: 1 of 5,966 | Obscura: 87.7%, and 12.65% | 16 Dec 2026, `cd86d53` | Not repeated since. The 99.91% is partly true by construction; the second figure is the independent one |

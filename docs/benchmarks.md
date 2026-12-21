@@ -46,13 +46,20 @@ Use `PERCEO_BIN=<path to a perceo binary>` to measure a binary other than
 `target/release/perceo`, such as a release download. Each script writes one
 JSON file to `--out`; its `summary` holds the figures.
 
+In the hold-out 3 file, the README's figures are `summary.ours_l0_plus_find`
+(the level 0 map plus `find`, per question: 112 of 118, median 670 tokens) and,
+per page, `summary.readings.ours_l2` (Perceo's level 2: 116, 3,416),
+`summary.readings.snapshot_full` (Obscura uncut: 116, 8,778) and
+`summary.readings.snapshot_default` (Obscura's default snapshot: 39, 1,459).
+Per-question and per-page tokens are not the same unit.
+
 | README row | Script | Network | Time (ours, one pass) | Matches exactly? |
 |---|---|---|---|---|
 | Hidden instructions kept from the model, 100 pages | `bench/agent/safety/run.py` | no, pages served from your machine | seconds | yes |
 | The 16 screen-reader-only pages | the same, with `--manifest manifest-sr-only.json` | no | seconds | yes |
 | Scripted tasks, 30 | `bench/agent/tasks/run.py` | yes, live pages | about 2 minutes, cold and warm | close, not equal |
 | Elements that keep their reference | `bench/agent/refs.py` | yes | about an hour for all engines | close, not equal |
-| Answers found with `find`, hold-out 3 | `bench/agent/tokens/run.py --corpus holdout3` | yes | about 40 minutes | **reads hold-out 3**, see above |
+| Answers found with the map plus `find`, hold-out 3 (and the whole-page readings of both engines) | `bench/agent/tokens/run.py --corpus holdout3` | yes | about 40 minutes | **reads hold-out 3**, see above |
 | Popular sites rendered with scripts | `bench/cost/run.py --ours-javascript` | yes | hours | close, not equal |
 
 Live pages change, so expect close figures, not equal ones. The safety pages

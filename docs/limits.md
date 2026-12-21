@@ -21,7 +21,9 @@ with their failures in view, so 27 of 30 says nothing about other tasks. A
 script drove them, not a model.
 
 **That alpha.4 finds 94.9% of answers.** The 112 of 118 on hold-out 3 (a set of
-50 pages and 118 questions that `find` had not been tuned on) belongs to commit `bf171d4`, measured on 17 Dec 2026. The code of
+50 pages and 118 questions that `find` had not been tuned on) is for the level 0
+map plus `find`, at a median of 670 tokens per question, not for `find` alone. It
+belongs to commit `bf171d4`, measured on 17 Dec 2026. The code of
 `find` and its ranking is the same through `21d8950` (alpha.4), but alpha.4
 has not read that set, and level 1 now names some buttons it did not name
 then, which `find` also matches. More about that number:
@@ -33,6 +35,11 @@ then, which `find` also matches. More about that number:
   not seen the pages, but three question wordings also occur in practice sets.
 - There is no "before" on that set, so nothing is claimed about how much
   better the new `find` is on unseen pages.
+- In the same run, whole pages held more answers: 116 of 118 both for
+  Perceo's level 2 (median 3,416 tokens per page) and for Obscura's uncut
+  snapshot (median 8,778). Obscura has no `find`; its default, cut snapshot
+  held 39 of 118 (median 1,459). Tokens per question and tokens per page are
+  not the same unit, so these medians are not directly comparable.
 
 **That hold-out sets 2 and 3 are still unseen.** Both are in this repository
 with their answers. Once it is public, anyone tuning `find` can read them, so
