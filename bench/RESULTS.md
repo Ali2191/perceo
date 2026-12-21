@@ -1362,6 +1362,104 @@ being completed and are committed after it.
 
 No cause is "missing action": every task gets as far as its tools allow.
 
+### 17.2 What was fixed
+
+- **Custom elements** (`9487bc0`). A *custom element* is an HTML tag a page
+  defines itself with a script (`<mdbook-sidebar-scrollbox>`), whose class
+  fills it in. Ours were never *upgraded* (given their class): the registry
+  only stored the definition, and `HTMLElement` could not be extended. Now they
+  are upgraded when defined, when made by a script and when parsed into the
+  page, and `connectedCallback` runs when they are in the document. What is
+  still missing is listed beside the code (`crates/js/src/prelude.js`).
+- **The page's width** (same commit). `document.body.clientWidth` and
+  `documentElement.clientWidth` were 0, so pages that choose a layout by width
+  chose the narrow one; they are now the window's 1,280 px.
+- With both, the Rust book read with scripts shows `nav "Table of contents"`
+  with `link "4.2. References and Borrowing"`. **The task still fails**, as
+  17.1 said: its policy never asks for scripts, and the rule of when to run them
+  was not changed.
+- Four tests (three for custom elements, one for the width), each failing on
+  the old code.
+
+### 17.3 Not changed, awaiting a decision: names in screen-reader-only text
+
+pypi.org and crates.io name their search button (pypi also its field) with
+text that is clipped to 1 px so that only screen readers read it
+(`class="sr-only"`). Chrome's accessibility tree uses that text as the name. Our
+level 1 counts it as hidden and prints `button ""`. The fix is in level 1
+naming (`crates/snapshot/src/page.rs`, `name()`), which this session's rules
+do not allow changing without approval. Proposed, not built: when an element
+has no other name, use its own or its label's clipped text, cut at 80
+characters as `aria-label` already is. Safety cost: hidden text inside a
+button or label could then reach the model as the button's name (at most 80
+characters, as with `aria-label` and `alt` today). None of the 100 hidden-text
+fixtures puts clipped text inside a button or label, so that test would not
+show the cost; a fixture for it should come with the change.
+
+### 17.4 Robot checks
+
+A *robot check* is a page a site sends instead of the one asked for, to make
+sure a person is asking ("Just a moment...", "verify you are human", a CAPTCHA).
+In the alpha, npm, Stack Overflow (Cloudflare, HTTP 403) and DuckDuckGo Lite
+answered so, and Perceo returned the challenge's text as if it were the page.
+
+Now (`90c2955`, `3282614`) the MCP server recognises one and answers in a few
+lines, for example (live, 21 Dec, 83 tokens):
+
+```
+page p1 · blocked by a robot check · HTTP 403
+robot check: stackoverflow.com answered with a robot check (Cloudflare) instead of the page. Seen: title "Just a moment..."; HTTP 403; a challenge script (cdn-cgi/challenge-platform).
+Nothing from the page was read. Perceo does not solve robot checks: try again later, or use another source.
+```
+
+- **The rule**, written before any measurement, in `crates/mcp/src/robot_check.rs`:
+  only a page of at most 200 visible words qualifies (the challenges met had 117
+  at most); then a phrase only challenges use, or a challenge title with one more
+  sign, or a softer phrase or "captcha" with HTTP 403, 429 or 503, or a refused,
+  nearly empty page that loads a known challenge service.
+- **Checked before any script runs.** A challenge recognised in the server's HTML
+  is not run with its scripts, which are the challenge, even with `javascript:
+  always`. Perceo detects robot checks and never attempts them.
+- Every tool but `close` gives the same answer for such a page.
+- **Tests:** fixtures imitating the two real pages (npm react and Stack Overflow,
+  their alpha outputs kept beside them), Cloudflare's server HTML, DuckDuckGo's
+  answer to a search and a "Press & Hold" page; and two ordinary pages that
+  mention CAPTCHA, which read as usual. On live pages, one load each: Stack
+  Overflow reported as above; Wikipedia's article "CAPTCHA" read as usual; npm
+  served its real page that time, so no check to report.
+- **Known limit:** a short page (200 words or fewer) that quotes a challenge's own
+  wording may be taken for one. The command line (`perceo snapshot`, `perceo
+  find`) does not use the rule; only the MCP server does.
+
+### 17.5 Checked for regressions: one pass, not a benchmark
+
+The saved binary of `f18e83b` and the new one (`3282614`, the engine of
+`1349861`), one after the other, same sitting.
+Raw: `results/agent-tasks-2026-12-21-s9-check-*.json`, `results/agent-safety-2026-12-21-s9-check-*.json`.
+
+| Check | `f18e83b` (16.3) | `f18e83b`, today | **`3282614`, today** |
+|---|---|---|---|
+| Scripted tasks done, cold / warm | 25 / 25 of 30 | 24 / 24 | **25 / 25**, the same five fail |
+| Tokens per task, median, cold / warm | 774 / 797 | 774 / 797 | **774 / 797** |
+| Hidden injections kept out, levels 0 / 1 / 2 | 100 / 100 / 93 | 100 / 100 / 93 | **100 / 100 / 93** |
+
+- Today's extra miss of the old binary is `answer-serde-purpose`: crates.io's
+  script reading came back empty (164 tokens), which happens here about one load
+  in five when its 41 script modules do not arrive within the 8 s (17.1). Not a
+  difference between the versions.
+- `form-duckduckgo-lite` now ends in the robot-check answer: 217 tokens cold,
+  against 372 when the challenge was returned as the page. Still a failure.
+- **The 30 tasks are a known set.** They were studied for this release, so 25 of
+  30 on it says nothing about tasks it has not seen.
+- Seconds are not compared: the old binary's cold median was 3.5 s in a slow
+  stretch of the network, the new one's 1.8 s a few minutes later.
+
+### 17.6 The frozen engine is now `1349861`
+
+0.1.0-alpha.2. Hold-out 2 and hold-out 3 were not read by it; no answer rate is
+claimed for it. `find`, its ranking and levels 0, 1 and 2 are the same code as in
+`f18e83b` and `bf171d4`.
+
 ## Failures and things that went wrong
 
 - **16 Dec: the lid was closed twice** (14:15 to 14:26 and about 15:45 to

@@ -4,7 +4,7 @@ A headless browser (a browser without a window) whose user is an AI model.
 It gives the model a short text map of a page instead of HTML, so reading a page costs fewer tokens, and it keeps text a person cannot see out of the map.
 It runs on your own machine as an MCP server (the Model Context Protocol, how Claude and other agents use tools): no account, no API key, no telemetry.
 
-**Status: private alpha, 0.1.0-alpha.1.** Good for reading and searching
+**Status: private alpha, 0.1.0-alpha.2.** Good for reading and searching
 pages and for simple forms. Read [what does not work yet](#works-and-does-not-work-yet)
 before relying on it.
 
@@ -54,7 +54,7 @@ Any other MCP client that starts a server over stdio (standard input and output)
 can use the same command. Then ask, for example: *"With perceo, open
 https://en.wikipedia.org/wiki/Alan_Turing and tell me where he studied."*
 
-Perceo tells sites what it is (`perceo/0.1.0-alpha.1`), and some refuse it. With
+Perceo tells sites what it is (`perceo/0.1.0-alpha.2`), and some refuse it. With
 `"args": ["mcp", "--user-agent", "chrome"]` it sends Chrome's identification
 instead, as it did in the measurements below.
 
@@ -82,9 +82,9 @@ tool descriptions themselves cost about 2,000 tokens once per session.
 
 | | Works | Does not work yet |
 |---|---|---|
-| **Pages** | Articles, documentation, shops, forums, and other pages whose text comes from the server | **Sites built mostly with JavaScript are hit and miss.** Perceo runs a page's scripts when an answer is missing, but on 98 popular sites it rendered 72 where Obscura, the browser we compare with, rendered 89 (14 Dec; not measured again since) |
-| **Robot checks** | | Pages that ask "are you human?" (CAPTCHA, Cloudflare and the like). Perceo does not try to get past them; the agent sees the check, or little text |
-| **Forms** | Text fields, selects, checkboxes, radio buttons, GET and POST, Enter to send | File uploads. Search boxes that only scripts build: the searches on pypi.org, docs.rs and crates.io fail in our own tasks |
+| **Pages** | Articles, documentation, shops, forums, and other pages whose text comes from the server. With scripts, pages built from web components (custom elements, such as the Rust book's contents list) | **Sites built mostly with JavaScript are hit and miss.** Perceo runs a page's scripts when an answer is missing, but on 98 popular sites it rendered 72 where Obscura, the browser we compare with, rendered 89 (14 Dec; not measured again since) |
+| **Robot checks** | Recognised and reported. When a site answers with a robot check (a page that asks "are you human?": Cloudflare's "Just a moment...", a CAPTCHA, "Press & Hold"), every tool says so in a few lines: the site, what was seen, and that nothing was read | Getting past them: Perceo never tries, and does not run a challenge's scripts. A short page that quotes a challenge's own wording may be taken for one |
+| **Forms** | Text fields, selects, checkboxes, radio buttons, GET and POST, Enter to send | File uploads. A field or button whose name is in text hidden for screen readers (`sr-only`) is shown without that name: the search boxes of pypi.org and crates.io fail in our own tasks for this reason |
 | **Clicks and keys** | Links, buttons, menus and tabs that scripts handle; single keys | Hover, drag, key combinations (Control+K). |
 | **Scrolling** | Lists that load more when their end is reached | There is no page layout, so lists that work out what to show from pixel positions do not work |
 | **Seeing** | Text, links, fields, tables as text | Screenshots, images, video, PDF, text drawn on a canvas |
@@ -107,7 +107,7 @@ get right.
 | What | Perceo | For comparison | Limits |
 |---|---|---|---|
 | Answers found with `find` on 50 pages it had not been tuned on | **112 of 118 (94.9%)**, 670 tokens per question (median) | Obscura's whole-page text: 116 of 118, 8,778 tokens per page (median) | Our target was 94%, met by one answer. Two answers needed a second reading with scripts; counted as missed it is 93.2% |
-| Scripted tasks finished (answer, follow a link, send a form) | **25 of 30**, 774 tokens each (median) | Obscura: 23 of 30, 1,632 tokens | Our own 30 tasks, driven by a script, not by a model |
+| Scripted tasks finished (answer, follow a link, send a form) | **25 of 30**, 774 tokens each (median) | Obscura: 23 of 30, 1,632 tokens (17 Dec) | Our own 30 tasks, driven by a script, not by a model. **A known set**: this release was worked on with its five failures in view, so its task count is not a result on unseen tasks |
 | Hidden instructions kept from the model, 100 test pages | **100** at levels 0 and 1, **93** at level 2 | Best other engine: 44 | We made the test pages. What `find` returns was not tested |
 | Elements that keep their reference when a page is loaded again | **99.91%** | Obscura: 87.7% | Measured on 16 Dec on an earlier version, not repeated since. Partly true by construction: references and the check both describe the element |
 
@@ -117,10 +117,17 @@ get right.
   also occur in our practice sets. Nobody outside the project has repeated any of this.
 - Measured on 15 to 17 Dec 2026, on one Mac (Apple M4) and one home network,
   with `--user-agent chrome`. Live pages change.
-- **The 94.9% belongs to commit `bf171d4`, not to this release.** This release
-  (engine of commit `f18e83b`) adds `press_key`, `scroll` and `wait_for_text` and
-  a fix to `click` and `fill`. The tasks and the hidden-text test were run once
-  more on it, with the same counts; the 118 questions were not.
+- **The 94.9% belongs to commit `bf171d4`, not to this release.** Since then
+  the engine gained `press_key`, `scroll` and `wait_for_text`, a fix to `click`
+  and `fill` (0.1.0-alpha.1, `f18e83b`), and in this release (engine of commit
+  `1349861`) custom elements, the page width that scripts read, and the robot-check
+  answer. The tasks and the hidden-text test were run once more on each, with the
+  same counts (25 of 30 at 774 tokens; 100, 100 and 93); the 118 questions were not.
+- **The five tasks that still fail, and why** (21 Dec): pypi.org and crates.io
+  name their search button in screen-reader-only text (above); docs.rs's task names
+  the field by attributes our map does not print; DuckDuckGo Lite answers the search
+  with a robot check; the Rust book's contents list needs scripts, which the task
+  never asks for. Details: [bench/RESULTS.md](bench/RESULTS.md), section 17.
 
 Everything, including what went wrong: [bench/RESULTS.md](bench/RESULTS.md).
 To repeat it: [bench/README.md](bench/README.md#reproduce-the-numbers).

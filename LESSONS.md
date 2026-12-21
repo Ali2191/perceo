@@ -3,6 +3,29 @@
 Problem, root cause, fix, how to spot it next time. Newest first. General
 tool and OS lessons live in `~/.claude/LESSONS.md`.
 
+- **A function declaration in the prelude broke attributes defined 1,300 lines above it.** Replacing
+  the global `HTMLElement` with `function HTMLElement() {...}` inside the prelude's closure: the
+  declaration is hoisted to the top of the closure, so the earlier `accessor(HTMLElement.prototype,
+  "dir", ...)` lines put `dir`, `contentEditable` and the rest on the new function's blank prototype,
+  not on the native one. Fix: a function expression bound to another name (`const PageHTMLElement =
+  function HTMLElement() {}`). Spot it: an unrelated old test fails after adding a global with the same
+  name as one the prelude already uses; grep the prelude for the name before shadowing it.
+- **A task that "always fails" had two engine bugs under it, and fixing them did not make it pass.**
+  The Rust book's contents list needs scripts. With scripts it was still missing: custom elements were
+  never upgraded (no `connectedCallback`), and `document.body.clientWidth` was 0, so mdBook chose its
+  narrow layout. Both fixed (`9487bc0`); the task still fails because its policy never asks for scripts.
+  Spot it: before calling a task fixed, replay the task's own tool calls, not a hand-made variant
+  (`javascript: always`) that the task never uses.
+- **The first robot-check draft would have taken a short article about CAPTCHAs for a challenge**
+  (seen while writing the false-alarm fixture, before any run): the article quoted "Checking your
+  browser before accessing", a phrase only challenges use, and was under the 400-word limit. Fix: only pages of at most 200 visible
+  words qualify (challenges met: 117 at most), soft phrases and "captcha" need a refusal (403, 429,
+  503) or a challenge title, and the limit is written down. Spot it: give every detector of "bad pages"
+  an ordinary page that talks about them, short and long, before trusting it.
+- **Cloudflare's challenge HTML names no vendor in its text.** The real stackoverflow.com page loads the
+  challenge from an inline script (`window._cf_chl_opt`, `/cdn-cgi/challenge-platform/`), not a
+  `src`. Inline scripts now count by the markers they hold. Spot it: `curl` the challenge with a
+  browser user agent and grep the HTML; a fixture made from a guess missed it.
 - **`scroll` passed its tests and did nothing on the first real endless list.** Two root causes. The
   page asks `position == height - screen`, and without layout the height is 0, so moving the position
   alone broke the test. And the limits on a page's timers (10 s of page clock, 2,000 callbacks) were
