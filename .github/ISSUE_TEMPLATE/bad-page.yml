@@ -7,6 +7,8 @@ body:
     attributes:
       value: |
         Thank you. Take out anything private first: logged-in pages, tokens in URLs, personal data.
+
+        Known limits, such as robot checks Perceo does not pass and sites built mostly with JavaScript, are listed in [docs/limits.md](https://github.com/Ali2191/perceo/blob/main/docs/limits.md). A new example of one is still welcome.
   - type: input
     id: url
     attributes:

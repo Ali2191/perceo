@@ -3,6 +3,10 @@ description: A crash, an install problem, or the MCP server misbehaving (not abo
 title: "Bug: "
 labels: ["bug"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Before filing, the [troubleshooting guide](https://github.com/Ali2191/perceo/blob/main/docs/troubleshooting.md) may already cover the message you see.
   - type: textarea
     id: what
     attributes:
@@ -34,6 +38,11 @@ body:
       label: perceo --version
     validations:
       required: true
+  - type: input
+    id: client
+    attributes:
+      label: Agent or client
+      placeholder: Claude Code, Claude Desktop, Cursor, the command line...
   - type: input
     id: system
     attributes:

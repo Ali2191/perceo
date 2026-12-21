@@ -3,3 +3,6 @@ contact_links:
   - name: A security problem
     url: https://github.com/Ali2191/perceo/security/advisories/new
     about: Report it privately, not as an issue. See SECURITY.md.
+  - name: Troubleshooting guide
+    url: https://github.com/Ali2191/perceo/blob/main/docs/troubleshooting.md
+    about: Install, connection, robot-check and empty-page messages, and what to do about each.
