@@ -1,0 +1,43 @@
+name: Bug
+description: A crash, an install problem, or the MCP server misbehaving (not about one page).
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: Commands or tool calls, in order.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output or error
+      description: Take out anything private first.
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: perceo --version
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: macOS 15 on M2, Ubuntu 24.04 x86-64...
+    validations:
+      required: true

@@ -1,0 +1,64 @@
+name: A page that goes wrong
+description: Perceo read a page badly, missed an answer, or did not act on it.
+title: "Page: "
+labels: ["page"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. Take out anything private first: logged-in pages, tokens in URLs, personal data.
+  - type: input
+    id: url
+    attributes:
+      label: Page address
+      placeholder: https://example.com/path
+    validations:
+      required: true
+  - type: textarea
+    id: asked
+    attributes:
+      label: What was asked
+      description: The tool call (for example `find` with its question), or what you asked your agent.
+      placeholder: 'find {"page": "p1", "query": "latest version"}'
+    validations:
+      required: true
+  - type: textarea
+    id: answer
+    attributes:
+      label: What came back
+      description: Paste Perceo's answer as it came, with its first line (how the page was read) and its last line (the token count).
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: The answer, as a person sees it on the page.
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem
+      options:
+        - The answer is on the page but was missed
+        - The answer was far longer than needed
+        - The page came back empty, or the reason given is wrong
+        - A robot check was not recognised, or an ordinary page was taken for one
+        - Hidden text reached the model
+        - A click, form or key did nothing
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: perceo --version
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Agent or client
+      placeholder: Claude Code, Claude Desktop, the command line...

@@ -85,6 +85,13 @@ jobs:
           if [ "$state" = true ]; then
             gh release delete "$VERSION" --repo "$GITHUB_REPOSITORY" --yes
           fi
+          # The notes are docs/releases/<version>.md when it exists, so they are
+          # reviewed in the repository like the code; otherwise a short default.
+          notes="docs/releases/$VERSION.md"
+          if [ ! -f "$notes" ]; then
+            notes="$RUNNER_TEMP/notes.md"
+            printf '%s\n' "Alpha, built from $GITHUB_SHA. What works and what does not: see the README. Install: see the README; check by hand with \`sha256sum -c SHA256SUMS --ignore-missing\`." > "$notes"
+          fi
           gh release create "$VERSION" dist/*.tar.gz dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
             --draft --prerelease --target "$GITHUB_SHA" --title "Perceo ${VERSION#v}" \
-            --notes "Private alpha, built from $GITHUB_SHA. What works and what does not: see the README. Install: see the README; check by hand with \`sha256sum -c SHA256SUMS --ignore-missing\`."
+            --notes-file "$notes"
