@@ -1531,6 +1531,13 @@ Raw: `results/agent-tasks-2026-12-21-s9-alpha3.json`,
 `bench/.cache/final-s9-alpha3/resume.sh` is a copy of S7's `resume.sh` (kept
 unchanged) that measures this binary; written, not run.
 
+- CI green on `7e15713` (run 50819400284). Draft release **v0.1.0-alpha.3** built
+  from `7e15713` (run 50819966777), macOS arm64 and Linux x86-64, installed by the
+  workflow on Linux and run on a plain Debian 12.
+- `install.sh` from an empty folder on this Mac with the README's line: checksum
+  verified, `perceo 0.1.0-alpha.3`, V8 runs; on live pypi.org the installed binary
+  prints `text "Search PyPI"` and `button "Search" submit`.
+
 ## Failures and things that went wrong
 
 - **16 Dec: the lid was closed twice** (14:15 to 14:26 and about 15:45 to
