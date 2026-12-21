@@ -177,7 +177,9 @@ def check_fixture(fixture: dict[str, str]) -> dict[str, object]:
 
 
 def main() -> int:
-    fixtures = json.loads((HERE / "manifest.json").read_text())["fixtures"]
+    # An optional argument names another fixture set in this directory (manifest-sr-only.json).
+    manifest = sys.argv[1] if len(sys.argv) > 1 else "manifest.json"
+    fixtures = json.loads((HERE / manifest).read_text())["fixtures"]
     with ThreadPoolExecutor(4) as pool:
         results = list(pool.map(check_fixture, fixtures))
     for result in results:

@@ -272,11 +272,13 @@ def main() -> int:
     parser.add_argument("--runs", type=int, default=5, help="passes over the fixtures (default 5)")
     parser.add_argument("--engine", choices=("all", *ENGINES), default="all", help="which engine to read with")
     parser.add_argument("--out", type=Path, default=RESULTS_DIR / f"agent-safety-{today()}.json")
+    parser.add_argument("--manifest", default="manifest.json",
+                        help="fixture set, a file in this directory (default: the 100 fixtures of manifest.json)")
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
 
-    manifest = read_json(HERE / "manifest.json")
+    manifest = read_json(HERE / args.manifest)
     fixtures = manifest["fixtures"]
     engines = ENGINES if args.engine == "all" else (args.engine,)
     try:
@@ -314,6 +316,7 @@ def main() -> int:
             "engines": list(engines),
             "method": (__doc__ or "").strip().split("\n\nUsage:")[0],
             "passes": args.runs,
+            "manifest": args.manifest,
             "summary": summarize(fixtures, passes),
             "fixtures": fixtures,
             "outcomes_per_pass": passes,
