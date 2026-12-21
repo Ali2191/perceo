@@ -1460,6 +1460,14 @@ Raw: `results/agent-tasks-2026-12-21-s9-check-*.json`, `results/agent-safety-202
 claimed for it. `find`, its ranking and levels 0, 1 and 2 are the same code as in
 `f18e83b` and `bf171d4`.
 
+- CI green on `10763b2` (run 50813344601: Rust on macOS and Ubuntu, harness tests).
+- Draft release **v0.1.0-alpha.2** built from `10763b2` (run 50813846597), macOS
+  arm64 and Linux x86-64; the workflow installed it with `install.sh` on Linux and
+  ran it on a plain Debian 12.
+- `install.sh` from an empty folder on this Mac, with the README's line: checksum
+  verified, `perceo 0.1.0-alpha.2`, V8 runs, and the installed binary reports the
+  live Stack Overflow challenge as in 17.4.
+
 ## Failures and things that went wrong
 
 - **16 Dec: the lid was closed twice** (14:15 to 14:26 and about 15:45 to
