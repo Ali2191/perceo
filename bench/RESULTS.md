@@ -1338,6 +1338,30 @@ with the binary under test was deleted while it ran (20:24 and 21:32). What dele
 is not known. Nothing from either run is used. The single passes above are
 of our engine only, and the published table (13.2) is still that of 15 Dec.
 
+## 17. Session 9, the five failing tasks and robot checks (2026-12-21)
+
+In plain words: the five scripted tasks that always fail were looked at one by
+one to find out why, before anything was changed; then the real engine faults
+among them were fixed, and pages that answer with a robot check are now
+reported as such.
+
+### 17.1 Why the five tasks fail (written before any fix was committed)
+
+Each task was replayed tool call by tool call on the frozen binary (`f18e83b`,
+`bench/.cache/final-s8`) and compared with the page's own HTML. The two
+script fixes for the first row were written and tested while this table was
+being completed and are committed after it.
+
+| Task | What goes wrong | Cause |
+|---|---|---|
+| `follow-rust-book-borrowing` | The contents list holding "4.2. References and Borrowing" is built by a script (mdBook's `toc.js` fills a custom element). The static page has no such link. With scripts on it was still missing: our custom elements were never upgraded, so the script that fills the list never ran; and `document.body.clientWidth` was 0, so mdBook chose its narrow-screen layout and hid the list. | **Engine bug** (two). Even fixed, the task's policy (`open` at level 1, then `snapshot` level 1) never asks for scripts, and the static page is full, so nothing runs them. |
+| `form-pypi-search` | The field is printed as `text "Type '/' to search projects"` and the button as `button ""`. Their names, "Search PyPI" and "Search", are in visually hidden text (`class="sr-only"`, clipped to 1 px), which the browser's accessibility tree uses as the name and our map leaves out as hidden. | **Engine bug, in how level 1 names elements.** The rule for this session forbids changing level 0/1/2 logic without approval, so it is reported, not changed (17.3). |
+| `form-crates-io-search` | The field is found ("Search"); the submit button is `button ""`, its name being the same kind of visually hidden text. Separately, 1 of 5 script readings here ran out of its 8 s budget fetching the page's 41 script modules and showed an empty page. | **Engine bug, level 1 naming** (as pypi; reported, not changed). The slow fetch is this network. |
+| `form-docs-rs-search` | The field is printed as `text "Find crate by search query"`, its `aria-label`, which is also its name in Chrome's accessibility tree. The task names it "Find crate" (the placeholder of another field on the page) or "query" (its `name` attribute). Our map prints neither, by design. | **Task unfair** to a map that prints accessible names. Not changed: the task and its rule stay as they are. |
+| `form-duckduckgo-lite` | The search is filled and sent; DuckDuckGo answers with "Unfortunately, bots use DuckDuckGo too. Please complete the following challenge… Select all squares containing a duck". | **Page blocks us** (a robot check). Not solved or bypassed; now reported as a robot check (17.4). |
+
+No cause is "missing action": every task gets as far as its tools allow.
+
 ## Failures and things that went wrong
 
 - **16 Dec: the lid was closed twice** (14:15 to 14:26 and about 15:45 to
