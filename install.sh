@@ -17,7 +17,7 @@
 set -eu
 
 REPO="Ali2191/perceo"
-DEFAULT_VERSION="v0.1.0-alpha.1"
+DEFAULT_VERSION="v0.1.0-alpha.2"
 
 say() { printf '%s\n' "$*"; }
 fail() {

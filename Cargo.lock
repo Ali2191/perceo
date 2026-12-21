@@ -1683,14 +1683,14 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "perceo-bench-timev"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "libc",
 ]
 
 [[package]]
 name = "perceo-cli"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "mimalloc",
  "perceo-dom",
@@ -1705,7 +1705,7 @@ dependencies = [
 
 [[package]]
 name = "perceo-css"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "cssparser",
  "cssparser-color",
@@ -1717,14 +1717,14 @@ dependencies = [
 
 [[package]]
 name = "perceo-dom"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "thiserror",
 ]
 
 [[package]]
 name = "perceo-html"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "encoding_rs",
  "html5ever",
@@ -1734,7 +1734,7 @@ dependencies = [
 
 [[package]]
 name = "perceo-js"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "getrandom 0.4.3",
  "libc",
@@ -1752,11 +1752,11 @@ dependencies = [
 
 [[package]]
 name = "perceo-layout"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 
 [[package]]
 name = "perceo-mcp"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "perceo-css",
  "perceo-dom",
@@ -1774,7 +1774,7 @@ dependencies = [
 
 [[package]]
 name = "perceo-net"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "brotli",
  "brotli-decompressor 6.3.1",
@@ -1798,7 +1798,7 @@ dependencies = [
 
 [[package]]
 name = "perceo-runtime"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "data-url",
  "perceo-css",
@@ -1815,7 +1815,7 @@ dependencies = [
 
 [[package]]
 name = "perceo-snapshot"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "flate2",
  "perceo-css",
@@ -1828,7 +1828,7 @@ dependencies = [
 
 [[package]]
 name = "perceo-webidl-codegen"
-version = "0.1.0-alpha.1"
+version = "0.1.0-alpha.2"
 dependencies = [
  "weedle2",
 ]
