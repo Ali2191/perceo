@@ -783,6 +783,32 @@ fn shadow_roots_list_their_stylesheets() {
     );
 }
 
+/// The language names typed arrays through one accessor on the prototype they
+/// share. A name of their own on top breaks code that looks for the accessor:
+/// the npm packages `which-typed-array` and `call-bind` threw "a function is
+/// required" and took the page's whole bundle down.
+#[test]
+fn typed_arrays_are_named_by_the_language_alone() {
+    let mut page = page("<body>");
+    assert_eq!(
+        eval(
+            &mut page,
+            "const names = Object.getOwnPropertyNames(globalThis).filter((name) => /^(Big)?(Int|Uint|Float)[0-9]+(Clamped)?Array$/.test(name));
+             if (names.length < 11) return 'only ' + names;
+             const wrong = names.filter((name) => {
+               const prototype = Object.getPrototypeOf(new globalThis[name]());
+               // As which-typed-array looks for it.
+               const own = Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag);
+               const found = own || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(prototype), Symbol.toStringTag);
+               return own || typeof found.get !== 'function' || found.get.call(new globalThis[name]()) !== name
+                 || Object.prototype.toString.call(new globalThis[name]()) !== `[object ${name}]`;
+             });
+             return wrong.join() || 'all right'"
+        ),
+        "all right"
+    );
+}
+
 #[test]
 fn page_objects_say_what_they_are() {
     let mut page = page("<body><p id=p>x</p>");

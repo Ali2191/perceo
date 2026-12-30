@@ -2301,13 +2301,18 @@
   // ---- Type names: `Object.prototype.toString.call(node)` names the node's
   // interface ("[object HTMLDivElement]"). Libraries tell page objects from
   // plain ones by it: Vue wraps anything named "Object" in a proxy.
+  // The language's own objects keep the names it gives them. Typed arrays get
+  // theirs from an accessor on the prototype they share: a second name on top
+  // breaks libraries that look for the accessor (which-typed-array, call-bind).
   const language = [Object, Function, Array, Number, Boolean, String, Date, RegExp];
+  const TypedArray = Object.getPrototypeOf(Uint8Array);
   const nameType = (target, name) => Object.defineProperty(target, Symbol.toStringTag, { value: name, configurable: true });
   for (const name of Object.getOwnPropertyNames(global)) {
     if (!/^[A-Z]/.test(name)) continue;
     const { value: type } = Object.getOwnPropertyDescriptor(global, name);
     const prototype = typeof type === "function" ? type.prototype : null;
     if (!prototype || language.includes(type) || type === Error || Object.getPrototypeOf(type) === Error) continue;
+    if (Object.getPrototypeOf(type) === TypedArray) continue;
     // `Image` and the like share the prototype of the element they make.
     if (Object.hasOwn(prototype, Symbol.toStringTag) || (Object.hasOwn(prototype, "constructor") && prototype.constructor.name !== name)) continue;
     nameType(prototype, name);
