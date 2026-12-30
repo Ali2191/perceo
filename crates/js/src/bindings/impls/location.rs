@@ -16,8 +16,7 @@ pub(crate) fn object<'s>(cx: &mut Cx<'_, 's, '_>) -> Result<v8::Local<'s, v8::Ob
 pub(crate) fn navigate(cx: &mut Cx<'_, '_, '_>, target: &str) -> Result<(), Throw> {
     let resolved = cx
         .realm
-        .url
-        .borrow()
+        .base_url()
         .join(target)
         .map_err(|err| Throw::Dom("SyntaxError", format!("'{target}' is not a valid URL: {err}")))?;
     // A change of fragment alone is the same page.

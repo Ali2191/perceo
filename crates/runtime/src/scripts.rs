@@ -469,7 +469,6 @@ pub async fn start(
         page,
         client: Arc::clone(client),
         document_url: url.clone(),
-        base: base.clone(),
         options: options.clone(),
         deadline: started + options.budget,
         in_flight: JoinSet::new(),
@@ -661,8 +660,6 @@ struct Driver {
     page: Page,
     client: Arc<Client>,
     document_url: Url,
-    /// What relative script addresses resolve against (`<base href>`).
-    base: Url,
     options: ScriptOptions,
     deadline: Instant,
     /// Page requests (`fetch`, XHR) being fetched.
@@ -823,7 +820,7 @@ impl Driver {
             Some(src) => (src.to_string(), None),
             None => {
                 self.inline_modules += 1;
-                let mut key = self.document_url.clone();
+                let mut key = self.page.base_url();
                 key.set_fragment(Some(&format!("perceo-inline-module-{}", self.inline_modules)));
                 (key.to_string(), Some(script.text.clone()))
             }
@@ -842,7 +839,7 @@ impl Driver {
     /// `src` on an import map is an error).
     fn add_import_map(&mut self, script: &Script) {
         let added = match script.src {
-            None => self.page.add_import_map(&script.text, &self.base),
+            None => self.page.add_import_map(&script.text, &self.page.base_url()),
             Some(_) => Err(String::from("an import map must be inline")),
         };
         if added.is_err() {
@@ -914,7 +911,7 @@ impl Driver {
             if inserted.is_empty() {
                 return;
             }
-            let base = self.base.clone();
+            let base = self.page.base_url();
             let scripts: Vec<Script> = {
                 let document = self.page.document();
                 inserted

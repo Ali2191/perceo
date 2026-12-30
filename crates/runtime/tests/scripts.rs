@@ -529,3 +529,44 @@ fn import_maps_name_modules_and_scripts_can_sit_in_their_own_address() {
     })
     .unwrap();
 }
+
+/// Documentation sites built with Angular put `<base href="/">` on every page
+/// and ask for their content by a relative address.
+#[test]
+fn a_page_with_a_base_loads_its_content_from_there() {
+    block_on(async {
+        let (port, seen) = serve(vec![
+            (
+                "/guide/overview",
+                200,
+                "text/html",
+                String::from(
+                    "<!doctype html><base href='/'><title>Docs</title><main>Loading</main>\
+                     <script>\
+                     const show = (text) => { const p = document.createElement('p'); p.textContent = text; document.querySelector('main').append(p); };\
+                     fetch('generated/overview.json').then((r) => r.json()).then((d) => show(d.text)).catch(() => show('fetch failed'));\
+                     const s = document.createElement('script'); s.src = document.baseURI + 'late.js'; document.head.append(s);\
+                     import('./chunk.js').then((m) => show(m.text), () => show('import failed'));\
+                     </script>\
+                     <script type=module>import { text } from './chunk.js'; show('inline module: ' + text); show(new URL(import.meta.url).pathname);</script>",
+                ),
+            ),
+            ("/generated/overview.json", 200, "application/json", String::from("{\"text\":\"Observables are lazy.\"}")),
+            ("/late.js", 200, "text/javascript", String::from("show('late script ran')")),
+            ("/chunk.js", 200, "text/javascript", String::from("export const text = 'chunk loaded';")),
+        ])
+        .await;
+        let url = Url::parse(&format!("http://127.0.0.1:{port}/guide/overview")).unwrap();
+        let page = load(&client(), &url, &with_javascript()).await.unwrap();
+        let printed = text(&page);
+        for expected in ["Observables are lazy.", "late script ran", "chunk loaded", "inline module: chunk loaded"] {
+            assert!(printed.contains(expected), "{expected}: {printed}\n{:?}", seen.lock().unwrap());
+        }
+        assert!(
+            !seen.lock().unwrap().iter().any(|path| path.starts_with("/guide/") && path != "/guide/overview"),
+            "{:?}",
+            seen.lock().unwrap()
+        );
+    })
+    .unwrap();
+}

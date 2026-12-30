@@ -74,8 +74,11 @@ pub(crate) fn dynamic_import_callback<'s>(
         return Some(promise);
     };
     let specifier = specifier.to_rust_string_lossy(scope);
-    let referrer =
-        Url::parse(&resource_name.to_rust_string_lossy(scope)).unwrap_or_else(|_| realm.url.borrow().clone());
+    // An inline script is named after its page; what it imports is relative to the page's base.
+    let referrer = Url::parse(&resource_name.to_rust_string_lossy(scope))
+        .ok()
+        .filter(|name| *name != realm.loaded_from)
+        .unwrap_or_else(|| realm.base_url());
     let resolved = realm.import_map.borrow().resolve(&specifier, &referrer);
     match resolved {
         Ok(url) => {

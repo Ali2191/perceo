@@ -248,10 +248,23 @@ impl Drop for Entered {
 /// A compiled module and the URL it was compiled from.
 type ModuleEntry = (v8::Global<v8::Module>, String);
 
+/// The `<base>` elements a document has ever had. Nodes are never freed or
+/// renumbered, so each is looked at once: resolving an address stays cheap on
+/// a large page however often scripts change it.
+#[derive(Default)]
+struct Bases {
+    nodes_seen: usize,
+    elements: Vec<NodeId>,
+}
+
 /// See the module documentation.
 pub struct Realm {
     pub(crate) document: RefCell<Document>,
     pub(crate) url: RefCell<Url>,
+    /// The address the document was loaded from. Inline scripts carry it as
+    /// their name, whatever `pushState` does to [`Realm::url`] later.
+    pub(crate) loaded_from: Url,
+    bases: RefCell<Bases>,
     wrappers: RefCell<HashMap<u32, v8::Global<v8::Object>>>,
     /// Objects there is one of per page (`location`, `performance`).
     singletons: RefCell<HashMap<InterfaceId, v8::Global<v8::Object>>>,
@@ -334,6 +347,40 @@ impl Realm {
         self.clock.get() + running
     }
 
+    /// The URL relative addresses resolve against (HTML: the document base
+    /// URL): the first `<base>` with an `href`, itself relative to the page's
+    /// address, or that address when there is none or it is no use as a base.
+    pub(crate) fn base_url(&self) -> Url {
+        let page = self.url.borrow();
+        let document = self.document.borrow();
+        let mut bases = self.bases.borrow_mut();
+        let Bases { nodes_seen, elements } = &mut *bases;
+        let is_base =
+            |id: &NodeId| document.tag(*id) == Some("base") && document.namespace(*id) == Some(Namespace::Html);
+        elements.extend(
+            (*nodes_seen..document.node_count())
+                .filter_map(|index| document.node_id(u32::try_from(index + 1).ok()?))
+                .filter(is_base),
+        );
+        *nodes_seen = document.node_count();
+
+        let counts = |id: &NodeId| document.is_connected(*id) && document.attribute(*id, "href").is_some();
+        let mut candidates = elements.iter().copied().filter(counts);
+        let first = match (candidates.next(), candidates.next()) {
+            (None, _) => None,
+            (only, None) => only,
+            // Several: the first in the tree, wherever it was made.
+            _ => document
+                .descendants(document.root())
+                .find(|id| is_base(id) && counts(id)),
+        };
+        first
+            .and_then(|id| document.attribute(id, "href"))
+            .and_then(|href| page.join(href.trim()).ok())
+            .filter(|base| !matches!(base.scheme(), "data" | "javascript"))
+            .unwrap_or_else(|| page.clone())
+    }
+
     /// The realm of the page this thread has entered.
     pub(crate) fn current() -> Option<Rc<Self>> {
         CURRENT.with(|current| current.borrow().clone())
@@ -342,7 +389,9 @@ impl Realm {
     pub(crate) fn new(document: Document, url: Url, user_agent: String, time_origin: f64) -> Self {
         Self {
             document: RefCell::new(document),
+            loaded_from: url.clone(),
             url: RefCell::new(url),
+            bases: RefCell::default(),
             wrappers: RefCell::new(HashMap::new()),
             singletons: RefCell::new(HashMap::new()),
             templates: RefCell::new(Vec::new()),

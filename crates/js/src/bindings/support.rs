@@ -691,12 +691,12 @@ pub(crate) mod reflect {
         }
     }
 
-    /// The attribute's value resolved against the document's address.
+    /// The attribute's value resolved against the document's base URL.
     pub(crate) fn url(cx: &mut Cx<'_, '_, '_>, this: NodeId, attribute: &str) -> Result<String, Throw> {
         let Some(value) = get(cx, this, attribute) else {
             return Ok(String::new());
         };
-        let resolved = cx.realm.url.borrow().join(value.trim()).map(String::from);
+        let resolved = cx.realm.base_url().join(value.trim()).map(String::from);
         Ok(resolved.unwrap_or(value))
     }
 

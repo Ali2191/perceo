@@ -1433,7 +1433,7 @@
   class Request {
     constructor(input, init = {}) {
       const source = input instanceof Request ? input : null;
-      define(this, "url", new URL(source ? source.url : String(input), location.href).href);
+      define(this, "url", new URL(source ? source.url : String(input), document.baseURI).href);
       define(this, "method", String(init.method || (source && source.method) || "GET").toUpperCase());
       define(this, "headers", new Headers(init.headers || (source && source.headers) || undefined));
       define(this, "signal", init.signal || (source && source.signal) || new AbortSignal());
@@ -1529,7 +1529,7 @@
     _state(state) { this.readyState = state; this._fire("readystatechange"); }
     open(method, url, async = true) {
       this._method = String(method).toUpperCase();
-      this._url = new URL(String(url), location.href).href;
+      this._url = new URL(String(url), document.baseURI).href;
       if (async === false) throw new DOMException("Synchronous XMLHttpRequest is not supported by this engine", "InvalidAccessError");
       this._aborted = false;
       this._state(1);

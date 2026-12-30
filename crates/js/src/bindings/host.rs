@@ -237,7 +237,7 @@ fn request<'s>(scope: &mut v8::PinScope<'s, '_>, args: Args<'s>, mut rv: Rv<'s>)
     let (Some(method), Some(target)) = (string_arg(&mut cx, &args, 0), string_arg(&mut cx, &args, 1)) else {
         return;
     };
-    let joined = cx.realm.url.borrow().join(&target);
+    let joined = cx.realm.base_url().join(&target);
     let resolved = match joined {
         Ok(url) => url.to_string(),
         Err(err) => {
@@ -290,7 +290,7 @@ fn replace_url<'s>(scope: &mut v8::PinScope<'s, '_>, args: Args<'s>, mut rv: Rv<
     let Some(target) = string_arg(&mut cx, &args, 0) else {
         return;
     };
-    let resolved = cx.realm.url.borrow().join(&target);
+    let resolved = cx.realm.base_url().join(&target);
     let accepted = match resolved {
         Ok(url) if url.origin() == cx.realm.url.borrow().origin() => {
             *cx.realm.url.borrow_mut() = url;

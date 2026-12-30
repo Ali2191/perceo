@@ -27,7 +27,7 @@ pub(crate) fn node_name(cx: &mut Cx<'_, '_, '_>, this: NodeId) -> Result<String,
 }
 
 pub(crate) fn base_uri(cx: &mut Cx<'_, '_, '_>, _this: NodeId) -> Result<String, Throw> {
-    Ok(cx.realm.url.borrow().to_string())
+    Ok(cx.realm.base_url().to_string())
 }
 
 pub(crate) fn is_connected(cx: &mut Cx<'_, '_, '_>, this: NodeId) -> Result<bool, Throw> {

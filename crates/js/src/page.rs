@@ -577,6 +577,12 @@ impl Page {
         self.realm.url.borrow().clone()
     }
 
+    /// The URL the page's relative addresses resolve against, as its
+    /// `<base>` elements are now.
+    pub fn base_url(&self) -> Url {
+        self.realm.base_url()
+    }
+
     /// What scripts wrote to the console, oldest first.
     pub fn console(&self) -> Vec<ConsoleMessage> {
         self.realm.console.borrow().clone()

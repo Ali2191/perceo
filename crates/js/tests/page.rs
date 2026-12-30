@@ -1067,3 +1067,77 @@ fn the_page_is_as_wide_as_the_window() {
         "true,true,true,0"
     );
 }
+
+/// `<base href>` is what every relative address on a page resolves against;
+/// the page's own address stays what `location` says.
+#[test]
+fn relative_addresses_resolve_against_the_base_element() {
+    let mut page = page(
+        "<head><base href='/app/'><base href='/second/'></head><body><a id=a href=guide>x</a><img id=i src=pic.png>",
+    );
+    assert_eq!(
+        eval(
+            &mut page,
+            "const $ = (id) => document.getElementById(id);
+             return [document.baseURI, $('a').baseURI, $('a').href, $('a').pathname, $('i').src,
+               new Request('data.json').url, location.href].join(' ')"
+        ),
+        "https://example.test/app/ https://example.test/app/ https://example.test/app/guide /app/guide \
+         https://example.test/app/pic.png https://example.test/app/data.json https://example.test/dir/page.html?q=1#top"
+    );
+    // What the host is asked to fetch.
+    eval(
+        &mut page,
+        "fetch('a.json').catch(() => {}); const x = new XMLHttpRequest(); x.open('GET', 'b.json'); x.send(); fetch('/c.json').catch(() => {})",
+    );
+    let urls: Vec<String> = page.take_requests().into_iter().map(|request| request.url).collect();
+    assert_eq!(
+        urls,
+        [
+            "https://example.test/app/a.json",
+            "https://example.test/app/b.json",
+            "https://example.test/c.json"
+        ]
+    );
+}
+
+#[test]
+fn the_base_follows_what_scripts_do_to_it() {
+    let mut page = page("<head></head><body><a id=a href=x>x</a>");
+    let mut href = |script: &str| {
+        eval(
+            &mut page,
+            &format!("{script}; return document.getElementById('a').href"),
+        )
+    };
+    let plain = "https://example.test/dir/x";
+    assert_eq!(href(""), plain);
+    // Not in the document yet, then in it.
+    assert_eq!(
+        href("window.b = document.createElement('base'); b.setAttribute('href', '/one/')"),
+        plain
+    );
+    assert_eq!(href("document.head.append(b)"), "https://example.test/one/x");
+    assert_eq!(
+        href("b.setAttribute('href', 'https://other.test/two/')"),
+        "https://other.test/two/x"
+    );
+    // The first with an address wins, wherever it was made.
+    assert_eq!(
+        href("document.head.insertAdjacentHTML('afterbegin', '<base target=_top><base href=/three/>')"),
+        "https://example.test/three/x"
+    );
+    assert_eq!(
+        href("document.querySelector('base[href]').remove()"),
+        "https://other.test/two/x"
+    );
+    // An address that does not parse, or has no meaning as a base, is no base.
+    assert_eq!(href("b.setAttribute('href', 'https://')"), plain);
+    assert_eq!(href("b.setAttribute('href', 'data:text/plain,x')"), plain);
+    assert_eq!(href("b.remove()"), plain);
+    // The base itself is relative to the page's address, which pushState changes.
+    assert_eq!(
+        href("b.setAttribute('href', 'sub/'); document.head.append(b); history.pushState(null, '', '/moved/here')"),
+        "https://example.test/moved/sub/x"
+    );
+}
