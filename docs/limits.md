@@ -83,6 +83,20 @@ exceptions:
   Perceo called hidden were visible in Chrome: 0.25% of the visible words (15
   Dec 2026, `b619364`). Most were text that the page's scripts show after loading.
 
+- **Text that scripts take away.** When a page is read with its scripts and they
+  remove most of its text, Perceo prints the server's version of the page
+  instead. That version may include text a visitor would not see, because the
+  scripts removed it before anyone could read it. A page could use this to put
+  words in front of the model that no person sees. It applies to
+  `--javascript` on the command line and to the MCP server, which decides the
+  same way. Why we accept it: scripts that fail often leave an empty page or an
+  error behind, and the server's text is then the only text there is. The
+  answer says when it happened: `read statically: with scripts the page kept
+  only 4% of its text, so the server's page is used`. On the command line that
+  is a note on stderr, or for `read` a `note:` line at the top of the page. In
+  0.1.0-alpha.4 the command line does not do this yet; it prints what the
+  scripts left.
+
 Hidden text is counted on every answer's trust line and can be read with
 `snapshot` and `hidden: true`, marked as hidden.
 
@@ -134,6 +148,15 @@ question.
 - Perceo does not try to look like a person's browser. By default it says what
   it is (`perceo/0.1.0-alpha.4`), and some sites refuse that.
   `--user-agent chrome` sends Chrome's identification, nothing more.
+
+## robots.txt
+
+- **Perceo does not read `robots.txt`**, for one page or for a list. Whether a
+  site allows automated reading is for you to check, above all before giving
+  `perceo read` a long list.
+- `perceo read -j 8` can ask one site for eight pages at a time. There is no
+  pause between pages and no limit per site. Use a low `-j` when many of the
+  URLs are on one site.
 
 ## Logins and state
 
