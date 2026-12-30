@@ -76,6 +76,8 @@ pub(crate) enum Declaration {
     Display(bool),
     /// `visibility`: `Some(true)` hidden or collapse, `Some(false)` visible, `None` inherit.
     Visibility(Option<bool>),
+    /// `content-visibility`: are the contents skipped (`hidden`)?
+    ContentsSkipped(bool),
     Opacity(f32),
     FontSize(FontSize),
     Color(Paint),
@@ -125,6 +127,7 @@ pub(crate) fn is_tracked(name: &str) -> bool {
         name,
         "display"
             | "visibility"
+            | "content-visibility"
             | "opacity"
             | "font-size"
             | "font"
@@ -183,6 +186,7 @@ pub(crate) fn parse_value(name: &str, input: &mut Parser<'_>, out: &mut Vec<Decl
         match name {
             "display" => out.push(D::Display(false)),
             "visibility" => out.push(D::Visibility(if inherits { None } else { Some(false) })),
+            "content-visibility" => out.push(D::ContentsSkipped(false)),
             "opacity" => out.push(D::Opacity(1.0)),
             "font-size" | "font" => out.push(D::FontSize(if inherits {
                 FontSize::Inherit
@@ -224,6 +228,7 @@ pub(crate) fn parse_value(name: &str, input: &mut Parser<'_>, out: &mut Vec<Decl
         match name {
             "display" => out.push(D::Display(false)),
             "visibility" => out.push(D::Visibility(Some(false))),
+            "content-visibility" => out.push(D::ContentsSkipped(false)),
             "color" => out.push(D::Color(Paint::Unknown)),
             "background" | "background-color" | "background-image" => out.push(D::Background(Background::Unknown)),
             "-webkit-text-fill-color" => out.push(D::TextNotPaintedWithColor(true)),
@@ -253,6 +258,16 @@ pub(crate) fn parse_value(name: &str, input: &mut Parser<'_>, out: &mut Vec<Decl
                 match value.to_ascii_lowercase().as_str() {
                     "hidden" | "collapse" => out.push(D::Visibility(Some(true))),
                     "visible" => out.push(D::Visibility(Some(false))),
+                    _ => {}
+                }
+            }
+        }
+        "content-visibility" => {
+            if let Ok(value) = input.expect_ident() {
+                match value.to_ascii_lowercase().as_str() {
+                    "hidden" => out.push(D::ContentsSkipped(true)),
+                    // `auto` only puts off the work for boxes that are off-screen.
+                    "visible" | "auto" => out.push(D::ContentsSkipped(false)),
                     _ => {}
                 }
             }

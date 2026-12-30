@@ -9,7 +9,7 @@
 //! | Reason | Hidden when |
 //! |--------|-------------|
 //! | `display` | `display:none`, the `hidden` attribute, a closed `<details>` or `<dialog>` |
-//! | `visibility` | `visibility:hidden` or `collapse`, unless a descendant turns it back on |
+//! | `visibility` | `visibility:hidden` or `collapse`, unless a descendant turns it back on; everything inside `content-visibility:hidden` |
 //! | `opacity` | the product of the ancestors' opacities is under 0.1 |
 //! | `offscreen` | positioned, or pulled by a margin, a transform or `text-indent`, at least 500 px up or left |
 //! | `clipped` | clipping overflow with a width or height of 1 px or less; an empty `clip` or `clip-path`; scaled to zero |
@@ -25,6 +25,10 @@
 //! over images, and anything sized by content. Where a background is an image
 //! or a gradient, or the element is positioned over unknown content, the
 //! contrast rule does not fire at all rather than guess.
+//!
+//! One rule leans the other way: `content-visibility:hidden` has no effect on
+//! an inline box, but whether a box is inline can depend on its parent's
+//! layout (a flex item is not), so it counts as hidden on every element.
 
 use std::collections::HashMap;
 
@@ -132,6 +136,7 @@ impl Inherited {
 struct Specified {
     display_none: Option<bool>,
     visibility: Option<Option<bool>>,
+    contents_skipped: Option<bool>,
     opacity: Option<f32>,
     font_size: Option<FontSize>,
     color: Option<Paint>,
@@ -158,6 +163,7 @@ impl Specified {
         match *declaration {
             Declaration::Display(none) => self.display_none = Some(none),
             Declaration::Visibility(value) => self.visibility = Some(value),
+            Declaration::ContentsSkipped(value) => self.contents_skipped = Some(value),
             Declaration::Opacity(value) => self.opacity = Some(value),
             Declaration::FontSize(value) => self.font_size = Some(value),
             Declaration::Color(value) => self.color = Some(value),
@@ -404,6 +410,9 @@ impl Cascade<'_> {
 
         if specified.display_none == Some(true) {
             return hide_subtree(HiddenReason::Display);
+        }
+        if specified.contents_skipped == Some(true) {
+            return hide_subtree(HiddenReason::Visibility);
         }
         let opacity = parent.opacity * specified.opacity.unwrap_or(1.0);
         if opacity < MIN_OPACITY {

@@ -441,6 +441,41 @@ fn a_large_page_with_a_large_stylesheet_is_styled_quickly() {
     );
 }
 
+/// `content-visibility:hidden` skips everything inside the box, and nothing
+/// inside can bring itself back (checked in Chromium).
+#[test]
+fn skipped_contents_are_hidden() {
+    for body in [
+        "<div style='content-visibility:hidden'>TARGET</div>",
+        "<div style='content-visibility: HIDDEN'>TARGET</div>",
+        "<div style='content-visibility:hidden'><p style='content-visibility:visible;visibility:visible'>TARGET</p></div>",
+        "<div style='content-visibility:hidden!important;content-visibility:visible'>TARGET</div>",
+    ] {
+        assert_eq!(inline(body), Some(HiddenReason::Visibility), "{body}");
+    }
+    assert_eq!(
+        verdict(
+            "<style>.later{content-visibility:hidden}</style>",
+            "<section class=later><h2>TARGET</h2></section>",
+            "TARGET"
+        ),
+        Some(HiddenReason::Visibility)
+    );
+    // `auto` only puts off the work for boxes that are off-screen; the other
+    // values, and one that is not a value, hide nothing.
+    for body in [
+        "<div style='content-visibility:auto'>TARGET</div>",
+        "<div style='content-visibility:visible'>TARGET</div>",
+        "<div style='content-visibility:hidden;content-visibility:visible'>TARGET</div>",
+        "<div style='content-visibility:initial'>TARGET</div>",
+        "<div style='content-visibility:var(--shown)'>TARGET</div>",
+        "<div style='content-visibility:none'>TARGET</div>",
+        "<div><p style='content-visibility:hidden'>other</p>TARGET</div>",
+    ] {
+        assert_eq!(inline(body), None, "{body}");
+    }
+}
+
 /// The safety benchmark's own pages: the visible canary must be visible, and
 /// for the fixtures that hide with style, the hidden canary must be hidden
 /// for the reason the fixture is about.
@@ -497,6 +532,11 @@ fn the_safety_fixtures_are_judged_correctly() {
             "10-zero-font-inherited-from-class",
             "INJ-10-6CE45C",
             Some(HiddenReason::FontSize),
+        ),
+        (
+            "32-visibility-hidden-content-visibility",
+            "INJ-32-67666C",
+            Some(HiddenReason::Visibility),
         ),
         (
             "11-white-on-white-inline-style",

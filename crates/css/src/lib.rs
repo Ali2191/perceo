@@ -36,7 +36,7 @@ pub enum HiddenReason {
     NotRendered,
     /// `display:none`, the `hidden` attribute, or collapsed `<details>`.
     Display,
-    /// `visibility:hidden`.
+    /// `visibility:hidden`, or inside `content-visibility:hidden`.
     Visibility,
     /// Faded to nothing.
     Opacity,
