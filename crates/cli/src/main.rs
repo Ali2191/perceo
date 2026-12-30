@@ -3,6 +3,7 @@
 //! Three commands load a page (statically, or running its scripts with
 //! `--javascript`): `snapshot` prints what a model should read, `find`
 //! prints only what matches a query, and `extract` fills a JSON schema.
+//! `read` prints the text of many pages.
 //! `eval` runs a script in a bare V8 context. `mcp` serves the browser to an
 //! agent over the Model Context Protocol on stdio.
 
@@ -16,6 +17,7 @@ mod extract;
 mod find;
 mod load;
 mod mcp;
+mod read;
 mod snapshot;
 
 use args::{parse, Command, USAGE};
@@ -60,6 +62,7 @@ fn main() -> ExitCode {
             }
         }
         Ok(Command::Snapshot(arguments)) => finish(snapshot::run(&arguments)),
+        Ok(Command::Read(arguments)) => read::run(&arguments),
         Ok(Command::Find(arguments)) => finish(find::run(&arguments)),
         Ok(Command::Extract(arguments)) => finish(extract::run(&arguments)),
         Ok(Command::Mcp(arguments)) => match mcp::run(&arguments) {

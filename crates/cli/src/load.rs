@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use crate::args::LoadArgs;
 
 /// The environment variable that supplies the proxy when `--proxy` is not given.
-const PROXY_VARIABLE: &str = "PERCEO_PROXY";
+pub(crate) const PROXY_VARIABLE: &str = "PERCEO_PROXY";
 
 /// What a run produced: text for stdout, and whether it succeeded.
 pub(crate) struct Outcome {

@@ -8,6 +8,7 @@ perceo: a headless browser for AI agents (early development)
 
 Usage:
   perceo snapshot <url> [options]            Load a page and print what a model should read
+  perceo read [-j <n>] <url>... [options]    Load many pages and print the text of each
   perceo find <url> <query>... [options]     Load a page and print only what matches each query
   perceo extract <url> --schema <json|@file> Load a page and fill a JSON schema from it
   perceo mcp [options]                       Serve the browser to an AI agent over MCP (stdio)
@@ -26,6 +27,17 @@ Snapshot options:
   --json                   Print one JSON object: the snapshot, counts, bytes, timings, requests
   --all-levels             With --json: also include the text of all three levels, and of level 2
                            with navigation expanded (one fetch)
+
+Read options:
+  -j, --jobs <n>           Load at most n pages at a time (default 4, at most 64)
+  --urls-file <file|->     Also read the URLs in this file (- for standard input), one per line; blank
+                           lines and lines that start with # are skipped
+  --budget, --hidden, --expand-nav   As for snapshot, for each page
+  --json                   Print one JSON object per line and page: that of `snapshot --level 2 --json`,
+                           with `index`; a page that failed has `error`
+  Each page is printed as `snapshot --level 2` prints it, in the order given, after a line
+  `===== page 2 of 5: <url>`, or `===== page 2 of 5 failed: <url>` and the reason. A page that fails
+  does not stop the others; the exit status is 1 if any failed.
 
 Find options:
   --budget <tokens>        Stop at about this many tokens per query (default 1000)
@@ -53,8 +65,10 @@ Options for every command that loads a page:
                            headers Chrome sends with it), or any other string to send as given
   --javascript             Run the page's scripts before reading it (classic scripts, modules,
                            fetch, timers on a virtual clock, at most 8 s); off by default.
-                           If they lose the page's text or do not finish in time, the page is
-                           read as the server sent it, and stderr says so
+                           If they remove most of the page's text, or do not finish in time, the
+                           page is printed as the server sent it, which may include text a visitor
+                           would not see because the scripts took it away. stderr says so (for
+                           read, a `note:` line under the page's own)
   --wait-for-every-site    With --javascript, also wait for requests and scripts to other sites
                            that have not changed the page (by default the page waits only for its
                            own sites and for other sites once they change it)
@@ -105,6 +119,22 @@ pub(crate) struct SnapshotArgs {
     pub(crate) all_levels: bool,
 }
 
+/// What `read` was asked to do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ReadArgs {
+    /// How to load each page; its URL is unused.
+    pub(crate) load: LoadArgs,
+    pub(crate) urls: Vec<String>,
+    /// A file with more URLs, `-` for standard input.
+    pub(crate) urls_file: Option<String>,
+    /// How many pages load at a time.
+    pub(crate) jobs: usize,
+    pub(crate) budget: Option<usize>,
+    pub(crate) hidden: bool,
+    pub(crate) expand_navigation: bool,
+    pub(crate) json: bool,
+}
+
 /// What `find` was asked to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FindArgs {
@@ -133,6 +163,7 @@ pub(crate) enum Command {
     Version,
     Eval(String),
     Snapshot(SnapshotArgs),
+    Read(ReadArgs),
     Find(FindArgs),
     Extract(ExtractArgs),
     /// Serve MCP over stdio; the URL of the load options is unused.
@@ -149,6 +180,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Command, String> {
         [command] if command == "eval" => Err(String::from("eval needs a script argument")),
         [command, ..] if command == "eval" => Err(String::from("eval takes exactly one script argument")),
         [command, rest @ ..] if command == "snapshot" => parse_snapshot(rest).map(Command::Snapshot),
+        [command, rest @ ..] if command == "read" => parse_read(rest).map(Command::Read),
         [command, rest @ ..] if command == "find" => parse_find(rest).map(Command::Find),
         [command, rest @ ..] if command == "extract" => parse_extract(rest).map(Command::Extract),
         [command, rest @ ..] if command == "mcp" => parse_mcp(rest).map(Command::Mcp),
@@ -247,6 +279,57 @@ fn parse_snapshot(args: &[String]) -> Result<SnapshotArgs, String> {
     parsed.load.url = url.ok_or_else(|| String::from("snapshot needs a URL"))?;
     if parsed.all_levels && !parsed.json {
         return Err(String::from("--all-levels only makes sense with --json"));
+    }
+    Ok(parsed)
+}
+
+/// The most pages `read` loads at a time.
+const MAX_JOBS: usize = 64;
+
+fn parse_read(args: &[String]) -> Result<ReadArgs, String> {
+    let mut parsed = ReadArgs {
+        load: LoadArgs::default(),
+        urls: Vec::new(),
+        urls_file: None,
+        jobs: 4,
+        budget: None,
+        hidden: false,
+        expand_navigation: false,
+        json: false,
+    };
+    let mut rest = args.iter();
+    while let Some(arg) = rest.next() {
+        if load_option(arg, &mut rest, &mut parsed.load)? {
+            continue;
+        }
+        match arg.as_str() {
+            "-j" | "--jobs" => {
+                let given = value_of(arg, "a number of pages", &mut rest)?;
+                parsed.jobs = given
+                    .parse()
+                    .ok()
+                    .filter(|jobs| (1..=MAX_JOBS).contains(jobs))
+                    .ok_or_else(|| format!("{arg} must be 1 to {MAX_JOBS} pages at a time, not {given:?}"))?;
+            }
+            "--urls-file" if parsed.urls_file.is_some() => {
+                return Err(String::from("--urls-file can be given once"));
+            }
+            "--urls-file" => parsed.urls_file = Some(value_of(arg, "a file, or - for standard input", &mut rest)?),
+            "--budget" => parsed.budget = Some(budget_of(arg, &mut rest)?),
+            "--hidden" => parsed.hidden = true,
+            "--expand-nav" => parsed.expand_navigation = true,
+            "--json" => parsed.json = true,
+            // Everything after it is a URL, whatever it looks like.
+            "--" => parsed.urls.extend(rest.by_ref().cloned()),
+            option if option.starts_with('-') => return Err(format!("unknown read option: {option}")),
+            _ => parsed.urls.push(arg.clone()),
+        }
+    }
+    if parsed.urls.is_empty() && parsed.urls_file.is_none() {
+        return Err(String::from("read needs a URL, or --urls-file"));
+    }
+    if parsed.load.wait_for_every_site && !parsed.load.javascript {
+        return Err(String::from("--wait-for-every-site needs --javascript"));
     }
     Ok(parsed)
 }
@@ -460,6 +543,51 @@ mod tests {
             (&["a", "--all-levels"], "only makes sense with --json"),
         ] {
             let message = snapshot(given).unwrap_err();
+            assert!(message.contains(expected), "{given:?}: {message}");
+        }
+    }
+
+    #[test]
+    fn read_takes_urls_and_options_in_any_order() {
+        let read = |list: &[&str]| match parse(&args(&[&["read"], list].concat())) {
+            Ok(Command::Read(parsed)) => Ok(parsed),
+            Ok(other) => panic!("not a read command: {other:?}"),
+            Err(message) => Err(message),
+        };
+        let parsed = read(&["a.test"]).unwrap();
+        assert_eq!(
+            (parsed.jobs, parsed.urls.as_slice()),
+            (4, &[String::from("a.test")][..])
+        );
+        assert!(!parsed.load.javascript && !parsed.hidden && !parsed.json);
+        let parsed = read(&[
+            "a.test",
+            "-j",
+            "8",
+            "b.test",
+            "--javascript",
+            "--json",
+            "--budget",
+            "500",
+            "--urls-file",
+            "list.txt",
+            "--",
+            "-c",
+        ])
+        .unwrap();
+        assert_eq!(parsed.urls, ["a.test", "b.test", "-c"]);
+        assert_eq!((parsed.jobs, parsed.budget), (8, Some(500)));
+        assert_eq!(parsed.urls_file.as_deref(), Some("list.txt"));
+        assert!(parsed.load.javascript && parsed.json);
+        for (given, expected) in [
+            (&[][..], "read needs a URL"),
+            (&["a", "-j", "65"], "1 to 64"),
+            (&["a", "--jobs", "two"], "1 to 64"),
+            (&["a", "--level", "1"], "unknown read option: --level"),
+            (&["a", "--urls-file"], "--urls-file needs a file"),
+            (&["--urls-file", "x", "--urls-file", "y"], "can be given once"),
+        ] {
+            let message = read(given).unwrap_err();
             assert!(message.contains(expected), "{given:?}: {message}");
         }
     }
