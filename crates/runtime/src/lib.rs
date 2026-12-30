@@ -190,40 +190,60 @@ pub async fn load(client: &Arc<Client>, url: &Url, options: &LoadOptions) -> Res
 ///
 /// As [`load`].
 pub async fn navigate(client: &Arc<Client>, navigation: &Navigation, options: &LoadOptions) -> Result<Page, LoadError> {
-    let fetched = fetch_document(client, navigation).await?;
+    let mut fetched = fetch_document(client, navigation).await?;
     let started = Instant::now();
+    let document = std::mem::take(&mut fetched.document);
     let (document, scripts) = match &options.javascript {
         Some(script_options) => {
             let (document, report) =
-                scripts::run(client, fetched.document, &fetched.url, &fetched.base, script_options).await?;
+                scripts::run(client, document, &fetched.url, &fetched.base, script_options).await?;
             (document, Some(report))
         }
-        None => (fetched.document, None),
+        None => (document, None),
     };
     let scripts_ms = milliseconds(started);
     let mut sheets = SheetCache::new();
     let styled = style_document(client, || &document, &fetched.url, options, &mut sheets).await;
-    Ok(Page {
-        url: fetched.url,
-        status: fetched.status,
-        document,
-        style: styled.style,
-        encoding: fetched.encoding,
-        truncated: fetched.truncated,
-        document_bytes: fetched.document_bytes,
-        stylesheets_wanted: styled.wanted,
-        stylesheets_loaded: styled.loaded,
-        scripts,
-        timing: Timing {
-            document_ms: fetched.document_ms,
-            parse_ms: fetched.parse_ms,
-            scripts_ms,
-            stylesheets_ms: styled.stylesheets_ms,
-            style_ms: styled.style_ms,
-        },
-        sheets,
-        options: options.clone(),
-    })
+    Ok(fetched.page(document, styled, scripts, scripts_ms, sheets, options))
+}
+
+/// Loads `url` with its scripts and also reads the same answer without them:
+/// one request for the document, two readings. The caller decides which to use.
+///
+/// The reading without scripts goes to `without_scripts` as soon as it is
+/// ready, so a caller that gives up on the scripts (a time limit around this
+/// call) still has it. It is prepared while the scripts load, and the
+/// stylesheets it needs serve the reading with scripts too.
+///
+/// # Errors
+///
+/// As [`load`], and if the JavaScript engine cannot start.
+pub async fn load_both(
+    client: &Arc<Client>,
+    url: &Url,
+    options: &LoadOptions,
+    without_scripts: &mut Option<Page>,
+) -> Result<Page, LoadError> {
+    let mut fetched = fetch_document(client, &Navigation::get(url.clone())).await?;
+    let script_options = options.javascript.clone().unwrap_or_default();
+    let as_sent = fetched.document.clone();
+    let for_scripts = std::mem::take(&mut fetched.document);
+    let started = Instant::now();
+    let read_as_sent = async {
+        let as_sent = as_sent; // moved in, and into the page
+        let mut sheets = SheetCache::new();
+        let styled = style_document(client, || &as_sent, &fetched.url, options, &mut sheets).await;
+        *without_scripts = Some(fetched.page(as_sent, styled, None, 0.0, sheets.clone(), options));
+        sheets
+    };
+    let run_scripts = async {
+        let run = scripts::run(client, for_scripts, &fetched.url, &fetched.base, &script_options).await;
+        (run, milliseconds(started))
+    };
+    let (mut sheets, (run, scripts_ms)) = tokio::join!(read_as_sent, run_scripts);
+    let (document, report) = run?;
+    let styled = style_document(client, || &document, &fetched.url, options, &mut sheets).await;
+    Ok(fetched.page(document, styled, Some(report), scripts_ms, sheets, options))
 }
 
 /// A page loaded with its scripts, which stay alive so that an agent can
@@ -316,6 +336,41 @@ struct Fetched {
     document_bytes: usize,
     document_ms: f64,
     parse_ms: f64,
+}
+
+impl Fetched {
+    /// The page this document became: `document` as it is read, with what else is known about it.
+    fn page(
+        &self,
+        document: Document,
+        styled: Styled,
+        scripts: Option<ScriptReport>,
+        scripts_ms: f64,
+        sheets: SheetCache,
+        options: &LoadOptions,
+    ) -> Page {
+        Page {
+            url: self.url.clone(),
+            status: self.status,
+            document,
+            style: styled.style,
+            encoding: self.encoding,
+            truncated: self.truncated,
+            document_bytes: self.document_bytes,
+            stylesheets_wanted: styled.wanted,
+            stylesheets_loaded: styled.loaded,
+            scripts,
+            timing: Timing {
+                document_ms: self.document_ms,
+                parse_ms: self.parse_ms,
+                scripts_ms,
+                stylesheets_ms: styled.stylesheets_ms,
+                style_ms: styled.style_ms,
+            },
+            sheets,
+            options: options.clone(),
+        }
+    }
 }
 
 async fn fetch_document(client: &Arc<Client>, navigation: &Navigation) -> Result<Fetched, LoadError> {

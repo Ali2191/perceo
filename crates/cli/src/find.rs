@@ -29,7 +29,7 @@ async fn search(args: &FindArgs, loaded: &Loaded) -> Outcome {
             .into_iter()
             .map(|found| Answer {
                 found,
-                with_scripts: args.load.javascript,
+                with_scripts: loaded.with_scripts(),
             })
             .collect::<Vec<_>>(),
         Err(message) => return failure(args.json, loaded.report(&args.load), message),
@@ -62,7 +62,7 @@ async fn search(args: &FindArgs, loaded: &Loaded) -> Outcome {
     };
     Outcome {
         stdout,
-        stderr: loaded.status_warning(),
+        stderr: loaded.warning(),
         success: true,
     }
 }

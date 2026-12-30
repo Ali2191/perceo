@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use perceo_dom::NodeId;
+use perceo_mcp::fallback::{judge, reading_text};
 use perceo_net::{Client, ClientConfig, Proxy, RequestOutcome, RequestRecord, Url, UserAgent};
 use perceo_runtime::{LoadOptions, Page, ScriptOptions};
 use perceo_snapshot::resolve_reference;
@@ -27,8 +28,18 @@ pub(crate) struct Outcome {
 pub(crate) struct Loaded {
     pub(crate) client: Arc<Client>,
     pub(crate) page: Page,
+    /// With `--javascript`: which reading of the page this is, and why.
+    pub(crate) reading: Option<Reading>,
     pub(crate) url: Url,
     pub(crate) started: Instant,
+}
+
+/// Which of the two readings of a page a command got.
+pub(crate) struct Reading {
+    /// True for the page as its scripts left it, false for the server's page.
+    pub(crate) with_scripts: bool,
+    /// One phrase: which reading, and why.
+    pub(crate) why: String,
 }
 
 /// Accepts `example.com/path` for `https://example.com/path`.
@@ -91,11 +102,19 @@ pub(crate) fn with_page(args: &LoadArgs, json_output: bool, then: impl AsyncFnOn
             Ok(client) => Arc::new(client),
             Err(err) => return unloaded(err.to_string()),
         };
-        match load_page(args, &client, &url, args.javascript).await {
-            Ok(page) => {
+        let loaded = if args.javascript {
+            load_better_reading(args, &client, &url)
+                .await
+                .map(|(page, reading)| (page, Some(reading)))
+        } else {
+            load_page(args, &client, &url, false).await.map(|page| (page, None))
+        };
+        match loaded {
+            Ok((page, reading)) => {
                 then(&Loaded {
                     client,
                     page,
+                    reading,
                     url,
                     started,
                 })
@@ -112,7 +131,12 @@ pub(crate) fn with_page(args: &LoadArgs, json_output: bool, then: impl AsyncFnOn
 
 /// Loads `url` once, with or without its scripts, within the time allowed for a load.
 async fn load_page(args: &LoadArgs, client: &Arc<Client>, url: &Url, with_scripts: bool) -> Result<Page, String> {
-    let options = LoadOptions {
+    let options = load_options(args, client, with_scripts);
+    within_limit(args, perceo_runtime::load(client, url, &options)).await
+}
+
+fn load_options(args: &LoadArgs, client: &Client, with_scripts: bool) -> LoadOptions {
+    LoadOptions {
         stylesheets: args.stylesheets,
         javascript: with_scripts.then(|| ScriptOptions {
             user_agent: client.config().user_agent.header(),
@@ -120,12 +144,68 @@ async fn load_page(args: &LoadArgs, client: &Arc<Client>, url: &Url, with_script
             ..ScriptOptions::default()
         }),
         ..LoadOptions::default()
-    };
-    let limit = Duration::from_secs(args.timeout_seconds);
-    match tokio::time::timeout(limit, perceo_runtime::load(client, url, &options)).await {
+    }
+}
+
+async fn within_limit<T, E: std::fmt::Display>(
+    args: &LoadArgs,
+    load: impl std::future::Future<Output = Result<T, E>>,
+) -> Result<T, String> {
+    match tokio::time::timeout(Duration::from_secs(args.timeout_seconds), load).await {
         Ok(loaded) => loaded.map_err(|err| err.to_string()),
         Err(_) => Err(format!("the page did not load within {} s", args.timeout_seconds)),
     }
+}
+
+/// Loads `url` with its scripts, and gives the server's page instead when the
+/// scripts lost its text or did not finish: the fallback rule of `perceo mcp`
+/// (see [`perceo_mcp::fallback`]), on one load of the document.
+async fn load_better_reading(args: &LoadArgs, client: &Arc<Client>, url: &Url) -> Result<(Page, Reading), String> {
+    let options = load_options(args, client, true);
+    let mut as_sent = None;
+    let loaded = within_limit(args, perceo_runtime::load_both(client, url, &options, &mut as_sent)).await;
+    let mut page = match (loaded, as_sent.as_mut()) {
+        (Ok(page), Some(_)) => page,
+        (Ok(page), None) => {
+            let why = String::from("read with scripts");
+            return Ok((
+                page,
+                Reading {
+                    with_scripts: true,
+                    why,
+                },
+            ));
+        }
+        (Err(message), None) => return Err(message),
+        (Err(message), Some(_)) => {
+            let why = format!("read statically: loading it with scripts failed ({message})");
+            let page = as_sent.expect("matched above");
+            return Ok((
+                page,
+                Reading {
+                    with_scripts: false,
+                    why,
+                },
+            ));
+        }
+    };
+    let as_sent = as_sent.expect("matched above");
+    let verdict = judge(
+        &reading_text(&as_sent.document, &as_sent.style, &as_sent.url),
+        &reading_text(&page.document, &page.style, &page.url),
+        page.scripts.as_ref().map_or(0, |scripts| scripts.errors.len()),
+    );
+    if !verdict.use_scripts {
+        // What the scripts did is still worth reporting.
+        let scripts = page.scripts.take();
+        page = as_sent;
+        page.scripts = scripts;
+    }
+    let reading = Reading {
+        with_scripts: verdict.use_scripts,
+        why: verdict.describe(),
+    };
+    Ok((page, reading))
 }
 
 impl Loaded {
@@ -139,6 +219,9 @@ impl Loaded {
         let mut report = report(args, &self.url, &self.client, self.started);
         report["url"] = json!(self.page.url.as_str());
         report["status"] = json!(self.page.status);
+        if let Some(reading) = &self.reading {
+            report["reading"] = json!(reading.why);
+        }
         if let Some(scripts) = &self.page.scripts {
             report["scripts"] = json!({
                 "scripts_run": scripts.scripts_run,
@@ -179,10 +262,23 @@ impl Loaded {
         region_of(&self.page, reference)
     }
 
-    /// A warning for stderr when the server did not answer 2xx.
-    pub(crate) fn status_warning(&self) -> Option<String> {
-        (!(200..300).contains(&self.page.status))
-            .then(|| format!("warning: the server answered HTTP {}", self.page.status))
+    /// True if this is the page as its scripts left it.
+    pub(crate) fn with_scripts(&self) -> bool {
+        self.reading.as_ref().is_some_and(|reading| reading.with_scripts)
+    }
+
+    /// Warnings for stderr: the server did not answer 2xx, or scripts were
+    /// asked for and the server's page is what is printed.
+    pub(crate) fn warning(&self) -> Option<String> {
+        let status = (!(200..300).contains(&self.page.status))
+            .then(|| format!("warning: the server answered HTTP {}", self.page.status));
+        let reading = self
+            .reading
+            .as_ref()
+            .filter(|reading| !reading.with_scripts)
+            .map(|reading| format!("note: {}", reading.why));
+        let lines: Vec<String> = status.into_iter().chain(reading).collect();
+        (!lines.is_empty()).then(|| lines.join("\nperceo: "))
     }
 }
 

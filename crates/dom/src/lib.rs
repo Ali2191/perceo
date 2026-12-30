@@ -165,8 +165,9 @@ pub enum DomError {
     TooLarge(&'static str),
 }
 
-/// The tree of one page.
-#[derive(Debug)]
+/// The tree of one page. A clone is a second, independent tree with the same
+/// ids and labels.
+#[derive(Debug, Clone)]
 pub struct Document {
     nodes: Vec<Node>,
     attrs: Vec<Attr>,
@@ -182,7 +183,7 @@ pub struct Document {
 /// Numbers given to nodes by whoever names them to the outside (the snapshot's
 /// references). They live with the document so that a node keeps its number
 /// for as long as the page lives; the document itself does not use them.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct Labels {
     numbers: HashMap<NodeId, u32>,
     nodes: HashMap<u32, NodeId>,

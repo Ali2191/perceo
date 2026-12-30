@@ -52,7 +52,9 @@ Options for every command that loads a page:
   --user-agent <which>     honest (default: says it is perceo), chrome (Chrome's user agent and the
                            headers Chrome sends with it), or any other string to send as given
   --javascript             Run the page's scripts before reading it (classic scripts, modules,
-                           fetch, timers on a virtual clock, at most 8 s); off by default
+                           fetch, timers on a virtual clock, at most 8 s); off by default.
+                           If they lose the page's text or do not finish in time, the page is
+                           read as the server sent it, and stderr says so
   --wait-for-every-site    With --javascript, also wait for requests and scripts to other sites
                            that have not changed the page (by default the page waits only for its
                            own sites and for other sites once they change it)

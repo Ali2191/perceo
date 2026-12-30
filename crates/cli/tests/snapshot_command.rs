@@ -262,6 +262,120 @@ fn find_keeps_the_static_page_when_its_scripts_lose_the_text() {
     );
 }
 
+const LOSES_ITS_TEXT: &str = "<!doctype html><title>News</title><main><p>World politics, sport and culture today. The council met on Monday and will meet again next week.</p></main>\
+    <script>document.querySelector('main').textContent='Licence error'</script>";
+
+/// The rule of `perceo mcp` and `perceo find` (perceo_mcp::fallback), for a
+/// page the user asked to be read with its scripts.
+#[test]
+fn a_snapshot_with_scripts_keeps_the_static_text_when_the_scripts_lose_it() {
+    let url = format!("http://127.0.0.1:{}/", serve_page(LOSES_ITS_TEXT));
+    let arguments = [
+        "snapshot",
+        &url,
+        "--allow-private-network",
+        "--level",
+        "2",
+        "--javascript",
+    ];
+    let output = run(&arguments);
+    assert!(output.status.success());
+    let printed = text(&output.stdout);
+    assert!(printed.contains("The council met on Monday"), "{printed}");
+    assert!(!printed.contains("Licence error"), "{printed}");
+    let note = text(&output.stderr);
+    assert!(
+        note.contains("read statically: with scripts the page kept only"),
+        "{note}"
+    );
+
+    let output = run(&[&arguments[..], &["--json"]].concat());
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("one JSON object");
+    assert!(
+        report["text"].as_str().unwrap().contains("The council met on Monday"),
+        "{report}"
+    );
+    assert_eq!(report["javascript"], true, "what was asked for");
+    assert!(
+        report["reading"].as_str().unwrap().starts_with("read statically"),
+        "{report}"
+    );
+    assert_eq!(
+        report["scripts"]["scripts_run"], 1,
+        "what the scripts did is still reported"
+    );
+    // One load of the document, not two.
+    let documents = report["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|request| request["kind"] == "document");
+    assert_eq!(documents.count(), 1, "{report}");
+}
+
+#[test]
+fn a_snapshot_with_scripts_uses_them_when_the_page_keeps_its_text() {
+    let url = format!(
+        "http://127.0.0.1:{}/",
+        serve_page(
+            "<!doctype html><title>Shop</title><main><p>Loading</p></main>\
+             <script>document.querySelector('main').innerHTML='<p>The widget costs 17 dollars.</p>'</script>"
+        )
+    );
+    let output = run(&[
+        "snapshot",
+        &url,
+        "--allow-private-network",
+        "--level",
+        "2",
+        "--javascript",
+        "--json",
+    ]);
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("one JSON object");
+    assert!(
+        report["text"]
+            .as_str()
+            .unwrap()
+            .contains("The widget costs 17 dollars."),
+        "{report}"
+    );
+    assert!(
+        report["reading"].as_str().unwrap().starts_with("read with scripts"),
+        "{report}"
+    );
+    assert_eq!(text(&output.stderr), "");
+}
+
+/// A load that the time limit ends while scripts run still has the server's page.
+#[test]
+fn a_snapshot_whose_scripts_outlast_the_time_limit_gives_the_static_text() {
+    let url = format!(
+        "http://127.0.0.1:{}/",
+        serve_page(
+            "<!doctype html><title>Slow</title><main><p>Opening hours are nine to five.</p></main>\
+             <script>const f=()=>{document.body.dataset.n=Math.random();fetch('/x').finally(f)};f()</script>"
+        )
+    );
+    let output = run(&[
+        "snapshot",
+        &url,
+        "--allow-private-network",
+        "--level",
+        "2",
+        "--javascript",
+        "--timeout",
+        "2",
+        "--json",
+    ]);
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).expect("one JSON object");
+    assert!(output.status.success(), "{report}");
+    assert!(report["text"].as_str().unwrap().contains("nine to five"), "{report}");
+    assert!(
+        report["reading"].as_str().unwrap().contains("did not load within 2 s"),
+        "{report}"
+    );
+}
+
 #[test]
 fn extract_fills_a_schema_and_says_what_is_missing() {
     let url = format!("http://127.0.0.1:{}/", serve());

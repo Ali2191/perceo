@@ -55,7 +55,7 @@ fn fill(args: &ExtractArgs, schema: &Value, loaded: &Loaded) -> Outcome {
     };
     Outcome {
         stdout,
-        stderr: loaded.status_warning(),
+        stderr: loaded.warning(),
         success: true,
     }
 }

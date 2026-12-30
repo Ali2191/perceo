@@ -65,7 +65,7 @@ fn render(args: &SnapshotArgs, loaded: &Loaded) -> Outcome {
     };
     Outcome {
         stdout,
-        stderr: loaded.status_warning(),
+        stderr: loaded.warning(),
         success: true,
     }
 }
